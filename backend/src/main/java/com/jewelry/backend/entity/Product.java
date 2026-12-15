@@ -17,6 +17,9 @@ import java.util.Map;
 @EqualsAndHashCode(callSuper = true)
 public class Product extends BaseEntity {
     private String name;
+
+    // Long text. Hibernate first created this as varchar(255); SchemaPatches widens an existing table.
+    @Column(columnDefinition = "TEXT")
     private String description;
     private BigDecimal price;
     private String category;
@@ -51,6 +54,7 @@ public class Product extends BaseEntity {
 
     // SEO Metadata
     private String seoTitle;
+    @Column(columnDefinition = "TEXT")
     private String seoDescription;
     private String ogImage;
 
@@ -168,12 +172,14 @@ public class Product extends BaseEntity {
     private String subjectDeityName; // Deity Name
     private String gemstoneMaterial;
     private String carvingStyle; // Intaglio, Cameo, Relief Carving, Hardstone Carving
+    @Column(columnDefinition = "TEXT")
     private String qualityDescription;
     private String asana; // Posture
     private String mudra; // Hand Gesture
     private String ayudha; // Sacred Attributes
     private String vahana; // Vehicle
     private String artistName;
+    @Column(columnDefinition = "TEXT")
     private String historicalContext;
     private String carvingTechnique; // diamond-tipped vs. laser engraving
 
@@ -188,6 +194,7 @@ public class Product extends BaseEntity {
     private String matrixParentRock;
     private String crystalMorphology;
     private BigDecimal yieldEstimate;
+    @Column(columnDefinition = "TEXT")
     private String wastageLog;
     private String manufacturingStage; // Planning, Sawing, Bruting, Faceting, Polishing
 
@@ -201,6 +208,7 @@ public class Product extends BaseEntity {
     private Integer reorderPointAlert;
     private String beadStyle; // Faceted/Round
     private String layoutPattern;
+    @Column(columnDefinition = "TEXT")
     private String vendorInformation;
     private Integer minOrderQuantity;
 

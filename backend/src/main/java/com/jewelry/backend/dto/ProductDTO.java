@@ -15,6 +15,8 @@ public class ProductDTO {
 
     @NotBlank(message = "Name is required")
     private String name;
+
+    @jakarta.validation.constraints.Size(max = 5000, message = "Description can be at most 5000 characters")
     private String description;
 
     @DecimalMin(value = "0.0", inclusive = false, message = "Price must be positive")

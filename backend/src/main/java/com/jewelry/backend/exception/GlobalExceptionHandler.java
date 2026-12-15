@@ -74,6 +74,70 @@ public class GlobalExceptionHandler {
         return problemDetail;
     }
 
+    /**
+     * Anything the database refused. The exception text carries the SQL
+     * statement and column types, which is not a client's business, so the
+     * response is one of a few fixed sentences chosen from the SQLSTATE and
+     * the real cause goes to the log. These types are all RuntimeExceptions;
+     * without this handler the one below would send their message verbatim.
+     */
+    @ExceptionHandler({
+            org.springframework.dao.DataAccessException.class,
+            jakarta.persistence.PersistenceException.class,
+            org.springframework.transaction.TransactionSystemException.class})
+    public ProblemDetail handleDatabaseException(RuntimeException ex) {
+        String sqlState = sqlStateOf(ex);
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        String message;
+        if ("22001".equals(sqlState)) {
+            message = "One of the values is too long for its field. Shorten it and save again.";
+        } else if ("23505".equals(sqlState)) {
+            message = "That value is already in use; it has to be unique.";
+        } else if (sqlState != null && sqlState.startsWith("23")) {
+            message = "This change conflicts with existing data, so it was not saved.";
+        } else if (sqlState != null && sqlState.startsWith("22")) {
+            message = "One of the values is not valid for its field, so nothing was saved.";
+        } else if (ex instanceof org.springframework.dao.InvalidDataAccessApiUsageException) {
+            // a bad argument that only the repository layer noticed (a null id, an unknown sort field)
+            message = "That request is not valid, so nothing was changed.";
+        } else if (hasCause(ex, "OptimisticLock")) {
+            status = HttpStatus.CONFLICT;
+            message = "Someone else changed this at the same time. Reload and try again.";
+        } else {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
+            message = "The change could not be saved. Try again in a moment.";
+        }
+        java.util.logging.Logger.getLogger(GlobalExceptionHandler.class.getName()).log(
+                status.is5xxServerError() ? java.util.logging.Level.SEVERE : java.util.logging.Level.WARNING,
+                "Database refused a statement (SQLSTATE " + sqlState + ")", ex);
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, message);
+        problemDetail.setTitle(status.is5xxServerError() ? "Server Error" : "Not saved");
+        problemDetail.setType(URI.create("https://www.caratloop.com/errors/not-saved"));
+        problemDetail.setProperty("message", message);
+        return problemDetail;
+    }
+
+    /** SQLSTATE of the first SQLException in the cause chain, or null. */
+    static String sqlStateOf(Throwable ex) {
+        java.util.Set<Throwable> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Throwable t = ex; t != null && seen.add(t); t = t.getCause()) {
+            if (t instanceof java.sql.SQLException sql && sql.getSQLState() != null) {
+                return sql.getSQLState();
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasCause(Throwable ex, String classNamePart) {
+        java.util.Set<Throwable> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Throwable t = ex; t != null && seen.add(t); t = t.getCause()) {
+            if (t.getClass().getSimpleName().contains(classNamePart)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ProblemDetail handleRuntimeException(RuntimeException ex) {
         HttpStatus status = HttpStatus.BAD_REQUEST;
