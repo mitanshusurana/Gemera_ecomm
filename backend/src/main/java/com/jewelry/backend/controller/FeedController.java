@@ -135,7 +135,7 @@ public class FeedController {
     }
 
     /** JPEG and PNG photos are linked directly; anything else goes through the JPEG endpoint. */
-    static String metaImage(String apiBase, FeedItem item, int index) {
+    public static String metaImage(String apiBase, FeedItem item, int index) {
         String stored = item.images().get(index);
         return FeedImageService.isJpegOrPng(stored)
                 ? stored
