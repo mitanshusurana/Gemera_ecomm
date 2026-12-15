@@ -50,11 +50,50 @@
         <span class="material-symbols-outlined text-[18px]">edit_note</span>
         Drafts
       </button>
+      <button type="button" (click)="toggleFeeds()" [attr.aria-expanded]="feedsOpen" class="inline-flex items-center gap-1.5 rounded-md border border-ink bg-surface px-3 py-2 text-sm font-medium text-ink shadow-sm hover:bg-surface focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2" title="Product feeds for Google and Instagram">
+        <span class="material-symbols-outlined text-[18px]">rss_feed</span>
+        Feeds
+      </button>
       <a *ngIf="canWrite" routerLink="/products/quick" class="inline-flex items-center gap-1.5 rounded-md border border-ink bg-surface px-3 py-2 text-sm font-medium text-ink shadow-sm hover:bg-surface focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2" title="Photo, category and price from a phone; saved as a draft">
         <span class="material-symbols-outlined text-[18px]">add_a_photo</span>
         Quick add
       </a>
       <a routerLink="/products/new" class="inline-flex items-center justify-center rounded-md border border-transparent bg-emerald-600 px-4 py-2 text-sm font-medium text-surface shadow-sm hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 sm:w-auto ml-2">Add product</a>
+    </div>
+  </div>
+
+  <!-- Shopping feeds -->
+  <div *ngIf="feedsOpen" class="mt-4 rounded-md border border-ink/20 bg-surface px-4 py-4 text-sm text-ink">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-ink">Shopping feeds</h2>
+        <p class="mt-1 text-ink/70">Google and Meta fetch these addresses on their own schedule, so a published, repriced or sold product updates there without any export.</p>
+      </div>
+      <button type="button" (click)="toggleFeeds()" class="text-ink/60 hover:text-ink" aria-label="Close feeds">✕</button>
+    </div>
+    <p *ngIf="feedsLoading" class="mt-3 text-ink/60">Checking the catalogue…</p>
+    <p *ngIf="feedsError" class="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-800">{{ feedsError }}</p>
+    <p *ngIf="feedStatus && !feedsLoading" class="mt-3">
+      <span class="font-semibold">{{ feedStatus.includedInFeeds }}</span> of {{ feedStatus.published }} published products are in the feeds.
+    </p>
+    <ul class="mt-3 space-y-2">
+      <li *ngFor="let f of feedLinks" class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span class="w-full sm:w-72">
+          <span class="block font-medium">{{ f.label }}</span>
+          <span class="block text-xs text-ink/60">{{ f.hint }}</span>
+        </span>
+        <code class="min-w-0 flex-1 break-all rounded bg-gray-50 px-2 py-1 text-xs">{{ f.url }}</code>
+        <button type="button" (click)="copyFeedUrl(f.url)" class="rounded border border-ink/30 px-2 py-1 text-xs font-medium hover:bg-gray-50">{{ copiedFeed === f.url ? 'Copied' : 'Copy' }}</button>
+      </li>
+    </ul>
+    <div *ngIf="feedExcluded.length" class="mt-4">
+      <h3 class="font-medium">Not in the feeds ({{ feedExcluded.length }})</h3>
+      <ul class="mt-1 max-h-48 overflow-y-auto divide-y divide-ink/10">
+        <li *ngFor="let x of feedExcluded" class="flex items-center justify-between gap-3 py-1.5">
+          <a [routerLink]="['/products/edit', x.id]" class="min-w-0 truncate text-indigo-700 hover:underline">{{ x.name || x.sku || 'Unnamed product' }}</a>
+          <span class="shrink-0 text-xs text-ink/60">{{ x.reason }}</span>
+        </li>
+      </ul>
     </div>
   </div>
 
