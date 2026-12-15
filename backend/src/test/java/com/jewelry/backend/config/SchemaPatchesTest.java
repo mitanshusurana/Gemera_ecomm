@@ -12,11 +12,14 @@ class SchemaPatchesTest {
 
     @Test
     void onlyPlainVarcharColumnsAreWidened() {
-        assertThat(SchemaPatches.needsWidening("character varying")).isTrue();
-        assertThat(SchemaPatches.needsWidening("CHARACTER VARYING")).isTrue();
-        assertThat(SchemaPatches.needsWidening("text")).isFalse();
-        assertThat(SchemaPatches.needsWidening("CHARACTER LARGE OBJECT")).isFalse();
-        assertThat(SchemaPatches.needsWidening(null)).isFalse();
+        assertThat(SchemaPatches.needsWidening("character varying", 255)).isTrue();
+        assertThat(SchemaPatches.needsWidening("CHARACTER VARYING", 255L)).isTrue();
+        assertThat(SchemaPatches.needsWidening("text", null)).isFalse();
+        assertThat(SchemaPatches.needsWidening("CHARACTER LARGE OBJECT", 1_000_000_000L)).isFalse();
+        // varchar with no limit (PostgreSQL) or a huge one (how H2's PostgreSQL mode stores TEXT) is already wide
+        assertThat(SchemaPatches.needsWidening("character varying", null)).isFalse();
+        assertThat(SchemaPatches.needsWidening("CHARACTER VARYING", 1_000_000_000L)).isFalse();
+        assertThat(SchemaPatches.needsWidening(null, 255)).isFalse();
     }
 
     @Test
@@ -46,9 +49,12 @@ class SchemaPatchesTest {
         assertThat(jdbc.queryForObject("SELECT description FROM products WHERE id = 1", String.class)).isEqualTo("short");
         jdbc.update("UPDATE products SET description = ? WHERE id = 1", longText);
         assertThat(jdbc.queryForObject("SELECT description FROM products WHERE id = 1", String.class)).hasSize(1000);
-        String type = jdbc.queryForObject("SELECT data_type FROM information_schema.columns "
-                + "WHERE lower(table_name) = 'products' AND lower(column_name) = 'description'", String.class);
-        assertThat(SchemaPatches.needsWidening(type)).isFalse();
+        java.util.Map<String, Object> column = jdbc.queryForMap(
+                "SELECT data_type AS data_type, character_maximum_length AS max_length FROM information_schema.columns "
+                        + "WHERE lower(table_name) = 'products' AND lower(column_name) = 'description'");
+        assertThat(SchemaPatches.needsWidening(String.valueOf(column.get("data_type")), (Number) column.get("max_length")))
+                .as("after widening the column is %s(%s)", column.get("data_type"), column.get("max_length"))
+                .isFalse();
 
         // Columns the table does not have (the other targets) and a second run are both no-ops.
         patches.run(null);

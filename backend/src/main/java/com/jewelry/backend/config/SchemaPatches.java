@@ -51,18 +51,35 @@ public class SchemaPatches implements ApplicationRunner {
         }
     }
 
-    /** True for the type Hibernate gives a plain String; text and clob columns are already wide. */
-    static boolean needsWidening(String dataType) {
-        return dataType != null && dataType.trim().equalsIgnoreCase("character varying");
+    /** Longest varchar this runner still treats as "short"; Hibernate's default for a String is 255. */
+    static final long SHORT_VARCHAR = 4000;
+
+    /**
+     * True for the column Hibernate gives a plain String: a varchar with a
+     * small length limit. A text or clob column is already wide, and so is a
+     * varchar with no limit or a huge one (how H2's PostgreSQL mode reports
+     * TEXT), which is what keeps a second run from doing anything.
+     */
+    static boolean needsWidening(String dataType, Number maxLength) {
+        return dataType != null && dataType.trim().equalsIgnoreCase("character varying")
+                && maxLength != null && maxLength.longValue() <= SHORT_VARCHAR;
     }
 
     private void widen(String table, String column) {
         try {
-            List<String> types = jdbc.queryForList(
-                    "SELECT data_type FROM information_schema.columns "
+            List<java.util.Map<String, Object>> found = jdbc.queryForList(
+                    "SELECT data_type AS data_type, character_maximum_length AS max_length "
+                            + "FROM information_schema.columns "
                             + "WHERE lower(table_name) = ? AND lower(column_name) = ?",
-                    String.class, table, column);
-            if (types.isEmpty() || !needsWidening(types.get(0))) {
+                    table, column);
+            if (found.isEmpty()) {
+                return;
+            }
+            // Spring's column map is case-insensitive, so the keys read the same on PostgreSQL and H2.
+            Object dataType = found.get(0).get("data_type");
+            Object maxLength = found.get(0).get("max_length");
+            if (!needsWidening(dataType == null ? null : dataType.toString(),
+                    maxLength instanceof Number number ? number : null)) {
                 return;
             }
             // SET DATA TYPE is the standard spelling; PostgreSQL and the H2 used by the tests both take it.
