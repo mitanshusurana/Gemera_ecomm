@@ -22,14 +22,17 @@ public class SitemapController {
     @Autowired
     ProductService productService;
 
+    @org.springframework.beans.factory.annotation.Value("${app.frontend-url:http://localhost:4200}")
+    String frontendUrl;
+
     @GetMapping(value = "/sitemap.xml", produces = MediaType.APPLICATION_XML_VALUE)
     public String getSitemap() {
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         xml.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
 
-        // Base URL (In production, inject this from properties)
-        String baseUrl = "https://www.caratloop.com";
+        // The storefront's own address (FRONTEND_URL), so the sitemap matches wherever the shop is served.
+        String baseUrl = com.jewelry.backend.service.FeedService.trimSlash(frontendUrl);
 
         // Static routes
         String[] staticRoutes = {"", "/products", "/about", "/contact", "/login", "/register"};

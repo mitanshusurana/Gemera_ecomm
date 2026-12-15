@@ -161,6 +161,8 @@ public class SecurityConfig {
           .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/repairs/*/invoice").permitAll()
           .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/inquiries").permitAll()
           .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/reviews/**").permitAll()
+          // Shopping channels and search engines fetch these without signing in.
+          .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/feeds/**", "/api/v1/sitemap.xml").permitAll()
           .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").hasRole("ADMIN")
           // Liveness probe only. Must precede the /actuator/** rule (first match
           // wins) so container healthchecks work; everything else stays admin-only.

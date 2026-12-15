@@ -320,6 +320,55 @@ export class ProductListComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  // ---------------------------------------------------------------------
+  // Shopping feeds (Google Merchant Center, Meta catalogue)
+  // ---------------------------------------------------------------------
+
+  feedsOpen = false;
+  feedsLoading = false;
+  feedsError = '';
+  /** `{ published, includedInFeeds, excluded: [{ id, sku, name, reason }], urls: { google, facebook, csv } }` */
+  feedStatus: any = null;
+  copiedFeed = '';
+
+  toggleFeeds() {
+    this.feedsOpen = !this.feedsOpen;
+    if (!this.feedsOpen) return;
+    this.feedsLoading = true;
+    this.feedsError = '';
+    this.productService.getFeedStatus().subscribe({
+      next: (status: any) => { this.feedStatus = status; this.feedsLoading = false; },
+      error: (err) => {
+        this.feedsLoading = false;
+        this.feedsError = err?.status === 404
+          ? 'Feeds are not available on this server yet.'
+          : 'Could not load the feed status. Try again in a moment.';
+      }
+    });
+  }
+
+  get feedLinks(): { label: string; hint: string; url: string }[] {
+    const urls = this.feedStatus?.urls ?? this.productService.feedUrls();
+    return [
+      { label: 'Google Merchant Center', hint: 'Add as a scheduled fetch (XML)', url: urls.google },
+      { label: 'Instagram, Facebook and WhatsApp catalogue', hint: 'Add in Meta Commerce Manager as a scheduled data feed (CSV)', url: urls.facebook },
+      { label: 'Plain list', hint: 'CSV for spreadsheets and marketplaces', url: urls.csv }
+    ];
+  }
+
+  get feedExcluded(): any[] {
+    return Array.isArray(this.feedStatus?.excluded) ? this.feedStatus.excluded : [];
+  }
+
+  async copyFeedUrl(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      this.copiedFeed = url;
+    } catch {
+      this.toastr.info(url, 'Copy this address');
+    }
+  }
+
   isDraft(product: any): boolean {
     return product?.published === false;
   }
