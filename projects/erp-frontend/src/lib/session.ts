@@ -45,10 +45,6 @@ export async function fetchMe(force = false): Promise<MeUser | null> {
   return inflight;
 }
 
-export function clearMeCache(): void {
-  cached = null;
-}
-
 export function normaliseRole(role?: string | null): string {
   return (role || '').trim().toLowerCase();
 }

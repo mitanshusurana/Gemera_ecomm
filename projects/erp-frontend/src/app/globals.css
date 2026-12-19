@@ -18,10 +18,6 @@
     @apply bg-surface border border-border rounded-xl;
   }
   
-  .gold-text-gradient {
-    @apply bg-gold-gradient bg-clip-text text-transparent;
-  }
-
   /* Custom Scrollbar */
   ::-webkit-scrollbar {
     width: 8px;
@@ -83,7 +79,7 @@
     box-shadow: none !important;
   }
 
-  .print\:hidden, .no-print, button {
+  .print\:hidden, button {
     display: none !important;
     visibility: hidden !important;
   }

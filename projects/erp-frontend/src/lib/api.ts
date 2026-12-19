@@ -336,12 +336,6 @@ export const einvoiceApi = {
     apiClient.post(`/gst/einvoice/credit-notes/${journalEntryId}/cancel`, data),
 };
 
-// TDS s.194Q / TCS s.206C(1H) register (Form 26Q / 27EQ feed)
-export const tdsTcsApi = {
-  register: (params: { kind?: string; from?: string; to?: string }) =>
-    apiClient.get('/reports/tds-tcs-register', { params }),
-};
-
 // Approval memos (jangad): goods out on approval, returned or invoiced later
 export const approvalMemosApi = {
   list: (params?: { status?: string; party_id?: string; overdue?: boolean; limit?: number; offset?: number }) =>

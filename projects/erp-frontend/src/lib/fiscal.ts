@@ -27,11 +27,6 @@ export function financialYearStart(on: Date = new Date()): string {
   return `${financialYearStartYear(on)}-04-01`;
 }
 
-/** Last day of the current financial year, as YYYY-MM-DD. */
-export function financialYearEnd(on: Date = new Date()): string {
-  return `${financialYearStartYear(on) + 1}-03-31`;
-}
-
 /** The label the business uses for it, e.g. "2026-27". */
 export function financialYearLabel(on: Date = new Date()): string {
   const start = financialYearStartYear(on);
