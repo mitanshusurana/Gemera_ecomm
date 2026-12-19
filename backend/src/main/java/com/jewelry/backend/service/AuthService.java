@@ -107,8 +107,20 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException("Refresh token is not in database!"));
     }
 
+    /**
+     * Sends a reset link when the address belongs to an account. An unknown
+     * address, or a mail server that refuses the message, gets the same
+     * answer as a known one, so the endpoint cannot be used to test which
+     * e-mail addresses have accounts (it used to answer 404 "User not found").
+     */
     public void forgotPassword(String email) {
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
+        if (email == null || email.isBlank()) {
+            return;
+        }
+        User user = userRepository.findByEmail(email.trim()).orElse(null);
+        if (user == null) {
+            return;
+        }
         String token = java.util.UUID.randomUUID().toString();
         user.setResetToken(token);
         user.setResetTokenExpiry(java.time.LocalDateTime.now().plusHours(1));
@@ -121,7 +133,8 @@ public class AuthService {
             message.setText("To reset your password, click the link below:\n" + frontendUrl + "/reset-password?token=" + token);
             mailSender.send(message);
         } catch (Exception e) {
-            throw new RuntimeException("Failed to send email");
+            java.util.logging.Logger.getLogger(AuthService.class.getName())
+                    .log(java.util.logging.Level.WARNING, "Password reset e-mail could not be sent", e);
         }
     }
 
