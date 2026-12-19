@@ -1421,18 +1421,6 @@ export class CheckoutComponent implements OnInit {
             next: () => {
               this.checkAuth(); // Update auth signal
 
-              // Send email with the generated password
-              this.emailService
-                .sendPromotionalEmail({
-                  email: registerData.email,
-                  subject: 'Welcome to Caratloop - Your Account Details',
-                  content: `Thank you for shopping with us! We have created an account for you so you can easily track your order. \n\nYour login email is: ${registerData.email}\n\nFor security reasons, we do not send passwords via email. Please use the 'Forgot Password' link on the login page to set your password.`,
-                })
-                .subscribe({
-                  error: (e) =>
-                    console.error('Failed to send welcome email', e),
-                });
-
               // Marketing list only on an explicit opt-in. Previously nothing
               // read the checkbox at all.
               if (this.marketingOptIn) {
