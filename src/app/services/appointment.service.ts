@@ -98,9 +98,4 @@ export class AppointmentService {
     const params = phone ? new HttpParams().set('phone', phone) : undefined;
     return this.http.post<Appointment>(`${this.apiUrl}/${id}/reschedule`, { slotStart, storeId: storeId || null }, { params });
   }
-
-  /** Staff only (appointments.write). */
-  updateStatus(id: string, status: string): Observable<Appointment> {
-    return this.http.put<Appointment>(`${this.apiUrl}/${id}/status`, { status });
-  }
 }

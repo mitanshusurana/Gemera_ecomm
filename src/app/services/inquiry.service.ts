@@ -23,8 +23,4 @@ export class InquiryService {
   createInquiry(formData: FormData): Observable<CustomInquiry> {
     return this.http.post<CustomInquiry>(this.apiUrl, formData);
   }
-
-  updateStatus(id: string, status: string): Observable<CustomInquiry> {
-    return this.http.patch<CustomInquiry>(`${this.apiUrl}/${id}/status`, { status });
-  }
 }
