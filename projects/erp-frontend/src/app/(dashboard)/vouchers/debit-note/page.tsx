@@ -53,7 +53,8 @@ export default function DebitNotePage() {
         date,
         party_id: party,
         original_purchase_id: selectedPurchase.id,
-        amount: totalDebit,
+        // Rounded to the paisa: the float sum can carry a binary residue.
+        amount: Math.round(totalDebit * 100) / 100,
         reason: `${reason} — ${selectedPurchase.invoice_no || 'Purchase Return'}`
       });
       if (res.data) {

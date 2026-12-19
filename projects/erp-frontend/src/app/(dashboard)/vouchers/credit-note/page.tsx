@@ -86,7 +86,8 @@ export default function CreditNotePage() {
         date,
         party_id: party,
         original_invoice_id: selectedInvoice.id, // Pass selected invoice ID
-        material_value: taxableValue,
+        // weight x rate in floating point; rounded to the paisa before posting.
+        material_value: Math.round(taxableValue * 100) / 100,
         making_charges: 0,
         reason: `${reason} — ${selectedInvoice.invoice_no || 'Sales Return'}`
       });
