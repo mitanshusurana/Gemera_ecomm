@@ -76,18 +76,6 @@ class JewelryGSTResult:
     making_gst_rate: Decimal
 
 
-@dataclass
-class RCMResult:
-    """RCM calculation result for old gold purchase [CGST-R56-4]."""
-    is_rcm_applicable: bool
-    purchase_value: Decimal
-    rcm_rate: Decimal
-    cgst_rcm: Decimal
-    sgst_rcm: Decimal
-    igst_rcm: Decimal
-    total_rcm: Decimal
-
-
 def calculate_jewelry_gst(
     material_value: Money,
     making_charges: Money,
@@ -167,93 +155,6 @@ def calculate_jewelry_gst(
         material_gst_rate=Decimal(str(material_gst_rate)),
         making_gst_rate=Decimal(str(making_gst_rate)),
     )
-
-
-def calculate_rcm_old_gold(
-    purchase_value: float,
-    vendor_registered: bool,
-    seller_state_code: str = "08",
-    buyer_state_code: str = "08",
-    rcm_rate: float = 3.00,
-) -> RCMResult:
-    """
-    Calculate Reverse Charge Mechanism (RCM) tax for old gold purchase.
-
-    [CGST Rule 56(4)]: Purchases from unregistered individuals trigger RCM.
-    Notification No. 13/2017-CT(Rate): Old gold under reverse charge.
-
-    If vendor is unregistered → Caratloop pays 3% GST directly to government.
-    Caratloop can then avail ITC of the same amount in the same return period
-    (subject to CGST Section 16(2)(d) conditions).
-
-    Args:
-        purchase_value: Value of old gold purchased
-        vendor_registered: True if vendor has valid GSTIN (no RCM then)
-        seller_state_code: Vendor's state (usually same as buyer for old gold)
-        buyer_state_code: Caratloop's state ('08' = Rajasthan)
-        rcm_rate: RCM rate (default 3% as per notification)
-    """
-    pv = Decimal(str(purchase_value))
-
-    if vendor_registered:
-        # Registered vendor charges GST on their invoice — no RCM [CGST-R56-4]
-        return RCMResult(
-            is_rcm_applicable=False,
-            purchase_value=pv,
-            rcm_rate=Decimal("0"),
-            cgst_rcm=Decimal("0"),
-            sgst_rcm=Decimal("0"),
-            igst_rcm=Decimal("0"),
-            total_rcm=Decimal("0"),
-        )
-
-    rate = Decimal(str(rcm_rate)) / 100
-    total_rcm_tax = _round(pv * rate)
-    is_inter_state = seller_state_code.strip() != buyer_state_code.strip()
-
-    if is_inter_state:
-        igst_rcm = total_rcm_tax
-        cgst_rcm = sgst_rcm = Decimal("0.00")
-    else:
-        igst_rcm = Decimal("0.00")
-        cgst_rcm = _round(total_rcm_tax / 2)
-        sgst_rcm = total_rcm_tax - cgst_rcm
-
-    return RCMResult(
-        is_rcm_applicable=True,
-        purchase_value=pv,
-        rcm_rate=Decimal(str(rcm_rate)),
-        cgst_rcm=cgst_rcm,
-        sgst_rcm=sgst_rcm,
-        igst_rcm=igst_rcm,
-        total_rcm=total_rcm_tax,
-    )
-
-
-def calculate_gst_for_job_work(
-    making_charges: Money,
-    seller_state_code: str = "08",
-    buyer_state_code: str = "08",
-    gst_rate: Money = Decimal("5.00"),
-) -> dict:
-    """
-    Calculate GST on job work / karigar making charges.
-    SAC 9988 — Manufacturing services: 5% GST.
-    If karigar is unregistered and providing pure labor → may be exempt.
-    If registered → 5% on making charges.
-    """
-    mak = _money(making_charges)
-    rate = _money(gst_rate) / 100
-    total_tax = _round(mak * rate)
-    # Same normalisation as calculate_jewelry_gst: '8' and '08' are one state,
-    # and a raw compare charged IGST on an intra-state supply.
-    is_inter = _normalise_state(seller_state_code) != _normalise_state(buyer_state_code)
-
-    if is_inter:
-        return {"igst": total_tax, "cgst": Decimal("0"), "sgst": Decimal("0"), "total": total_tax}
-    else:
-        half = _round(total_tax / 2)
-        return {"igst": Decimal("0"), "cgst": half, "sgst": total_tax - half, "total": total_tax}
 
 
 def get_return_period(date_str: str) -> str:

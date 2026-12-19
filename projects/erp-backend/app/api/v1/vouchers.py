@@ -12,7 +12,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from app.core.money import to_decimal
 from app.tax.gst_engine import calculate_jewelry_gst, get_return_period
 from app.tax.job_work import JOB_WORK_SAC
-from app.core.config import settings
 from app.core.company import seller_state_code as company_seller_state
 from app.core.database import get_db, set_audit_context
 from app.core.ledger import assert_journal_balanced

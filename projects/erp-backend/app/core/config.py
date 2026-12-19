@@ -4,7 +4,6 @@ Reads from .env file (pydantic-settings)
 """
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import AnyUrl
 
 
 class Settings(BaseSettings):

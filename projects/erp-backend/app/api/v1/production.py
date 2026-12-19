@@ -12,12 +12,12 @@ from decimal import Decimal
 from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text, select
+from sqlalchemy import text
 from pydantic import BaseModel, Field
 
 from app.core.database import get_db, set_audit_context
 from app.core.ledger import assert_journal_balanced
-from app.core.money import ZERO, round_money, to_decimal
+from app.core.money import to_decimal
 from app.core.stock import assert_stock_available
 from app.core.roles import CAN_MOVE_STOCK, require
 from app.core.pagination import Page, paginate

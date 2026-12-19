@@ -7,7 +7,7 @@ Caratloop ERP — Sales Invoice API
 """
 import logging
 from uuid import UUID
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Optional, List, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -1299,8 +1299,6 @@ async def delete_sales_invoice(
             return {"status": "already_cancelled"}
 
         inv_id = inv["id"]
-        customer_id = inv["customer_id"]
-        grand_total = to_decimal(inv["grand_total"])
 
         # 2. Update status to Cancelled
         await db.execute(

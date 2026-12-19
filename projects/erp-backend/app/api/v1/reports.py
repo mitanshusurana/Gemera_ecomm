@@ -2,7 +2,7 @@
 Caratloop ERP — Reports API
 Compliance reports for MCA, GST, and Income Tax
 """
-from typing import Optional, List, Dict, Any
+from typing import Optional, Dict, Any
 from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
