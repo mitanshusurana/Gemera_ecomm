@@ -10,6 +10,7 @@ import httpx
 import os
 
 from app.core.database import get_db, set_audit_context
+from app.core.money import round_money
 from app.core.security import get_current_user
 from app.tax.gstin import STATE_NAMES, checksum_ok as gstin_checksum_ok, decode as decode_gstin, is_gstin_shaped
 
@@ -41,7 +42,7 @@ class UpdatePartyRequest(BaseModel):
     # whether their PAN has been verified.
     tds_applicable: Optional[bool] = None
     tcs_applicable: Optional[bool] = None
-    lower_deduction_pct: Optional[float] = None
+    lower_deduction_pct: Optional[Decimal] = Field(default=None, ge=0, le=100)
     tds_pan_verified: Optional[bool] = None
     # Karigar only: what they make ("22K bangles, kundan setting").
     karigar_skills: Optional[str] = None
@@ -329,7 +330,7 @@ class CreatePartyRequest(BaseModel):
     opening_bal_type: str = Field(default="Dr", pattern="^(?i:dr|cr|d|c)$")
     tds_applicable: bool = False
     tcs_applicable: bool = False
-    lower_deduction_pct: Optional[float] = None
+    lower_deduction_pct: Optional[Decimal] = Field(default=None, ge=0, le=100)
     tds_pan_verified: bool = False
     karigar_skills: Optional[str] = None
     reason: str = "Party creation"
@@ -574,7 +575,7 @@ async def get_party(
     )
     balance = bal_result.scalar()
     party_dict = dict(party)
-    party_dict["outstanding_balance"] = float(balance)
+    party_dict["outstanding_balance"] = round_money(balance)
     return party_dict
 
 

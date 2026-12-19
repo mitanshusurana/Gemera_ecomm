@@ -31,6 +31,7 @@ export default function InventoryPage() {
     hsn_code: '71131910',
     gst_tax_rate: 3.00,
     opening_qty: 0,
+    opening_rate: '',
     purity_standard: ''
   });
   // Expense ledgers for a Service item (the purchase line debits this account).
@@ -104,6 +105,7 @@ export default function InventoryPage() {
       hsn_code: '71131910',
       gst_tax_rate: 3.00,
       opening_qty: 0,
+      opening_rate: '',
       purity_standard: ''
     });
     setIsDrawerOpen(true);
@@ -127,6 +129,7 @@ export default function InventoryPage() {
       hsn_code: item.hsn_code || '71131910',
       gst_tax_rate: Number(item.gst_tax_rate ?? item.material_gst_rate ?? 3.0),
       opening_qty: Number(item.current_stock || 0),
+      opening_rate: '',
       purity_standard: item.purity_standard || ''
     });
     setIsDrawerOpen(true);
@@ -153,6 +156,10 @@ export default function InventoryPage() {
           hsn_code: formData.hsn_code,
           gst_tax_rate: Number(formData.gst_tax_rate),
           opening_qty: Number(formData.opening_qty),
+          // Sent as the typed string so the API reads it as an exact Decimal.
+          opening_rate: formData.category !== 'Service' && Number(formData.opening_qty) > 0 && formData.opening_rate !== ''
+            ? String(formData.opening_rate)
+            : undefined,
           purity_standard: formData.purity_standard,
           reason: 'Item master creation'
         });
@@ -389,6 +396,25 @@ export default function InventoryPage() {
                     value={formData.opening_qty}
                     onChange={(e) => setFormData({ ...formData, opening_qty: Number(e.target.value) })}
                   />
+                </div>
+              )}
+
+              {!editingItem && formData.category !== 'Service' && Number(formData.opening_qty) > 0 && (
+                <div>
+                  <label className="block text-sm text-textSecondary mb-1">Opening Rate (₹ per {formData.uom || 'unit'})</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    inputMode="decimal"
+                    className="w-full bg-background border border-border rounded-md px-3 py-2 text-textPrimary font-mono"
+                    value={formData.opening_rate}
+                    onChange={(e) => setFormData({ ...formData, opening_rate: e.target.value })}
+                    placeholder="Cost per unit of the opening stock"
+                  />
+                  <p className="text-xs text-textSecondary mt-1">
+                    Values the opening stock in the stock register. Refused if today is inside locked books.
+                  </p>
                 </div>
               )}
 

@@ -17,12 +17,12 @@ import logging
 import re
 from uuid import UUID
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Mapping, Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import settings
 from app.core.company import seller_state_code as company_seller_state
@@ -49,18 +49,41 @@ INACTIVE_STATUSES = ("Cancelled", "Amended")
 
 _AMEND_SUFFIX = re.compile(r"/A(\d+)$")
 
+_FOUR_PLACES = Decimal("0.0001")
+
 
 class PurchaseLineRequest(BaseModel):
+    """One bill line. Decimal throughout; the UI's JSON numbers and numeric
+    strings both parse.
+
+    These fields were float, so a rate of 5880.0005 or a making charge of
+    0.1 reached the arithmetic as its binary expansion. Quantities, weights,
+    purity and rate are rounded half-up to four places, the scale of their
+    NUMERIC(10,4) / NUMERIC(14,4) columns, so the value computed here is the
+    value the stored line multiplies out to; making charges are money and go
+    to the paisa.
+    """
+
     material_id: Optional[str] = None
     description: Optional[str] = "Gemstone / Jewelry Item"
-    quantity: float = 1.0
-    gross_weight: Optional[float] = 0.0
-    net_weight: Optional[float] = 0.0
-    purity: Optional[float] = 1.0
-    rate: float
-    making_charges: Optional[float] = 0.0
+    quantity: Decimal = Decimal("1")
+    gross_weight: Optional[Decimal] = Decimal("0")
+    net_weight: Optional[Decimal] = Decimal("0")
+    purity: Optional[Decimal] = Decimal("1")
+    rate: Decimal = Field(ge=0)
+    making_charges: Optional[Decimal] = Field(default=Decimal("0"), ge=0)
     hsn_code: Optional[str] = "71131910"
-    gst_rate: Optional[float] = 3.0
+    gst_rate: Optional[Decimal] = Field(default=Decimal("3"), ge=0, le=100)
+
+    @field_validator("quantity", "gross_weight", "net_weight", "purity", "rate", mode="after")
+    @classmethod
+    def _four_places(cls, v):
+        return v.quantize(_FOUR_PLACES, rounding=ROUND_HALF_UP) if v is not None else v
+
+    @field_validator("making_charges", mode="after")
+    @classmethod
+    def _to_paise(cls, v):
+        return round_money(v) if v is not None else v
 
 
 class CreatePurchaseInvoiceRequest(BaseModel):
@@ -87,7 +110,8 @@ class CreatePurchaseInvoiceRequest(BaseModel):
 
 class TdsOverride(BaseModel):
     section: str
-    rate_pct: float
+    # A percentage, Decimal like the amount it produces (rate % of taxable).
+    rate_pct: Decimal = Field(ge=0, le=100)
 
 
 CreatePurchaseInvoiceRequest.model_rebuild()
@@ -581,13 +605,13 @@ async def _post_purchase(
                 "desc": item.description or "Stock Material Purchase",
                 "qty": item.quantity,
                 "uom": line_uom_id,
-                "gw": item.gross_weight or 0.0,
-                "nw": item.net_weight or 0.0,
-                "purity": item.purity or 1.0,
+                "gw": item.gross_weight or Decimal("0"),
+                "nw": item.net_weight or Decimal("0"),
+                "purity": item.purity or Decimal("1"),
                 "rate": item.rate,
                 "mval": line_mat_val,
                 "rcm": payload.is_rcm,
-                "gst_rate": gst_rate if not is_unregistered else 0.0,
+                "gst_rate": gst_rate if not is_unregistered else Decimal("0"),
                 "total": line_total,
             },
         )
@@ -617,10 +641,10 @@ async def _post_purchase(
                 "mid": mat_id,
                 "locid": loc_id,
                 "uom": line_uom_id,
-                "qty": item.quantity or 1.0,
+                "qty": item.quantity or Decimal("1"),
                 "rate": item.rate,
                 "amt": line_mat_val,
-                "nw": item.net_weight or 0.0,
+                "nw": item.net_weight or Decimal("0"),
                 "docid": invoice_id,
                 "docno": bill_no,
                 "cb": user_id,
