@@ -20,8 +20,6 @@ public interface ProductStockRepository extends JpaRepository<ProductStock, UUID
     @Query("SELECT ps FROM ProductStock ps WHERE ps.product.id = :productId AND ps.store.id = :storeId")
     Optional<ProductStock> lockByProductAndStore(@Param("productId") UUID productId, @Param("storeId") UUID storeId);
 
-    Optional<ProductStock> findByProductIdAndStoreId(UUID productId, UUID storeId);
-
     @Query("SELECT ps FROM ProductStock ps JOIN FETCH ps.store WHERE ps.product.id = :productId")
     List<ProductStock> findByProductIdWithStore(@Param("productId") UUID productId);
 

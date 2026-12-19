@@ -154,9 +154,6 @@ public interface AnalyticsRepository extends Repository<Order, UUID> {
     List<UUID> customersInPeriod(@Param("statuses") Collection<String> statuses,
                                  @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
-    @Query("SELECT COUNT(u) FROM User u WHERE u.role = :role AND u.createdAt >= :since")
-    long countUsersCreatedSince(@Param("role") String role, @Param("since") LocalDateTime since);
-
     // ---- repairs and old gold ---------------------------------------------
 
     @Query("SELECT r.status, COUNT(r) FROM RepairJob r WHERE r.createdAt >= :from AND r.createdAt < :to GROUP BY r.status")

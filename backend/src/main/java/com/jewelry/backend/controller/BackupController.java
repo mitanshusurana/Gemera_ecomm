@@ -1,16 +1,10 @@
 package com.jewelry.backend.controller;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.File;
-import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -23,15 +17,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 public class BackupController {
 
     private static final Logger LOGGER = Logger.getLogger(BackupController.class.getName());
-
-    @Value("${spring.datasource.url}")
-    private String dbUrl;
-
-    @Value("${spring.datasource.username}")
-    private String dbUsername;
-
-    @Value("${spring.datasource.password}")
-    private String dbPassword;
 
     @PostMapping("/trigger")
     @PreAuthorize("@access.has('maintenance.write')")

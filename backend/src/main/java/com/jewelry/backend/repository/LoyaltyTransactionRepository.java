@@ -11,7 +11,6 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -20,8 +19,6 @@ public interface LoyaltyTransactionRepository extends JpaRepository<LoyaltyTrans
     Page<LoyaltyTransaction> findByUserOrderByCreatedAtDesc(User user, Pageable pageable);
 
     List<LoyaltyTransaction> findByUserOrderByCreatedAtAsc(User user);
-
-    Optional<LoyaltyTransaction> findFirstByOrderIdAndType(UUID orderId, String type);
 
     List<LoyaltyTransaction> findByOrderId(UUID orderId);
 

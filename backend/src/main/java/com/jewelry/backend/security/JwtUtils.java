@@ -43,10 +43,6 @@ public class JwtUtils {
         return generateTokenForUser(userPrincipal.getUsername(), role);
     }
 
-    public String generateTokenFromEmail(String email) {
-        return generateTokenForUser(email, "USER");
-    }
-
     /**
      * Subject is the email; the "role" claim lets the admin SPA decide whether to
      * render its shell without a round trip. Authorisation is still enforced
