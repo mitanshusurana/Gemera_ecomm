@@ -25,7 +25,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -76,10 +75,6 @@ public class RFQService {
         return rfqRepository.findById(id).orElseThrow(() -> new RuntimeException("RFQ not found"));
     }
 
-    public RFQ getRequestByNumber(String rfqNumber) {
-        return rfqRepository.findByRfqNumber(rfqNumber).orElseThrow(() -> new RuntimeException("RFQ not found"));
-    }
-
     /** Admin pipeline list: every request, optionally one status ("ALL" or blank means no filter). */
     public Page<RFQ> getAllRequests(String status, Pageable pageable) {
         if (status != null && !status.isBlank() && !status.equalsIgnoreCase("ALL")) {
@@ -94,17 +89,6 @@ public class RFQService {
             return rfqRepository.findByUserAndStatus(user, status, pageable);
         }
         return rfqRepository.findByUser(user, pageable);
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    public RFQ updateRequest(UUID id, Map<String, Object> updates) {
-        RFQ rfq = getRequest(id);
-        if (updates.containsKey("companyName")) rfq.setCompanyName((String) updates.get("companyName"));
-        if (updates.containsKey("additionalNotes")) rfq.setAdditionalNotes((String) updates.get("additionalNotes"));
-        if (updates.containsKey("email")) rfq.setEmail((String) updates.get("email"));
-        if (updates.containsKey("deliveryTimeline")) rfq.setDeliveryTimeline((String) updates.get("deliveryTimeline"));
-
-        return rfqRepository.save(rfq);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -125,10 +109,6 @@ public class RFQService {
     public Page<RFQQuote> getAllQuotes(UUID id, Pageable pageable) {
         RFQ rfq = getRequest(id);
         return rfqQuoteRepository.findByRfq(rfq, pageable);
-    }
-
-    public byte[] generateQuotePdf(UUID id) {
-        return "Mock PDF Content".getBytes();
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -274,9 +254,8 @@ public class RFQService {
     public void rejectQuote(UUID id, String reason) {
         RFQ rfq = getRequest(id);
         rfq.setStatus("REJECTED");
-        // Could log reason to a history table or update additionalNotes
-        if (reason != null && !reason.isEmpty()) {
-            rfq.setAdditionalNotes(rfq.getAdditionalNotes() + "\nRejection Reason: " + reason);
+        if (reason != null && !reason.isBlank()) {
+            rfq.setAdditionalNotes(appendNote(rfq.getAdditionalNotes(), "Rejection Reason: " + reason.trim()));
         }
         rfqRepository.save(rfq);
     }
@@ -285,17 +264,14 @@ public class RFQService {
     public void negotiate(UUID id, NegotiationRequestDTO request) {
         RFQ rfq = getRequest(id);
         rfq.setStatus("NEGOTIATING");
-        if (request.getNotes() != null) {
-            rfq.setAdditionalNotes(rfq.getAdditionalNotes() + "\nNegotiation: " + request.getNotes());
+        if (request != null && request.getNotes() != null && !request.getNotes().isBlank()) {
+            rfq.setAdditionalNotes(appendNote(rfq.getAdditionalNotes(), "Negotiation: " + request.getNotes().trim()));
         }
         rfqRepository.save(rfq);
     }
 
-    public long getTotalCount() {
-        return rfqRepository.count();
-    }
-
-    public long getCountByStatus(String status) {
-        return rfqRepository.countByStatus(status);
+    /** Appends one line to the RFQ's notes; a request created without notes no longer gains a leading "null". */
+    static String appendNote(String existing, String line) {
+        return existing == null || existing.isBlank() ? line : existing + "\n" + line;
     }
 }

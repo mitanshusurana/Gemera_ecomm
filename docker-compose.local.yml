@@ -54,7 +54,7 @@ services:
   frontend:
     build:
       context: .
-      dockerfile: frontend.Dockerfile
+      dockerfile: docker/frontend.Dockerfile
     container_name: jewelry-frontend-local
     restart: unless-stopped
     env_file:
@@ -67,7 +67,7 @@ services:
   admin:
     build:
       context: .
-      dockerfile: admin.Dockerfile
+      dockerfile: docker/admin.Dockerfile
     container_name: jewelry-admin-local
     restart: unless-stopped
     env_file:

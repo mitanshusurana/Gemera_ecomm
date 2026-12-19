@@ -27,7 +27,7 @@ from app.core.costing import cost_of_goods_sold
 from app.core.database import get_db, set_audit_context
 from app.core.money import to_decimal
 from app.core.pagination import Page, paginate
-from app.core.roles import CAN_AMEND, CAN_MOVE_STOCK, require
+from app.core.roles import CAN_MOVE_STOCK, require
 from app.core.security import get_current_user
 from app.core.stock import assert_stock_available
 from app.core.tenancy import resolve_fiscal_year

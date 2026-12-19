@@ -105,11 +105,6 @@ export function setCompanyCache(c: Company | null): void {
   publish(c);
 }
 
-/** Drop the cached company, e.g. after sign-out. */
-export function clearCompanyCache(): void {
-  cached = null;
-}
-
 export function useCompany(): { company: Company | null; loading: boolean } {
   const [company, setCompany] = useState<Company | null>(cached);
   const [loading, setLoading] = useState(!cached);

@@ -36,6 +36,4 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
                              @Param("storeId") UUID storeId, @Param("status") String status);
 
     List<Appointment> findByEmailIgnoreCaseOrderByCreatedAtDesc(String email);
-
-    List<Appointment> findByPhoneOrderByCreatedAtDesc(String phone);
 }

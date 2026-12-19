@@ -129,12 +129,6 @@ export class SeoService {
     this.renderer.setProperty(element, 'text', JSON.stringify(schema).replace(/</g, '\\u003c'));
   }
 
-  removeJsonLd(key: string) {
-    const head = this.document.getElementsByTagName('head')[0];
-    const element = head.querySelector(`script[type='application/ld+json'][data-seo='${key}']`);
-    if (element) this.renderer.removeChild(head, element);
-  }
-
   private clearPageScopedTags() {
     const head = this.document.getElementsByTagName('head')[0];
     if (!head) return;

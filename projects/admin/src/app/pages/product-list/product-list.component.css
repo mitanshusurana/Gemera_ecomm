@@ -1,4 +1,0 @@
-/*
- * Label printing moved to /products/labels (ProductLabelsComponent), which
- * owns the @media print rules. Nothing on this page is meant to be printed.
- */

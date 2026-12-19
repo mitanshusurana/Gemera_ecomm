@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { inr, inrCompact, num, pct } from '../../core/inr';
+import { inrCompact, num, pct } from '../../core/inr';
 
 export interface BarDatum {
   label: string;
@@ -132,5 +132,4 @@ export class BarChartComponent {
 
   shareText(v: number | null | undefined) { return pct(v, false); }
   numText(v: number) { return num(v); }
-  inrText(v: number) { return inr(v); }
 }

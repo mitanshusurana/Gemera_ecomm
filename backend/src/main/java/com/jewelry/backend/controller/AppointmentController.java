@@ -95,12 +95,6 @@ public class AppointmentController {
         return ResponseEntity.ok(out);
     }
 
-    @GetMapping("/{id}")
-    @PreAuthorize("@access.has('appointments.write')")
-    public ResponseEntity<AppointmentDTO> get(@PathVariable UUID id) {
-        return ResponseEntity.ok(appointmentService.toDTO(appointmentService.get(id)));
-    }
-
     /** Body: {@code { status, reason? }}. PENDING to CONFIRMED|CANCELLED; CONFIRMED to COMPLETED|NO_SHOW|CANCELLED. */
     @RequestMapping(value = "/{id}/status", method = {RequestMethod.PUT, RequestMethod.PATCH})
     @PreAuthorize("@access.has('appointments.write')")

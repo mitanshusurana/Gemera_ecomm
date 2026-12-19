@@ -35,9 +35,10 @@ public class AccessService {
         return false;
     }
 
-    /** True for every back-office role (anything but USER / anonymous). */
+    /** True for every back-office role and the automation key (anything but USER / anonymous). */
     public boolean isStaff() {
-        return StaffPermissions.isStaffRole(currentRole());
+        String role = currentRole();
+        return StaffPermissions.isStaffRole(role) || StaffPermissions.ROLE_AUTOMATION.equals(role);
     }
 
     /** "ADMIN", "SALES", "USER", ... without the ROLE_ prefix; null when unauthenticated. */

@@ -41,6 +41,11 @@ export class OrderDetailComponent implements OnInit {
     return this.auth.can('orders.write');
   }
 
+  /** GET /orders/{id}/invoice answers 403 to staff without invoices.read. */
+  canReadInvoices(): boolean {
+    return this.auth.can('invoices.read');
+  }
+
   order: AdminOrder | null = null;
   loading = true;
   busy = false;

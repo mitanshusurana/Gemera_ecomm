@@ -10,8 +10,6 @@ import { environment } from '../../environments/environment';
  * storefront sells from.
  */
 
-export const WAREHOUSE_NAME = 'Warehouse';
-
 export interface SpringPage<T> {
   content: T[];
   totalElements: number;

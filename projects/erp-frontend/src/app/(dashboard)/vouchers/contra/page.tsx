@@ -2,12 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import { Save, Loader2 } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { bankingApi, vouchersApi } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function ContraVoucherPage() {
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [transferFrom, setTransferFrom] = useState('');
   const [transferTo, setTransferTo] = useState('');
   const [narration, setNarration] = useState('');
@@ -48,6 +49,10 @@ export default function ContraVoucherPage() {
       setError('Please select transfer accounts and enter amount.');
       return;
     }
+    if (transferFrom === transferTo) {
+      setError('Transfer from and to must be different accounts.');
+      return;
+    }
     setIsSubmitting(true);
     setError('');
     setSuccess('');
@@ -67,7 +72,7 @@ export default function ContraVoucherPage() {
       }
     } catch (e: any) {
       console.error(e);
-      setError(e.response?.data?.detail || 'Failed to post contra entry');
+      setError(errorText(e, 'Failed to post contra entry'));
     } finally {
       setIsSubmitting(false);
     }
@@ -81,6 +86,18 @@ export default function ContraVoucherPage() {
           <p className="text-textSecondary mt-1">Auto-generated Voucher Number (Contra)</p>
         </div>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-700 text-sm font-semibold">
+          {success}
+        </div>
+      )}
 
       <div className="glass-card p-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

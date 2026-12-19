@@ -5,17 +5,11 @@ import { CalendarRange, Lock, Unlock, CheckCircle2, Plus, Loader2, AlertTriangle
 import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import { controlsApi, fiscalYearsApi, type ClosingPreview, type FiscalYear } from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { normaliseRole, useMe } from '@/lib/session';
+import { today } from '@/lib/fiscal';
 
 const CAN_AMEND = ['owner', 'admin'];
-
-function errorText(err: any, fallback: string): string {
-  const d = err?.response?.data?.detail;
-  if (typeof d === 'string') return d;
-  if (Array.isArray(d)) return d.map((x: any) => x.msg || JSON.stringify(x)).join('; ');
-  return fallback;
-}
 
 export default function FiscalYearsPage() {
   const { me } = useMe();
@@ -38,7 +32,7 @@ export default function FiscalYearsPage() {
       setLockInput(r.data?.locked_until || '');
       setMessage({ kind: 'ok', text: r.data?.locked_until ? `Books locked up to ${r.data.locked_until}.` : 'Lock date removed.' });
     } catch (err: any) {
-      setMessage({ kind: 'err', text: err.response?.data?.detail || 'Could not change the lock date.' });
+      setMessage({ kind: 'err', text: errorText(err, 'Could not change the lock date.')});
     } finally {
       setSavingLock(false);
     }
@@ -163,7 +157,7 @@ export default function FiscalYearsPage() {
     }
   };
 
-  const today = new Date().toISOString().slice(0, 10);
+  const todayIso = today();
 
   return (
     <div className="space-y-6">
@@ -232,7 +226,7 @@ export default function FiscalYearsPage() {
               <tr><td colSpan={7} className="px-4 py-10 text-center text-textSecondary">No fiscal years. Create one before posting.</td></tr>
             ) : years.map((fy) => {
               const busy = busyId === fy.id;
-              const ended = fy.end_date < today;
+              const ended = fy.end_date < todayIso;
               return (
                 <tr key={fy.id} className="hover:bg-black/5">
                   <td className="px-4 py-3 font-mono font-semibold text-textPrimary flex items-center gap-2">

@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import PartySelect from '@/components/ui/PartySelect';
 import { Save, Loader2, DollarSign, Building2, Zap, Home, Percent, Users, ShieldCheck, Briefcase } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { bankingApi, vouchersApi, apiClient } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function PaymentVoucherPage() {
   const [paymentCategory, setPaymentCategory] = useState<'Supplier' | 'Expense'>('Supplier');
@@ -13,7 +14,7 @@ export default function PaymentVoucherPage() {
   const [expenseAccounts, setExpenseAccounts] = useState<any[]>([]);
   const [amount, setAmount] = useState('');
   const [paymentMode, setPaymentMode] = useState('NEFT');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [paidFrom, setPaidFrom] = useState('');
   const [reference, setReference] = useState('');
   const [narration, setNarration] = useState('');
@@ -37,7 +38,7 @@ export default function PaymentVoucherPage() {
         if (accounts.length > 0) setPaidFrom(accounts[0].id);
 
         // Load all ledger accounts to extract Expenses
-        const accRes = await apiClient.get('/accounting/accounts');
+        const accRes = await apiClient.get('/accounting/accounts', { params: { limit: 1000 } });
         const allAccs = accRes.data?.accounts || [];
         const expenses = allAccs.filter((a: any) => a.nature === 'Expenses' || a.account_type === 'Expense' || a.name?.toLowerCase().includes('expense') || a.name?.toLowerCase().includes('rent') || a.name?.toLowerCase().includes('salary'));
         setExpenseAccounts(expenses.length > 0 ? expenses : allAccs);
@@ -133,7 +134,7 @@ export default function PaymentVoucherPage() {
       handleReset();
     } catch (e: any) {
       console.error(e);
-      setError(e.response?.data?.detail || 'Failed to post payment voucher');
+      setError(errorText(e, 'Failed to post payment voucher'));
     } finally {
       setIsSubmitting(false);
     }

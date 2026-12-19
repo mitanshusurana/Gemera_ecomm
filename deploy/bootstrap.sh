@@ -114,6 +114,8 @@ if [[ "$role" == core ]]; then
     set_if_blank .env.backend JWT_SECRET "$(rand 32)"
     set_if_blank .env.backend ADMIN_PASSWORD "$(rand 12)"
     set_if_blank .env.backend ERP_API_KEY "$(rand 32)"
+    # Key the scheduled cloud teams send as X-Automation-Key (docs/AUTOMATION.md).
+    set_if_blank .env.backend AUTOMATION_API_KEY "$(rand 32)"
     # Values the example ships as placeholders must be replaced by hand.
     if grep -qE '^(POSTGRES_PASSWORD|SPRING_DATASOURCE_PASSWORD|JWT_SECRET|ADMIN_PASSWORD)=CHANGE_ME' .env.backend; then
         python3 - <<'PY'

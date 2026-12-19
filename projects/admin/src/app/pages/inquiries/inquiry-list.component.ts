@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { FormsModule } from '@angular/forms';
+import { ToastrService } from 'ngx-toastr';
 
 export interface CustomInquiry {
   id: number;
@@ -85,6 +86,7 @@ export interface CustomInquiry {
 })
 export class InquiryListComponent implements OnInit {
   private http = inject(HttpClient);
+  private toastr = inject(ToastrService);
   inquiries = signal<CustomInquiry[]>([]);
 
   ngOnInit() {
@@ -101,7 +103,12 @@ export class InquiryListComponent implements OnInit {
   updateStatus(id: number, status: string) {
     this.http.patch(`${environment.apiUrl}/inquiries/${id}/status`, { status }).subscribe({
       next: () => this.loadInquiries(),
-      error: (err) => console.error('Failed to update status', err)
+      error: (err) => {
+        // The select already shows the new value; reload so it shows what was saved.
+        console.error('Failed to update status', err);
+        this.toastr.error(err?.error?.message || 'Could not update the inquiry status.');
+        this.loadInquiries();
+      }
     });
   }
 }

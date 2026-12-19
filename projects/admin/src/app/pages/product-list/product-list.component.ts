@@ -15,8 +15,7 @@ import { StockService, ErpCodeMapping, ErpCodeMappingResult, apiErrorMessage } f
   selector: 'app-product-list',
   standalone: true,
   imports: [CommonModule, RouterLink, FormsModule, QRCodeComponent],
-  templateUrl: './product-list.component.html',
-  styleUrl: './product-list.component.css'
+  templateUrl: './product-list.component.html'
 })
 export class ProductListComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Storefront origin for the 'View Live' preview and the QR payloads. */
@@ -32,6 +31,11 @@ export class ProductListComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Cost price and margin are shown only to staff who may edit products. */
   get canWrite(): boolean {
     return this.authService.can('products.write');
+  }
+
+  /** PUT /admin/inventory/erp-codes needs stock.write, which SALES lacks. */
+  get canMapErpCodes(): boolean {
+    return this.authService.can('stock.write');
   }
 
   /** (price - cost) / price x 100 for the margin column; null when either is missing. */

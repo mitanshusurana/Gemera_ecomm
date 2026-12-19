@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import DataTable from '@/components/ui/DataTable';
 import Badge from '@/components/ui/Badge';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { Download, FileJson, FileSpreadsheet, Loader2, Calendar, ShieldCheck, AlertCircle, FileText, FileUp, GitCompareArrows } from 'lucide-react';
 import { apiClient, gstr2bApi } from '@/lib/api';
 import { previousPeriod } from '@/lib/fiscal';
@@ -83,11 +83,6 @@ export default function GSTPage() {
     } catch (err) {
       alert('Failed to export GSTN JSON file');
     }
-  };
-
-  const errorText = (err: any, fallback: string) => {
-    const d = err?.response?.data?.detail;
-    return typeof d === 'string' ? d : fallback;
   };
 
   const handleGstr2bImport = async () => {

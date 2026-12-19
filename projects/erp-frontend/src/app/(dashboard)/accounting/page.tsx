@@ -5,7 +5,7 @@ import DataTable from '@/components/ui/DataTable';
 import Modal from '@/components/ui/Modal';
 import Badge from '@/components/ui/Badge';
 import VoucherModal from '@/components/ui/VoucherModal';
-import { formatCurrency, formatBalance } from '@/lib/utils';
+import { formatCurrency, formatBalance, errorText } from '@/lib/utils';
 import { Plus, Save, Loader2, RefreshCw, CheckCircle2, XCircle, AlertTriangle, Info, ChevronDown, ChevronRight } from 'lucide-react';
 
 import { apiClient, reportsApi } from '@/lib/api';
@@ -162,7 +162,7 @@ export default function AccountingPage() {
       fetchData();
     } catch (err: any) {
       console.error(err);
-      alert(err.response?.data?.detail || 'Failed to update opening balance');
+      alert(errorText(err, 'Failed to update opening balance'));
     } finally {
       setIsSavingOb(false);
     }
@@ -191,7 +191,7 @@ export default function AccountingPage() {
       fetchData();
     } catch (err: any) {
       console.error(err);
-      alert(err.response?.data?.detail || 'Failed to create account');
+      alert(errorText(err, 'Failed to create account'));
     } finally {
       setIsCreatingAcc(false);
     }
@@ -281,7 +281,7 @@ export default function AccountingPage() {
             await apiClient.patch(`/accounting/accounts/${item.id}`, { is_active: !deactivating, reason: deactivating ? 'Account deactivated (unused)' : 'Account reactivated' });
             fetchData();
           } catch (err: any) {
-            alert(err.response?.data?.detail || 'Could not change the account');
+            alert(errorText(err, 'Could not change the account'));
           }
         }}
         title={item.is_active === false ? 'Show this account again' : 'Hide an unused account; refused if it has postings, an opening balance, a party or an item'}
@@ -670,7 +670,7 @@ export default function AccountingPage() {
                     setEditAcc(null);
                     fetchData();
                   } catch (err: any) {
-                    alert(err.response?.data?.detail || 'Could not update the account');
+                    alert(errorText(err, 'Could not update the account'));
                   } finally {
                     setIsSavingEdit(false);
                   }

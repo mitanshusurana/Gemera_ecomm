@@ -22,8 +22,6 @@ export type SaleMode = 'PER_PIECE' | 'PER_CARAT' | 'PER_GRAM' | 'PER_LOT' | 'PER
 
 export type GemGrade = 'PRECIOUS' | 'SEMI_PRECIOUS' | 'ORGANIC' | 'LAB_GROWN';
 
-export type PlainOrStudded = 'PLAIN' | 'STUDDED';
-
 export const ITEM_TYPES: ReadonlyArray<{ value: ItemType; label: string }> = [
   { value: 'JEWELLERY', label: 'Jewellery' },
   { value: 'LOOSE_GEMSTONE', label: 'Loose gemstone' },

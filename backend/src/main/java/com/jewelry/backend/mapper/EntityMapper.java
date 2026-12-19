@@ -578,7 +578,8 @@ public class EntityMapper {
                 dto.setBillingAddress(objectMapper.readValue(order.getBillingAddress(), AddressDTO.class));
             }
         } catch (JsonProcessingException e) {
-            e.printStackTrace();
+            java.util.logging.Logger.getLogger(EntityMapper.class.getName()).warning(
+                    "Order " + order.getOrderNumber() + " has an unreadable address: " + e.getOriginalMessage());
         }
 
         dto.setSubtotal(order.getSubtotal());
@@ -816,17 +817,6 @@ public class EntityMapper {
         entity.setTemplateName(dto.getTemplateName());
         entity.setData(dto.getData());
         return entity;
-    }
-
-    public EmailTemplateDTO toEmailTemplateDTO(EmailTemplate template) {
-        if (template == null) return null;
-        EmailTemplateDTO dto = new EmailTemplateDTO();
-        dto.setId(template.getId());
-        dto.setName(template.getName());
-        dto.setSubject(template.getSubject());
-        dto.setHtmlContent(template.getHtmlContent());
-        dto.setPlaceholders(template.getPlaceholders());
-        return dto;
     }
 
     // --- Category ---

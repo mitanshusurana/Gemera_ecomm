@@ -1,4 +1,5 @@
-import { Component, OnInit, signal, inject, effect, computed, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, OnInit, signal, inject, effect, computed, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
@@ -573,6 +574,7 @@ import { PaymentService } from '../services/payment.service';
   `,
 })
 export class AccountComponent implements OnInit {
+  private destroyRef = inject(DestroyRef);
   activeTab = signal('profile');
   user = signal<User | null>(null);
   orders = signal<{ content: Order[] }>({ content: [] });
@@ -738,7 +740,7 @@ export class AccountComponent implements OnInit {
   }
 
   private loadUserProfile(): void {
-    this.authService.user().subscribe({
+    this.authService.user().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (user) => {
         this.user.set(user);
       },

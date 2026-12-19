@@ -13,7 +13,7 @@ accruing for a year.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from app.core.money import ZERO, round_money, split_half, to_decimal

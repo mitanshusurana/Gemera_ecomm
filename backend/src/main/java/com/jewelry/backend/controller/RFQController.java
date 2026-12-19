@@ -16,8 +16,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -50,28 +48,6 @@ public class RFQController {
         }
         User user = userRepository.findByEmail(principal.getName()).orElseThrow();
         return user.getId().equals(ownerId);
-    }
-
-    @GetMapping("/statistics")
-    @PreAuthorize("@access.has('rfq.write')")
-    @Operation(summary = "Get RFQ statistics for admin dashboard")
-    public ResponseEntity<Map<String, Object>> getStatistics() {
-        long total = rfqService.getTotalCount();
-        long pending = rfqService.getCountByStatus("PENDING");
-        long accepted = rfqService.getCountByStatus("ACCEPTED");
-        long quoted = rfqService.getCountByStatus("QUOTED");
-        long negotiating = rfqService.getCountByStatus("NEGOTIATING");
-        long rejected = rfqService.getCountByStatus("REJECTED");
-        long cancelled = rfqService.getCountByStatus("CANCELLED");
-        return ResponseEntity.ok(Map.of(
-            "total", total,
-            "pending", pending,
-            "quoted", quoted,
-            "negotiating", negotiating,
-            "accepted", accepted,
-            "rejected", rejected,
-            "cancelled", cancelled
-        ));
     }
 
     /** Admin pipeline (OPERATIONS-CONTRACT.md section 7): newest first, optional status filter. */
@@ -108,16 +84,6 @@ public class RFQController {
         return ResponseEntity.ok(entityMapper.toRFQRequestDTO(rfq));
     }
 
-    @GetMapping("/requests/number/{rfqNumber}")
-    @Operation(summary = "Get RFQ by Number")
-    public ResponseEntity<RFQRequestDTO> getRequestByNumber(@PathVariable String rfqNumber, Principal principal) {
-        RFQ rfq = rfqService.getRequestByNumber(rfqNumber);
-        if (!isOwnerOrAdmin(rfq.getUser().getId(), principal)) {
-            return ResponseEntity.status(403).build();
-        }
-        return ResponseEntity.ok(entityMapper.toRFQRequestDTO(rfq));
-    }
-
     @GetMapping("/requests/user/{userId}")
     @Operation(summary = "Get User Requests")
     public ResponseEntity<Page<RFQRequestDTO>> getUserRequests(
@@ -133,13 +99,6 @@ public class RFQController {
         return ResponseEntity.ok(requests.map(entityMapper::toRFQRequestDTO));
     }
 
-    @PutMapping("/requests/{id}")
-    @PreAuthorize("@access.has('rfq.write')")
-    @Operation(summary = "Update RFQ (Admin Only)")
-    public ResponseEntity<RFQRequestDTO> updateRequest(@PathVariable UUID id, @RequestBody Map<String, Object> updates) {
-        return ResponseEntity.ok(entityMapper.toRFQRequestDTO(rfqService.updateRequest(id, updates)));
-    }
-
     @PostMapping("/requests/{id}/cancel")
     @Operation(summary = "Cancel RFQ")
     public ResponseEntity<Void> cancelRequest(@PathVariable UUID id, Principal principal) {
@@ -149,16 +108,6 @@ public class RFQController {
         }
         rfqService.cancelRequest(id);
         return ResponseEntity.ok().build();
-    }
-
-    @GetMapping("/requests/{id}/quote")
-    @Operation(summary = "Get Latest Quote")
-    public ResponseEntity<RFQQuoteDTO> getLatestQuote(@PathVariable UUID id, Principal principal) {
-        RFQ rfq = rfqService.getRequest(id);
-        if (!isOwnerOrAdmin(rfq.getUser().getId(), principal)) {
-            return ResponseEntity.status(403).build();
-        }
-        return ResponseEntity.ok(entityMapper.toRFQQuoteDTO(rfqService.getLatestQuote(id)));
     }
 
     @PostMapping("/requests/{id}/quote")
@@ -184,20 +133,6 @@ public class RFQController {
         }
         Page<RFQQuote> quotes = rfqService.getAllQuotes(id, PageRequest.of(page, size));
         return ResponseEntity.ok(quotes.map(entityMapper::toRFQQuoteDTO));
-    }
-
-    @GetMapping("/requests/{id}/quote/pdf")
-    @Operation(summary = "Download Quote PDF")
-    public ResponseEntity<byte[]> downloadQuotePdf(@PathVariable UUID id, Principal principal) {
-        RFQ rfq = rfqService.getRequest(id);
-        if (!isOwnerOrAdmin(rfq.getUser().getId(), principal)) {
-            return ResponseEntity.status(403).build();
-        }
-        byte[] pdf = rfqService.generateQuotePdf(id);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=quote.pdf")
-                .contentType(MediaType.APPLICATION_PDF)
-                .body(pdf);
     }
 
     @PostMapping("/requests/{id}/accept")

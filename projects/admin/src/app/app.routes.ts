@@ -26,6 +26,8 @@ export const routes: Routes = [
       { path: 'appointments', canActivate: [permissionGuard('appointments.write')], loadComponent: () => import('./pages/appointments/appointment-list.component').then(m => m.AppointmentListComponent) },
       { path: 'repairs', canActivate: [permissionGuard('repairs.write')], loadComponent: () => import('./pages/repairs/repair-list.component').then(m => m.RepairListComponent) },
       { path: 'inquiries', canActivate: [permissionGuard('inquiries.write')], loadComponent: () => import('./pages/inquiries/inquiry-list.component').then(m => m.InquiryListComponent) },
+      { path: 'leads', canActivate: [permissionGuard('leads.read')], loadComponent: () => import('./pages/leads/lead-list.component').then(m => m.LeadListComponent) },
+      { path: 'social', canActivate: [permissionGuard('social.write')], loadComponent: () => import('./pages/social/social-queue.component').then(m => m.SocialQueueComponent) },
       { path: 'customers', canActivate: [permissionGuard('customers.read')], loadComponent: () => import('./pages/customers/customer-list.component').then(m => m.CustomerListComponent) },
       { path: 'categories', canActivate: [permissionGuard('categories.write')], loadComponent: () => import('./pages/categories/categories.component').then(m => m.CategoriesComponent) },
       { path: 'products', canActivate: [permissionGuard('products.read')], loadComponent: () => import('./pages/product-list/product-list.component').then(m => m.ProductListComponent) },

@@ -4,7 +4,6 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export const RFQ_STATUSES = ['PENDING', 'QUOTED', 'NEGOTIATING', 'ACCEPTED', 'REJECTED', 'CANCELLED'] as const;
-export type RfqStatus = (typeof RFQ_STATUSES)[number];
 
 /** Badge colours per RFQ status, shared by the list and detail pages. */
 export const RFQ_STATUS_CLASS: Record<string, string> = {
@@ -37,10 +36,6 @@ export class RfqService {
 
   get(id: string): Observable<any> {
     return this.http.get(`${this.apiUrl}/${id}`);
-  }
-
-  quotes(id: string): Observable<any> {
-    return this.http.get(`${this.apiUrl}/${id}/quotes`, { params: new HttpParams().set('size', '50') });
   }
 
   quote(id: string, proposedPrice: number, notes?: string): Observable<any> {

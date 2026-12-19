@@ -35,6 +35,9 @@ public class SecurityConfig {
   @Autowired
   private Environment env;
 
+  @Autowired
+  private AutomationKeyFilter automationKeyFilter;
+
   @Bean
   public DaoAuthenticationProvider authenticationProvider() {
     DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
@@ -102,6 +105,13 @@ public class SecurityConfig {
     return source;
   }
 
+  /** Staff roles plus the automation key's machine role. */
+  static String[] adminRoles() {
+    List<String> roles = new java.util.ArrayList<>(StaffPermissions.STAFF_ROLES);
+    roles.add(StaffPermissions.ROLE_AUTOMATION);
+    return roles.toArray(String[]::new);
+  }
+
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
     http
@@ -123,7 +133,7 @@ public class SecurityConfig {
         auth.requestMatchers("/api/v1/auth/**").permitAll()
           // Any back-office role may enter the admin URL space; each endpoint
           // then demands its own permission via @PreAuthorize("@access.has(...)").
-          .requestMatchers("/api/v1/admin/**").hasAnyRole(StaffPermissions.STAFF_ROLES.toArray(String[]::new))
+          .requestMatchers("/api/v1/admin/**").hasAnyRole(adminRoles())
           .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/products/**").permitAll()
           .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/products").permitAll()
           .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/settings").permitAll()
@@ -175,7 +185,9 @@ public class SecurityConfig {
       .authenticationProvider(authenticationProvider())
 
       // JWT filter
-      .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+      .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+      // The scheduled cloud teams authenticate with X-Automation-Key instead of a JWT.
+      .addFilterBefore(automationKeyFilter, UsernamePasswordAuthenticationFilter.class);
 
     return http.build();
   }

@@ -2,10 +2,8 @@
 Caratloop ERP — Database Engine & Session Management
 Async SQLAlchemy with audit context injection [MCA-11g]
 """
-from contextlib import asynccontextmanager
 from typing import AsyncGenerator, Optional
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -58,10 +56,6 @@ class _LazySessionFactory:
 
 
 AsyncSessionLocal = _LazySessionFactory()
-
-
-class Base(DeclarativeBase):
-    pass
 
 
 # ─── Dependency ──────────────────────────────────────────────────────────────

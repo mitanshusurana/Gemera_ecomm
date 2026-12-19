@@ -46,8 +46,6 @@ A dedicated endpoint is required to toggle global cart options like gift wrappin
 ### 4. RFQ (Request for Quote) Extras
 The frontend service `RFQService` expects these specific endpoints which were previously undocumented:
 *   **Cancel Request:** `POST /api/v1/rfq/requests/{rfqId}/cancel`
-*   **Statistics (Admin):** `GET /api/v1/rfq/statistics`
-    *   Response: `{ "totalRequests": 10, "totalQuotes": 5, "acceptanceRate": 0.5, "averageQuoteValue": 5000 }`
 
 ---
 

@@ -3,12 +3,12 @@ Caratloop ERP — Accounting API
 [S44AA] Double-entry mercantile system: Trial Balance, General Ledger, Journal Entries
 """
 import logging
-from typing import Optional, List
+from typing import Literal, Optional
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from uuid import UUID
 
 from app.core.database import get_db, set_audit_context
@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from app.core.balances import normal_side_balance, side_of, signed_opening, split_sides, with_running_balance
 from app.core.ledger import TOLERANCE
-from app.core.money import to_decimal
+from app.core.money import round_money, to_decimal
 from app.core.roles import CAN_AMEND, require
 from app.core.pagination import Page, paginate
 from app.core.security import get_current_user
@@ -24,15 +24,6 @@ from app.core.security import get_current_user
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-class OpeningBalanceItem(BaseModel):
-    account_id: UUID
-    opening_balance: float
-    opening_balance_type: str = "D"  # 'D' or 'C'
-
-class BatchOpeningBalancesRequest(BaseModel):
-    balances: List[OpeningBalanceItem]
-    reason: str = "Opening balances initialization"
 
 class UpdateAccountRequest(BaseModel):
     """Rename an account or move it to another group; balances are untouched."""
@@ -54,16 +45,32 @@ class CreateAccountRequest(BaseModel):
     group_id: Optional[UUID] = None
     group_code: Optional[str] = None
     account_type: str = "Other"
-    normal_balance: str = "D"  # 'D' or 'C'
-    opening_balance: float = 0.0
-    opening_balance_type: str = "D"
+    # normal_balance has a D/C CHECK; anything else used to reach it as a 500.
+    normal_balance: Literal["D", "C"] = "D"
+    opening_balance: Decimal = Field(default=Decimal("0"), ge=0)
+    opening_balance_type: Literal["D", "C"] = "D"
     description: Optional[str] = None
     reason: str = "Account creation"
 
+    @field_validator("opening_balance", mode="after")
+    @classmethod
+    def _to_paise(cls, v):
+        return round_money(v)
+
+
 class UpdateOpeningBalanceRequest(BaseModel):
-    opening_balance: float
-    opening_balance_type: str = "D"
+    # Decimal, not float: this is money in a NUMERIC column. The side has no
+    # CHECK in the schema, and app.core.balances.signed_opening reads any
+    # value not starting with 'D' as a credit, so an unvalidated 'X' (or a
+    # negative amount against 'D') silently flipped the account's side.
+    opening_balance: Decimal = Field(ge=0)
+    opening_balance_type: Literal["D", "C"] = "D"
     reason: str = "Opening balance update"
+
+    @field_validator("opening_balance", mode="after")
+    @classmethod
+    def _to_paise(cls, v):
+        return round_money(v)
 
 
 @router.get("/trial-balance")
@@ -634,48 +641,4 @@ async def update_account_opening_balance(
         raise HTTPException(
             status_code=500,
             detail="Failed to update opening balance. The operation was rolled back and nothing was saved.",
-        ) from e
-
-
-@router.post("/opening-balances", dependencies=[Depends(require(*CAN_AMEND))])
-async def batch_update_opening_balances(
-    payload: BatchOpeningBalancesRequest,
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-):
-    """Batch update opening balances across Chart of Accounts for migration."""
-    user_id = str(current_user["id"])
-    company_id = current_user["company_id"]
-    ip_address = request.client.host if request.client else "0.0.0.0"
-    session_id = current_user.get("session_id", "0")
-    await set_audit_context(db, user_id, session_id, ip_address, payload.reason)
-
-    try:
-        updated_count = 0
-        for item in payload.balances:
-            await db.execute(
-                text("""
-                    UPDATE caratloop.accounts
-                    SET opening_balance = :ob, opening_balance_type = :obt
-                    WHERE id = :id AND company_id = :cid
-                """),
-                {"ob": item.opening_balance, "obt": item.opening_balance_type, "id": str(item.account_id), "cid": company_id}
-            )
-            updated_count += 1
-
-        await db.commit()
-        return {"status": "success", "updated_accounts_count": updated_count}
-    except HTTPException:
-        # Deliberate 4xx responses (validation, authorisation,
-        # insufficient stock, unbalanced entry) must not be
-        # rewritten as a 500.
-        await db.rollback()
-        raise
-    except Exception as e:
-        await db.rollback()
-        logger.exception("Failed to batch update opening balances")
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to batch update opening balances. The operation was rolled back and nothing was saved.",
         ) from e

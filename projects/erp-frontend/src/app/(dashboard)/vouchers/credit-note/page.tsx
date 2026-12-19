@@ -5,8 +5,9 @@ import PartySelect from '@/components/ui/PartySelect';
 import ItemSelect from '@/components/ui/ItemSelect';
 import EInvoicePanel from '@/components/einvoice/EInvoicePanel';
 import { Save, Loader2, QrCode } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { vouchersApi, apiClient } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 /** A credit note as the vouchers list returns it (journal entry). */
 interface NoteRow {
@@ -21,7 +22,7 @@ interface NoteRow {
 export default function CreditNotePage() {
   const [party, setParty] = useState('');
   const [item, setItem] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [invoices, setInvoices] = useState<any[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
 
@@ -54,7 +55,7 @@ export default function CreditNotePage() {
 
   useEffect(() => {
     if (party) {
-      apiClient.get('/sales/invoices', { params: { customer_id: party } })
+      apiClient.get('/sales/invoices', { params: { customer_id: party, limit: 1000 } })
         .then(res => {
           const list = Array.isArray(res.data) ? res.data : res.data?.invoices || [];
           setInvoices(list);
@@ -85,7 +86,8 @@ export default function CreditNotePage() {
         date,
         party_id: party,
         original_invoice_id: selectedInvoice.id, // Pass selected invoice ID
-        material_value: taxableValue,
+        // weight x rate in floating point; rounded to the paisa before posting.
+        material_value: Math.round(taxableValue * 100) / 100,
         making_charges: 0,
         reason: `${reason} — ${selectedInvoice.invoice_no || 'Sales Return'}`
       });
@@ -99,7 +101,7 @@ export default function CreditNotePage() {
       }
     } catch (e: any) {
       console.error(e);
-      setError(e.response?.data?.detail || 'Failed to post credit note');
+      setError(errorText(e, 'Failed to post credit note'));
     } finally {
       setIsSubmitting(false);
     }

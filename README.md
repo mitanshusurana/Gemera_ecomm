@@ -21,7 +21,7 @@ npm run serve:ssr:fusion-angular-tailwind-starter   # run the built SSR server
 ```
 
 Runtime configuration for the storefront comes from `src/environments/` at build time and from
-`env-subst.sh` inside the Docker image. Copy `.env.frontend.example` to `.env` for local Docker runs.
+`docker/env-subst.sh` inside the Docker image. Copy `.env.frontend.example` to `.env` for local Docker runs.
 
 ### Design system
 
@@ -63,9 +63,16 @@ history; `git log -- projects/erp-backend` shows it.
 
 ## Deployment
 
-`DEPLOYMENT_GUIDE.md` describes the two-VM topology. Docker definitions: `frontend.Dockerfile`,
-`admin.Dockerfile`, `backend/Dockerfile`, `projects/erp-*/Dockerfile`, and the `docker-compose.*.yml` files. GitHub Actions
+`deploy/README.md` describes the two production VMs and `DEPLOYMENT_GUIDE.md` the configuration. Docker definitions:
+`docker/frontend.Dockerfile`, `docker/admin.Dockerfile`, `backend/Dockerfile`, `projects/erp-*/Dockerfile`, the
+per-VM stacks in `deploy/core` and `deploy/edge`, and `docker-compose.local.yml` / `docker-compose.erp.yml` for laptops. GitHub Actions
 (`.github/workflows/docker-build-push.yml`) builds and pushes all five images (backend, storefront, admin,
 ERP backend, ERP frontend) on every push to `main`.
 
 This repository is public: never commit `.env*` files with real values.
+
+## Automation and plans
+
+`docs/AUTOMATION.md` describes the scheduled cloud sessions (engineering, marketing, conversion and ops teams) that
+open PRs against this repository, and the rules they follow. `docs/BACKEND_CONSOLIDATION.md` proposes moving the
+store API onto the ERP's FastAPI service and one database.

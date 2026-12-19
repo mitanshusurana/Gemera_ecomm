@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, X, Loader2, Plus } from 'lucide-react';
 import { apiClient, partiesApi } from '@/lib/api';
+import { errorText } from '@/lib/utils';
 
 /**
  * Party search box.
@@ -48,9 +49,11 @@ function toParty(p: any): Party {
     name: trade || legal || p.code || 'Party',
     legalName: legal && legal !== trade ? legal : undefined,
     gstin: p.gstin || 'Unregistered',
-    city: p.city || p.state_name || 'Jaipur',
-    state_code: p.state_code || '08',
-    state_name: p.state_name || p.state || 'Rajasthan',
+    city: p.city || p.state_name || '',
+    // A party with no state on record has none: defaulting it to 08 set the
+    // invoice's place of supply to Rajasthan without anyone choosing it.
+    state_code: p.state_code || undefined,
+    state_name: p.state_name || p.state || undefined,
   };
 }
 
@@ -194,7 +197,7 @@ export default function PartySelect({ value, onChange, partyType, types, placeho
       if (d.state_code) setNewState(d.state_code);
       if (!d.legal_name && !d.trade_name) setCreateError(d.reason || 'No details returned for this GSTIN.');
     } catch (err: any) {
-      setCreateError(err.response?.data?.detail || 'GSTIN lookup failed.');
+      setCreateError(errorText(err, 'GSTIN lookup failed.'));
     } finally {
       setLookingUp(false);
     }
@@ -226,7 +229,7 @@ export default function PartySelect({ value, onChange, partyType, types, placeho
       handleSelect(created);
       setQuery('');
     } catch (err: any) {
-      setCreateError(err.response?.data?.detail || 'Could not create the party.');
+      setCreateError(errorText(err, 'Could not create the party.'));
     } finally {
       setSaving(false);
     }

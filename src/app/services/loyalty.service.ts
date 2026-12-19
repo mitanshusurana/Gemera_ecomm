@@ -4,9 +4,6 @@ import { Observable } from 'rxjs';
 import { ApiConfigService } from './api-config.service';
 import { LoyaltySummary } from '../core/models';
 
-/** Tier order, lowest first; mirrors LoyaltyService on the API. */
-export const LOYALTY_TIERS = ['SILVER', 'GOLD', 'PLATINUM'] as const;
-
 export const LOYALTY_TIER_LABEL: Record<string, string> = {
   SILVER: 'Silver',
   GOLD: 'Gold',

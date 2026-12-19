@@ -2,7 +2,7 @@
 Caratloop ERP — Reports API
 Compliance reports for MCA, GST, and Income Tax
 """
-from typing import Optional, List, Dict, Any
+from typing import Optional, Dict, Any
 from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +16,7 @@ from app.api.v1.ledger import party_balances
 from app.core.balances import OK, WARN, FAIL, INFO, check, side_of, signed_opening
 from app.core.ledger import TOLERANCE
 from app.core.periods import _as_date, load_fiscal_years
-from app.core.money import round_money, to_decimal
+from app.core.money import to_decimal
 from app.core.roles import CAN_READ_FULL_AUDIT, has_role
 from app.core.security import get_current_user
 
@@ -1040,91 +1040,6 @@ async def profit_and_loss_figures(db: AsyncSession, company_id, from_date: date,
         "total_revenue": total_revenue,
         "total_expenses": total_expenses,
         "net_profit": total_revenue - total_expenses,
-    }
-
-
-@router.get("/stock-register")
-async def get_stock_register(
-    as_of_date: Optional[date] = None,
-    category: Optional[str] = None,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
-):
-    """
-    [CGST Rule 56(2)] Quantitative Commodity Stock Register.
-    Every registered person shall maintain a true and correct account of goods produced or manufactured,
-    goods purchased and sold, and the stock of goods.
-    """
-    if not as_of_date:
-        as_of_date = date.today()
-    elif isinstance(as_of_date, str):
-        as_of_date = date.fromisoformat(as_of_date)
-
-    query = """
-        SELECT 
-            m.id,
-            m.code AS material_code,
-            m.name AS material_name,
-            m.category,
-            COALESCE(m.hsn_code, '71131910') AS hsn_code,
-            COALESCE(u.code, 'gm') AS uom,
-            COALESCE(m.gst_tax_rate, 3.0) AS gst_rate,
-            COALESCE(SUM(CASE WHEN sle.direction = 'I' THEN sle.quantity ELSE 0 END), 0) AS total_inward_qty,
-            COALESCE(SUM(CASE WHEN sle.direction = 'O' THEN sle.quantity ELSE 0 END), 0) AS total_outward_qty,
-            COALESCE(SUM(CASE WHEN sle.direction = 'I' THEN sle.quantity ELSE -sle.quantity END), 0) AS closing_stock_qty,
-            -- Weighted average cost of goods actually received. The rate was
-            -- previously invented by substring-matching the material name
-            -- (gold -> 7200, silver -> 85, anything else -> 5000) and fed
-            -- straight into a statutory stock register.
-            COALESCE(
-                SUM(CASE WHEN sle.direction = 'I' THEN sle.amount ELSE 0 END)
-                / NULLIF(SUM(CASE WHEN sle.direction = 'I' THEN sle.quantity ELSE 0 END), 0),
-                0
-            ) AS weighted_avg_rate
-        FROM caratloop.materials m
-        LEFT JOIN caratloop.units_of_measure u ON u.id = m.uom_id
-        LEFT JOIN caratloop.stock_ledger_entries sle ON sle.material_id = m.id AND sle.entry_date <= CAST(:as_of_date AS DATE)
-        WHERE m.company_id = :cid AND m.is_active = TRUE
-    """
-    params = {"cid": current_user["company_id"], "as_of_date": as_of_date}
-    if category:
-        query += " AND m.category = :category"
-        params["category"] = category
-
-    query += " GROUP BY m.id, m.code, m.name, m.category, m.hsn_code, u.code, m.gst_tax_rate ORDER BY m.category, m.name"
-
-    result = await db.execute(text(query), params)
-    rows = result.mappings().all()
-
-    stock_items = []
-    total_val = Decimal("0")
-    unvalued = []
-    for r in rows:
-        item_dict = dict(r)
-        qty = to_decimal(item_dict["closing_stock_qty"])
-        rate = to_decimal(item_dict.get("weighted_avg_rate"))
-
-        # No inward movement means no cost basis. Report it as unvalued rather
-        # than substituting a number nobody can trace to a document.
-        if rate <= 0 and qty != 0:
-            unvalued.append(item_dict["material_name"])
-
-        item_val = round_money(qty * rate)
-        item_dict["closing_stock"] = qty
-        item_dict["valuation_rate"] = round_money(rate)
-        item_dict["valuation_amount"] = item_val
-        item_dict["valuation_basis"] = "weighted_average_cost" if rate > 0 else "unvalued"
-        total_val += item_val
-        stock_items.append(item_dict)
-
-    return {
-        "as_of_date": str(as_of_date),
-        "rule": "CGST Rule 56(2) Quantitative Stock Register",
-        "valuation_basis": "weighted average cost of inward movements",
-        "unvalued_materials": unvalued,
-        "items": stock_items,
-        "total_valuation": total_val,
-        "total_items": len(stock_items)
     }
 
 

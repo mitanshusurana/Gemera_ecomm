@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WhatsappEnquiryService } from '../services/whatsapp-enquiry.service';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SettingService } from '../services/setting.service';
@@ -117,6 +118,7 @@ import { environment } from '../../environments/environment';
   `,
 })
 export class ContactComponent implements OnInit {
+  private destroyRef = inject(DestroyRef);
   env = environment;
   settings: any = null;
 
@@ -190,7 +192,7 @@ export class ContactComponent implements OnInit {
   constructor(private settingService: SettingService) {}
 
   ngOnInit() {
-    this.settingService.getSettings().subscribe({
+    this.settingService.getSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (data: any) => {
         this.settings = {
           email: data?.companyEmail || this.env.companyEmail,

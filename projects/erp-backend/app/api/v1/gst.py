@@ -4,18 +4,15 @@ Caratloop ERP — GST Compliance API
 GSTR-1 and GSTR-3B staging data
 """
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from pydantic import BaseModel
-from uuid import UUID
 
-from app.core.database import get_db, set_audit_context
+from app.core.database import get_db
 from decimal import Decimal
 
 from app.core.money import round_money, to_decimal
 from app.core.security import get_current_user
-from app.tax.gst_engine import calculate_rcm_old_gold, get_return_period
 from app.api.v1.sales import export_invoices_for_period
 
 router = APIRouter()
