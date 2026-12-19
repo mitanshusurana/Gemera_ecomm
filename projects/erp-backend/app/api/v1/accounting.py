@@ -3,12 +3,12 @@ Caratloop ERP — Accounting API
 [S44AA] Double-entry mercantile system: Trial Balance, General Ledger, Journal Entries
 """
 import logging
-from typing import Optional
+from typing import Literal, Optional
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from uuid import UUID
 
 from app.core.database import get_db, set_audit_context
@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from app.core.balances import normal_side_balance, side_of, signed_opening, split_sides, with_running_balance
 from app.core.ledger import TOLERANCE
-from app.core.money import to_decimal
+from app.core.money import round_money, to_decimal
 from app.core.roles import CAN_AMEND, require
 from app.core.pagination import Page, paginate
 from app.core.security import get_current_user
@@ -45,16 +45,32 @@ class CreateAccountRequest(BaseModel):
     group_id: Optional[UUID] = None
     group_code: Optional[str] = None
     account_type: str = "Other"
-    normal_balance: str = "D"  # 'D' or 'C'
-    opening_balance: float = 0.0
-    opening_balance_type: str = "D"
+    # normal_balance has a D/C CHECK; anything else used to reach it as a 500.
+    normal_balance: Literal["D", "C"] = "D"
+    opening_balance: Decimal = Field(default=Decimal("0"), ge=0)
+    opening_balance_type: Literal["D", "C"] = "D"
     description: Optional[str] = None
     reason: str = "Account creation"
 
+    @field_validator("opening_balance", mode="after")
+    @classmethod
+    def _to_paise(cls, v):
+        return round_money(v)
+
+
 class UpdateOpeningBalanceRequest(BaseModel):
-    opening_balance: float
-    opening_balance_type: str = "D"
+    # Decimal, not float: this is money in a NUMERIC column. The side has no
+    # CHECK in the schema, and app.core.balances.signed_opening reads any
+    # value not starting with 'D' as a credit, so an unvalidated 'X' (or a
+    # negative amount against 'D') silently flipped the account's side.
+    opening_balance: Decimal = Field(ge=0)
+    opening_balance_type: Literal["D", "C"] = "D"
     reason: str = "Opening balance update"
+
+    @field_validator("opening_balance", mode="after")
+    @classmethod
+    def _to_paise(cls, v):
+        return round_money(v)
 
 
 @router.get("/trial-balance")
