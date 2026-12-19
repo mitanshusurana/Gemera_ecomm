@@ -900,8 +900,8 @@ async def create_sales_invoice(
         if not cust_acc_id:
             # Lookup by party relationship
             acc_res = await db.execute(
-                text("SELECT account_id FROM caratloop.parties WHERE id = :cid LIMIT 1"),
-                {"cid": str(payload.customer_id)}
+                text("SELECT account_id FROM caratloop.parties WHERE id = :pid AND company_id = :cid LIMIT 1"),
+                {"pid": str(payload.customer_id), "cid": company_id}
             )
             cust_acc_id = acc_res.scalar()
         if not cust_acc_id:
