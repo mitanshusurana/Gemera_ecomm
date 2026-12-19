@@ -191,7 +191,7 @@ export default function PartiesPage() {
       state_name: party.state_name || party.state || 'Rajasthan',
       address_line1: party.address_line1 || party.address || '',
       address_line2: party.address_line2 || '',
-      city: party.city || 'Jaipur',
+      city: party.city || '',
       pincode: party.pincode || '',
       mobile: party.mobile || party.phone || '',
       email: party.email || '',

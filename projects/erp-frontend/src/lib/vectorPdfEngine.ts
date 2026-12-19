@@ -394,7 +394,7 @@ export const generateTaxInvoicePDF = async (invoice: any, action: 'download' | '
   doc.setFontSize(7);
   doc.setTextColor(100, 100, 100);
   doc.text('1. Goods once sold will not be taken back without original statutory tax invoice.', 10, y);
-  doc.text('2. All disputes subject to Jaipur jurisdiction.', 10, y + 4);
+  doc.text(`2. All disputes subject to ${company.city ? company.city + ' ' : ''}jurisdiction.`, 10, y + 4);
   doc.text('3. Itemized values reflect statutory GST classification components.', 10, y + 8);
 
   doc.setFont('helvetica', 'bold');

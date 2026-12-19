@@ -332,7 +332,7 @@ export default function OrdersPage() {
           <div className="printable-area bg-white text-black rounded-xl w-full max-w-3xl p-8 print:rounded-none print:max-w-none" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between border-b border-gray-300 pb-4">
               <div>
-                <h2 className="text-xl font-bold">{company?.name || 'Caratloop'}</h2>
+                <h2 className="text-xl font-bold">{company?.legal_name || company?.trade_name || company?.name || '— COMPANY NOT CONFIGURED —'}</h2>
                 <p className="text-xs text-gray-600">{[company?.address_line1, company?.city, company?.pincode].filter(Boolean).join(', ')}</p>
                 {company?.gstin && <p className="text-xs text-gray-600">GSTIN: {company.gstin}</p>}
               </div>

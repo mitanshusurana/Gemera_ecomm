@@ -49,9 +49,11 @@ function toParty(p: any): Party {
     name: trade || legal || p.code || 'Party',
     legalName: legal && legal !== trade ? legal : undefined,
     gstin: p.gstin || 'Unregistered',
-    city: p.city || p.state_name || 'Jaipur',
-    state_code: p.state_code || '08',
-    state_name: p.state_name || p.state || 'Rajasthan',
+    city: p.city || p.state_name || '',
+    // A party with no state on record has none: defaulting it to 08 set the
+    // invoice's place of supply to Rajasthan without anyone choosing it.
+    state_code: p.state_code || undefined,
+    state_name: p.state_name || p.state || undefined,
   };
 }
 
