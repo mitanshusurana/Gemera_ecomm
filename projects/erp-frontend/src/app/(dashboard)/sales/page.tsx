@@ -76,6 +76,14 @@ export default function SalesPage() {
     const q = new URLSearchParams(window.location.search).get('q');
     if (q) setSearchQuery(q);
   }, []);
+  // /sales?view_id=<invoice id>: the ledger and stock-register drill-down
+  // (app/api/v1/vouchers.py SOURCE_DOCUMENTS) links here, as it does to
+  // /purchases?view_id=. This page ignored the parameter, so following a sales
+  // or credit-note posting back to its invoice opened the bare register.
+  useEffect(() => {
+    const viewId = new URLSearchParams(window.location.search).get('view_id');
+    if (viewId) openPrint({ id: viewId });
+  }, []);
 
   // The register row has no lines. Fetch the invoice proper before printing;
   // if that fails, print the row and let the component say the lines are
