@@ -55,6 +55,13 @@ deploy/deploy.sh core opc@129.159.18.63 ~/.ssh/core.key
 deploy/deploy.sh edge opc@68.233.96.36  ~/.ssh/edge.key
 ```
 
+Or let GitHub do it: `.github/workflows/deploy.yml` runs the same script after every successful image build on
+`main` (and on demand from Actions > Deploy). Add the repository secrets `CORE_SSH_KEY` and `EDGE_SSH_KEY` (the
+private keys above, whole file). A VM without its key secret is skipped. Optionally add `AUTOMATION_API_KEY`
+(32+ characters) and `META_SOCIAL_ACCESS_TOKEN`, `META_INSTAGRAM_USER_ID`, `META_FACEBOOK_PAGE_ID`; when set, the
+workflow writes them into the core VM's `.env.backend` before restarting it. The VMs' firewalls must accept SSH
+from GitHub's runners (port 22 open to the internet, key-only login).
+
 ## ERP e-mail
 
 The ERP sends invoices, quotes, statements and overdue reminders through SMTP. Set `SMTP_HOST`, `SMTP_PORT`,

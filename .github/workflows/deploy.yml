@@ -1,0 +1,132 @@
+name: Deploy
+
+# Rolls the two VMs onto the images "Build and Push Docker Images" just
+# pushed, using deploy/deploy.sh. Runs after every successful image build on
+# main, or by hand (Actions > Deploy > Run workflow).
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   CORE_SSH_KEY, EDGE_SSH_KEY   private keys that can log in to each VM
+# Optional repository variables, defaulting to the hosts in deploy/README.md:
+#   CORE_SSH_TARGET, EDGE_SSH_TARGET   e.g. opc@129.159.18.63
+# Optional secrets copied into the core VM's deploy/core/.env.backend when set
+# (GitHub is then the source of truth for them; blank secrets change nothing):
+#   AUTOMATION_API_KEY, META_SOCIAL_ACCESS_TOKEN,
+#   META_INSTAGRAM_USER_ID, META_FACEBOOK_PAGE_ID
+# A VM whose key secret is missing is skipped, not failed.
+
+on:
+  workflow_run:
+    workflows: ["Build and Push Docker Images"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      role:
+        description: Which VM to deploy
+        type: choice
+        options: [both, core, edge]
+        default: both
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # One VM at a time, core (API) first.
+      max-parallel: 1
+      matrix:
+        role: [core, edge]
+    steps:
+      - name: Decide whether this VM is deployed
+        id: gate
+        env:
+          WANTED: ${{ github.event.inputs.role || 'both' }}
+          HAS_KEY: ${{ matrix.role == 'core' && secrets.CORE_SSH_KEY != '' || matrix.role == 'edge' && secrets.EDGE_SSH_KEY != '' }}
+        run: |
+          if [[ "$WANTED" != both && "$WANTED" != "${{ matrix.role }}" ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "Not selected."; exit 0
+          fi
+          if [[ "$HAS_KEY" != true ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No ${{ matrix.role == 'core' && 'CORE' || 'EDGE' }}_SSH_KEY secret; skipping the ${{ matrix.role }} VM."
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          # The commit whose images were built, not whatever main is now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Install the SSH key
+        if: steps.gate.outputs.run == 'true'
+        env:
+          KEY: ${{ matrix.role == 'core' && secrets.CORE_SSH_KEY || secrets.EDGE_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy.key
+          chmod 600 ~/.ssh/deploy.key
+
+      - name: Resolve the target
+        if: steps.gate.outputs.run == 'true'
+        id: target
+        env:
+          CORE: ${{ vars.CORE_SSH_TARGET || 'opc@129.159.18.63' }}
+          EDGE: ${{ vars.EDGE_SSH_TARGET || 'opc@68.233.96.36' }}
+        run: |
+          if [[ "${{ matrix.role }}" == core ]]; then t="$CORE"; else t="$EDGE"; fi
+          echo "value=$t" >> "$GITHUB_OUTPUT"
+
+      - name: Copy automation and Meta settings into .env.backend
+        if: steps.gate.outputs.run == 'true' && matrix.role == 'core'
+        env:
+          TARGET: ${{ steps.target.outputs.value }}
+          AUTOMATION_API_KEY: ${{ secrets.AUTOMATION_API_KEY }}
+          META_SOCIAL_ACCESS_TOKEN: ${{ secrets.META_SOCIAL_ACCESS_TOKEN }}
+          META_INSTAGRAM_USER_ID: ${{ secrets.META_INSTAGRAM_USER_ID }}
+          META_FACEBOOK_PAGE_ID: ${{ secrets.META_FACEBOOK_PAGE_ID }}
+        run: |
+          # Values travel on stdin as NAME=value lines, never on a command line.
+          lines=""
+          for k in AUTOMATION_API_KEY META_SOCIAL_ACCESS_TOKEN META_INSTAGRAM_USER_ID META_FACEBOOK_PAGE_ID; do
+            v="${!k}"
+            [[ -n "$v" ]] && lines+="$k=$v"$'\n'
+          done
+          if [[ -z "$lines" ]]; then echo "No settings to copy."; exit 0; fi
+          if [[ -n "$AUTOMATION_API_KEY" && ${#AUTOMATION_API_KEY} -lt 32 ]]; then
+            echo "::error::AUTOMATION_API_KEY must be at least 32 characters or the API refuses to start."; exit 1
+          fi
+          printf '%s' "$lines" | ssh -i ~/.ssh/deploy.key -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$TARGET" \
+            'python3 -c "
+          import os, re, sys
+          path = os.path.expanduser(\"~/caratloop/deploy/core/.env.backend\")
+          text = open(path, encoding=\"utf-8\").read() if os.path.exists(path) else \"\"
+          for line in sys.stdin.read().splitlines():
+              k, v = line.split(\"=\", 1)
+              if re.search(rf\"(?m)^{re.escape(k)}=\", text):
+                  text = re.sub(rf\"(?m)^{re.escape(k)}=.*$\", lambda m: f\"{k}={v}\", text, count=1)
+              else:
+                  text += (\"\" if text.endswith(\"\n\") or not text else \"\n\") + f\"{k}={v}\n\"
+              print(\"set\", k)
+          open(path, \"w\", encoding=\"utf-8\", newline=\"\n\").write(text)
+          os.chmod(path, 0o600)
+          "'
+
+      - name: Deploy
+        if: steps.gate.outputs.run == 'true'
+        run: bash deploy/deploy.sh "${{ matrix.role }}" "${{ steps.target.outputs.value }}" ~/.ssh/deploy.key
+
+      - name: Remove the SSH key
+        if: always() && steps.gate.outputs.run == 'true'
+        run: rm -f ~/.ssh/deploy.key
