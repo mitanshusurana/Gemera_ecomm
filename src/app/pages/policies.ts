@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal, OnInit } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { SettingService } from '../services/setting.service';
@@ -120,6 +121,7 @@ import { SeoService } from '../services/seo.service';
   `,
 })
 export class PoliciesComponent implements OnInit {
+  private destroyRef = inject(DestroyRef);
   private settingService = inject(SettingService);
   private seo = inject(SeoService);
 
@@ -147,6 +149,6 @@ export class PoliciesComponent implements OnInit {
       url: 'https://www.caratloop.com/returns',
     });
 
-    this.settingService.getSettings().subscribe((s) => this.settings.set(s || {}));
+    this.settingService.getSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((s) => this.settings.set(s || {}));
   }
 }

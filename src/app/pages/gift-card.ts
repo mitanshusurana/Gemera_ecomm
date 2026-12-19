@@ -1,11 +1,13 @@
 import {
   Component,
+  DestroyRef,
   OnInit,
   PLATFORM_ID,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -319,6 +321,7 @@ type GiftCardFieldErrors = Partial<Record<GiftCardFieldKey, string>>;
   `
 })
 export class GiftCardComponent implements OnInit {
+  private destroyRef = inject(DestroyRef);
   private giftCardService = inject(GiftCardService);
   private authService = inject(AuthService);
   private platformId = inject(PLATFORM_ID);
@@ -365,7 +368,7 @@ export class GiftCardComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadRazorpayScript();
-    this.authService.user().subscribe((user) => {
+    this.authService.user().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
       if (user?.email && !this.purchaserEmail()) {
         this.purchaserEmail.set(user.email);
       }

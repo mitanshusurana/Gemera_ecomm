@@ -4,9 +4,12 @@ import {
   OnInit,
   computed,
   inject,
+  DestroyRef,
   PLATFORM_ID,
   ChangeDetectionStrategy,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { take } from 'rxjs';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
@@ -882,6 +885,7 @@ import { COUNTRIES } from '../core/countries';
   `,
 })
 export class CheckoutComponent implements OnInit {
+  private destroyRef = inject(DestroyRef);
   currentStep = signal(1);
   cartItems = signal<CartItem[]>([]);
   cartTotal = signal(0);
@@ -1048,6 +1052,7 @@ export class CheckoutComponent implements OnInit {
   ngOnInit(): void {
     this.settingService
       .getSettings()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((s) => (this.storeSettings = s || {}));
 
     if (isPlatformBrowser(this.platformId)) {
@@ -1067,7 +1072,7 @@ export class CheckoutComponent implements OnInit {
     this.loadRazorpayScript();
 
     // Subscribe to user changes
-    this.authService.user().subscribe((user) => {
+    this.authService.user().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
       if (user) {
         // Update basic info if new address form is active
         if (this.selectedAddressId() === 'new') {
@@ -1341,7 +1346,9 @@ export class CheckoutComponent implements OnInit {
 
   selectNewAddress() {
     this.selectedAddressId.set('new');
-    this.authService.user().subscribe((user) => {
+    // One read: a live subscription here outlived the click and re-blanked the
+    // address fields on every later user update (e.g. saving an address).
+    this.authService.user().pipe(take(1)).subscribe((user) => {
       if (user) {
         this.shippingForm.patchValue({
           firstName: user.firstName,
