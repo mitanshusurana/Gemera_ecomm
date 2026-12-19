@@ -100,16 +100,6 @@ export class AuthService {
     return null;
   }
 
-  /** Any back-office role (not a customer). */
-  isStaff(): boolean {
-    return isStaffRole(this.role());
-  }
-
-  /** Kept for callers that only care about the owner role. */
-  isAdmin(): boolean {
-    return (this.role() || '').toUpperCase() === 'ADMIN';
-  }
-
   /**
    * Whether the signed-in user holds `key`. False until the permissions have
    * loaded, so templates never flash a control the user cannot use.
