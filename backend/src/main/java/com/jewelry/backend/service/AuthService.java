@@ -75,7 +75,10 @@ public class AuthService {
         return new AuthResponse(jwt, refreshToken.getToken(), entityMapper.toUserDTO(savedUser));
     }
 
-    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    // Not read-only: the refresh token is written here. Under a read-only
+    // transaction Hibernate never flushed it, so every token handed out at
+    // login was unknown to POST /auth/refresh.
+    @org.springframework.transaction.annotation.Transactional
     public AuthResponse login(LoginRequest loginRequest) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(loginRequest.getEmail(), loginRequest.getPassword()));
