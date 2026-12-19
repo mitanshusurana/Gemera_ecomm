@@ -79,8 +79,4 @@ export class PeriodPickerComponent {
     this.to.set(to);
     if (from <= to) this.rangeChange.emit({ from, to });
   }
-
-  current(): DateRange {
-    return { from: this.from(), to: this.to() };
-  }
 }

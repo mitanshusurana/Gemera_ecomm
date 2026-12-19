@@ -13,14 +13,3 @@ body {
   @apply bg-background-light font-display text-ink antialiased;
   min-height: max(884px, 100dvh);
 }
-
-/* Tailwind v4 compatibility for legacy custom classes used in HTML */
-@layer utilities {
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-  .no-scrollbar {
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;  /* Firefox */
-  }
-}
