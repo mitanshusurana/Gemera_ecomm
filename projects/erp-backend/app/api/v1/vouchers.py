@@ -5,11 +5,11 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.core.money import to_decimal
+from app.core.money import round_money, to_decimal
 from app.tax.gst_engine import calculate_jewelry_gst, get_return_period
 from app.tax.job_work import JOB_WORK_SAC
 from app.core.company import seller_state_code as company_seller_state
@@ -26,10 +26,27 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Vouchers"])
 
-class ReceiptPaymentPayload(BaseModel):
+
+class _PaiseModel(BaseModel):
+    """Money arrives as Decimal rounded half-up to the paisa.
+
+    These fields were float: a journal of 0.1 + 0.2 against 0.3 was compared
+    in binary floating point, and the header total was bound as a float into a
+    NUMERIC column. Rounding here, half-up, is what the NUMERIC(18,2) columns
+    would do anyway, so the Python balance check sees the stored figures.
+    """
+
+    @field_validator("amount", "debit", "credit", "material_value", "making_charges",
+                     mode="after", check_fields=False)
+    @classmethod
+    def _to_paise(cls, v):
+        return round_money(v) if v is not None else v
+
+
+class ReceiptPaymentPayload(_PaiseModel):
     party_id: UUID
     bank_account_id: UUID
-    amount: float
+    amount: Decimal
     date: date
     reference_no: Optional[str] = None
     invoice_id: Optional[UUID] = None
@@ -37,19 +54,29 @@ class ReceiptPaymentPayload(BaseModel):
     narration: str
     reason: str = "Voucher entry"
 
-class ContraPayload(BaseModel):
+class ContraPayload(_PaiseModel):
     from_account_id: UUID
     to_account_id: UUID
-    amount: float
+    # A zero or negative contra reached the journal_entry_lines CHECK and came
+    # back as a 500 "Voucher posting failed"; refuse it as a 422 instead.
+    amount: Decimal = Field(gt=0)
     date: date
     narration: str
     reason: str = "Contra entry"
 
-class JournalLine(BaseModel):
+class JournalLine(_PaiseModel):
     account_id: UUID
-    debit: float
-    credit: float
+    debit: Decimal = Field(default=Decimal("0"), ge=0)
+    credit: Decimal = Field(default=Decimal("0"), ge=0)
     remarks: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _one_side(self):
+        # chk_jel_debit_credit: exactly one side positive, the other zero. A
+        # line breaking it used to surface as a 500 from the INSERT.
+        if (self.debit > 0) == (self.credit > 0):
+            raise ValueError("Each journal line must have either a debit or a credit, not both or neither.")
+        return self
 
 class JournalPayload(BaseModel):
     date: date
@@ -57,18 +84,18 @@ class JournalPayload(BaseModel):
     lines: List[JournalLine]
     reason: str = "Journal entry"
 
-class CreditNotePayload(BaseModel):
+class CreditNotePayload(_PaiseModel):
     party_id: UUID
     original_invoice_id: UUID
-    material_value: float
-    making_charges: float
+    material_value: Decimal
+    making_charges: Decimal
     reason: str
     date: date
 
-class DebitNotePayload(BaseModel):
+class DebitNotePayload(_PaiseModel):
     party_id: UUID
     original_purchase_id: UUID
-    amount: float
+    amount: Decimal
     reason: str
     date: date
 
@@ -427,7 +454,9 @@ async def create_journal(payload: JournalPayload, request: Request, db: AsyncSes
     try:
         dr_sum = sum(l.debit for l in payload.lines)
         cr_sum = sum(l.credit for l in payload.lines)
-        if abs(dr_sum - cr_sum) > 0.01:
+        # Exact: the lines are already rounded to the paisa. The old float
+        # tolerance let a one-paisa difference through to the ledger guard.
+        if dr_sum != cr_sum:
             raise HTTPException(status_code=400, detail="Debits and Credits must balance")
 
         await assert_period_open(db, company_id, payload.date, what="This journal entry")
