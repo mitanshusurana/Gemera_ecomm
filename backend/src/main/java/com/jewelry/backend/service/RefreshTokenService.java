@@ -47,9 +47,23 @@ public class RefreshTokenService {
         return refreshToken;
     }
 
+    /** Deletes the refresh token with this value, if there is one. */
+    public void revoke(String token) {
+        refreshTokenRepository.findByToken(token).ifPresent(refreshTokenRepository::delete);
+    }
+
+    /** Deletes the user's refresh token, ending every session that relies on it. */
+    public void revokeForUser(User user) {
+        refreshTokenRepository.findFirstByUser(user).ifPresent(refreshTokenRepository::delete);
+    }
+
+    /**
+     * Rejects an expired token. It is not deleted here: the caller runs in a
+     * read-only transaction that rolls back on the exception, so a delete
+     * never took effect. The row is rotated by the user's next sign-in.
+     */
     public RefreshToken verifyExpiration(RefreshToken token) {
         if (token.getExpiryDate().compareTo(Instant.now()) < 0) {
-            refreshTokenRepository.delete(token);
             throw new RuntimeException("Refresh token was expired. Please make a new signin request");
         }
         return token;

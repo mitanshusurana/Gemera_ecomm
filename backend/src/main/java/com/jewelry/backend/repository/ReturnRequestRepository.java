@@ -22,6 +22,9 @@ public interface ReturnRequestRepository extends JpaRepository<ReturnRequest, UU
 
     List<ReturnRequest> findByOrderIdOrderByCreatedAtDesc(UUID orderId);
 
+    /** All returns of a page of orders, newest first (one query for an order list). */
+    List<ReturnRequest> findByOrderIdInOrderByCreatedAtDesc(java.util.Collection<UUID> orderIds);
+
     /** Admin list: optional status and a free-text match on RMA number, order number or customer e-mail. */
     @Query("SELECT r FROM ReturnRequest r LEFT JOIN r.order o LEFT JOIN r.user u WHERE "
             + "(:status IS NULL OR r.status = :status) AND ("

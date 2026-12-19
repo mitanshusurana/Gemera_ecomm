@@ -69,10 +69,10 @@ public class OrderController {
             Principal principal) {
         if (access.has("orders.read")) {
             Page<Order> orders = orderService.getAllOrders(status, PageRequest.of(page, size));
-            return ResponseEntity.ok(orders.map(entityMapper::toOrderDTO));
+            return ResponseEntity.ok(entityMapper.toOrderDTOs(orders));
         }
         Page<Order> orders = orderService.getUserOrders(principal.getName(), status, PageRequest.of(page, size));
-        return ResponseEntity.ok(orders.map(entityMapper::toOrderDTO));
+        return ResponseEntity.ok(entityMapper.toOrderDTOs(orders));
     }
 
     // Declared before "/{orderId}" so "stats" is never parsed as a UUID.
@@ -91,7 +91,7 @@ public class OrderController {
         User requestingUser = userRepository.findByEmail(principal.getName()).orElseThrow();
         // Only allow if staff with orders.read or the order belongs to this user
         if (!access.has("orders.read") &&
-                !order.getUser().getId().equals(requestingUser.getId())) {
+                (order.getUser() == null || !order.getUser().getId().equals(requestingUser.getId()))) {
             return ResponseEntity.status(403).build();
         }
         return ResponseEntity.ok(entityMapper.toOrderDTO(order));
@@ -157,7 +157,7 @@ public class OrderController {
         Order order = orderService.getOrderByIdentifier(id);
         User requestingUser = userRepository.findByEmail(principal.getName()).orElseThrow();
         if (!access.has("orders.read") &&
-                !order.getUser().getId().equals(requestingUser.getId())) {
+                (order.getUser() == null || !order.getUser().getId().equals(requestingUser.getId()))) {
             return ResponseEntity.status(403).build();
         }
         return ResponseEntity.ok(tracking);

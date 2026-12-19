@@ -49,6 +49,11 @@ public class UserService {
         return loyaltyService.tierOf(user);
     }
 
+    /** Tier of each user id, in one query; SILVER for users without points. */
+    public java.util.Map<java.util.UUID, String> tiersOf(java.util.Collection<java.util.UUID> userIds) {
+        return loyaltyService.tiersOf(userIds);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public User addAddress(String email, Address address) {
         User user = getUser(email);

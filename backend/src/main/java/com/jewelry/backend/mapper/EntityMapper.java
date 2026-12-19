@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Component
@@ -554,6 +555,40 @@ public class EntityMapper {
 
     // --- Order ---
     public OrderDTO toOrderDTO(Order order) {
+        return toOrderDTO(order, null);
+    }
+
+    /**
+     * Maps a page of orders with three queries in all for their returns,
+     * invoices and ERP state, instead of three per order.
+     */
+    public org.springframework.data.domain.Page<OrderDTO> toOrderDTOs(org.springframework.data.domain.Page<Order> orders) {
+        java.util.List<UUID> ids = orders.getContent().stream()
+                .map(Order::getId).filter(java.util.Objects::nonNull).collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return orders.map(this::toOrderDTO);
+        }
+        OrderLinks links = new OrderLinks();
+        for (ReturnRequest r : returnRequestRepository.findByOrderIdInOrderByCreatedAtDesc(ids)) {
+            links.returns.computeIfAbsent(r.getOrder().getId(), k -> new java.util.ArrayList<>()).add(r.getRmaNumber());
+        }
+        for (com.jewelry.backend.entity.Invoice invoice : invoiceRepository.findByOrderIdIn(ids)) {
+            links.invoices.put(invoice.getOrder().getId(), invoice);
+        }
+        for (ErpSyncEvent event : erpSyncEventRepository.findByOrderIdInAndEventType(ids, ErpSyncEvent.TYPE_SALE)) {
+            links.erpSales.put(event.getOrder().getId(), event);
+        }
+        return orders.map(order -> toOrderDTO(order, links));
+    }
+
+    /** Returns, invoices and ERP sale events of a page of orders, keyed by order id. */
+    private static final class OrderLinks {
+        final Map<UUID, java.util.List<String>> returns = new HashMap<>();
+        final Map<UUID, com.jewelry.backend.entity.Invoice> invoices = new HashMap<>();
+        final Map<UUID, ErpSyncEvent> erpSales = new HashMap<>();
+    }
+
+    private OrderDTO toOrderDTO(Order order, OrderLinks links) {
         if (order == null) return null;
         OrderDTO dto = new OrderDTO();
         dto.setId(order.getId());
@@ -619,7 +654,20 @@ public class EntityMapper {
             dto.setRfqId(order.getRfq().getId());
             dto.setRfqNumber(order.getRfq().getRfqNumber());
         }
-        if (order.getId() != null) {
+        if (order.getId() != null && links != null) {
+            dto.setReturnNumbers(links.returns.getOrDefault(order.getId(), java.util.List.of()));
+            com.jewelry.backend.entity.Invoice invoice = links.invoices.get(order.getId());
+            if (invoice != null) {
+                dto.setInvoiceNumber(invoice.getInvoiceNumber());
+                dto.setInvoiceDate(invoice.getInvoiceDate());
+            }
+            ErpSyncEvent event = links.erpSales.get(order.getId());
+            if (event != null) {
+                dto.setErpSyncStatus(event.getStatus());
+                dto.setErpReference(event.getErpReference());
+                dto.setErpLastError(event.getLastError());
+            }
+        } else if (order.getId() != null) {
             dto.setReturnNumbers(returnRequestRepository.findByOrderIdOrderByCreatedAtDesc(order.getId())
                     .stream().map(ReturnRequest::getRmaNumber).collect(Collectors.toList()));
             invoiceRepository.findByOrderId(order.getId()).ifPresent(invoice -> {

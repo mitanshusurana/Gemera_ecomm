@@ -61,11 +61,22 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         Page<User> users = userRepository.findAll(PageRequest.of(page, size));
+        // Spend and tier for the whole page in two grouped queries rather
+        // than two per customer.
+        List<java.util.UUID> ids = users.getContent().stream().map(User::getId).toList();
+        Map<java.util.UUID, BigDecimal> spend = new java.util.HashMap<>();
+        Map<java.util.UUID, String> tiers = Map.of();
+        if (!ids.isEmpty()) {
+            for (Object[] row : orderRepository.sumTotalByUserIdsAndStatusIn(ids, List.of("COMPLETED", "DELIVERED"))) {
+                spend.put((java.util.UUID) row[0], (BigDecimal) row[1]);
+            }
+            tiers = userService.tiersOf(ids);
+        }
+        Map<java.util.UUID, String> tierById = tiers;
         Page<UserDTO> userDTOs = users.map(user -> {
             UserDTO dto = entityMapper.toUserDTO(user);
-            BigDecimal totalSpend = orderRepository.sumTotalByUserAndStatusIn(user, List.of("COMPLETED", "DELIVERED"));
-            dto.setTotalSpend(totalSpend);
-            dto.setTier(userService.tierOf(user));
+            dto.setTotalSpend(spend.getOrDefault(user.getId(), BigDecimal.ZERO));
+            dto.setTier(tierById.getOrDefault(user.getId(), com.jewelry.backend.service.LoyaltyService.TIER_SILVER));
             return dto;
         });
         return ResponseEntity.ok(userDTOs);
@@ -190,7 +201,7 @@ public class AdminController {
         log.setUserEmail(access.currentEmailOr("admin"));
         auditLogRepository.save(log);
 
-        // The API does not dump the database (see BackupController); say so
+        // The API does not dump the database (backups run on the server); say so
         // instead of reporting a finished backup with an invented file URL.
         return ResponseEntity.ok(Map.of(
             "status", "LOGGED",

@@ -34,6 +34,10 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Query("SELECT COALESCE(SUM(o.total), 0) FROM Order o WHERE o.user = :user AND o.status IN :statuses")
     BigDecimal sumTotalByUserAndStatusIn(@Param("user") User user, @Param("statuses") List<String> statuses);
 
+    /** [userId, spend] for each of the users that has an order in one of the statuses. */
+    @Query("SELECT o.user.id, COALESCE(SUM(o.total), 0) FROM Order o WHERE o.user.id IN :userIds AND o.status IN :statuses GROUP BY o.user.id")
+    List<Object[]> sumTotalByUserIdsAndStatusIn(@Param("userIds") java.util.Collection<UUID> userIds, @Param("statuses") List<String> statuses);
+
     @Query("SELECT CASE WHEN COUNT(o) > 0 THEN true ELSE false END FROM Order o JOIN o.items i WHERE o.user.id = :userId AND o.status = :status AND i.product.id = :productId")
     boolean existsByUserIdAndStatusAndItemsProductId(@Param("userId") UUID userId, @Param("status") String status, @Param("productId") UUID productId);
 }

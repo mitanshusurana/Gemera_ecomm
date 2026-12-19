@@ -28,6 +28,10 @@ public interface LoyaltyTransactionRepository extends JpaRepository<LoyaltyTrans
     @Query("SELECT COALESCE(SUM(t.points), 0) FROM LoyaltyTransaction t WHERE t.user = :user AND t.points > 0")
     long lifetimeEarned(@Param("user") User user);
 
+    /** [userId, lifetime earned] for each of the users that has earned points. */
+    @Query("SELECT t.user.id, COALESCE(SUM(t.points), 0) FROM LoyaltyTransaction t WHERE t.user.id IN :userIds AND t.points > 0 GROUP BY t.user.id")
+    java.util.List<Object[]> lifetimeEarnedByUserIds(@Param("userIds") java.util.Collection<java.util.UUID> userIds);
+
     /** Users holding at least one earn lot whose expiry has passed and has not been processed. */
     @Query("SELECT DISTINCT t.user.id FROM LoyaltyTransaction t WHERE t.expiresAt IS NOT NULL AND t.expiresAt <= :now AND t.expiryProcessed = false")
     List<UUID> userIdsWithDueLots(@Param("now") LocalDateTime now);
