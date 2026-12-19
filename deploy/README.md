@@ -62,6 +62,10 @@ private keys above, whole file). A VM without its key secret is skipped. Optiona
 workflow writes them into the core VM's `.env.backend` before restarting it. The VMs' firewalls must accept SSH
 from GitHub's runners (port 22 open to the internet, key-only login).
 
+Other apps on the core VM: put their Caddy site blocks in `~/caratloop/deploy/core/sites/<app>.caddy` on the VM
+(the Caddyfile imports that folder; restart with `sudo docker compose restart caddy`). `deploy.sh` never writes
+there, and it stops without restarting anything if it finds a Caddyfile that was edited on the VM.
+
 ## ERP e-mail
 
 The ERP sends invoices, quotes, statements and overdue reminders through SMTP. Set `SMTP_HOST`, `SMTP_PORT`,
