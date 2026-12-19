@@ -1078,16 +1078,18 @@ async def create_sales_invoice(
             "export_type": payload.export_type,
             "currency": payload.currency,
             "exchange_rate": str(fx),
-            "fc_grand_total": float(fc_grand_total) if fc_grand_total is not None else None,
+            # Decimal, not float: FastAPI writes Decimal as a JSON number, so
+            # the UI sees the same shape without a float round-trip on money.
+            "fc_grand_total": fc_grand_total,
             "tax_summary": {
-                "material_value": float(total_material),
-                "making_charges": float(total_making),
-                "total_igst": float(total_igst_mat + total_igst_mak),
-                "total_cgst": float(total_cgst_mat + total_cgst_mak),
-                "total_sgst": float(total_sgst_mat + total_sgst_mak),
-                "total_gst": float(total_gst),
-                "tcs_amount": float(tcs_amount),
-                "grand_total": float(grand_total),
+                "material_value": total_material,
+                "making_charges": total_making,
+                "total_igst": total_igst_mat + total_igst_mak,
+                "total_cgst": total_cgst_mat + total_cgst_mak,
+                "total_sgst": total_sgst_mat + total_sgst_mak,
+                "total_gst": total_gst,
+                "tcs_amount": tcs_amount,
+                "grand_total": grand_total,
             },
             "compliance": {
                 "cgst_rule_56_4": "Posted to GST output tax register",

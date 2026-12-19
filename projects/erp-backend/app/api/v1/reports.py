@@ -16,7 +16,7 @@ from app.api.v1.ledger import party_balances
 from app.core.balances import OK, WARN, FAIL, INFO, check, side_of, signed_opening
 from app.core.ledger import TOLERANCE
 from app.core.periods import _as_date, load_fiscal_years
-from app.core.money import to_decimal
+from app.core.money import ZERO, round_money, to_decimal
 from app.core.roles import CAN_READ_FULL_AUDIT, has_role
 from app.core.security import get_current_user
 
@@ -589,12 +589,13 @@ async def get_production_account(
     )
     wastage = [dict(r) for r in w_res.mappings().all()]
 
-    total_consumed_wt = sum(float(c.get("net_weight") or c.get("quantity_issued") or 0) for c in consumption)
-    total_consumed_cost = sum(float(c.get("amount") or 0) for c in consumption)
-    total_output_wt = sum(float(o.get("net_weight") or 0) for o in output)
-    total_output_val = sum(float(o.get("amount") or 0) for o in output)
-    total_lost_wt = sum(float(w.get("qty_lost") or 0) for w in wastage)
-    total_lost_cost = sum(float(w.get("amount") or 0) for w in wastage)
+    # Decimal: weights to the milligram and money to the paisa, summed exactly.
+    total_consumed_wt = _dsum(c.get("net_weight") or c.get("quantity_issued") for c in consumption)
+    total_consumed_cost = round_money(_dsum(c.get("amount") for c in consumption))
+    total_output_wt = _dsum(o.get("net_weight") for o in output)
+    total_output_val = round_money(_dsum(o.get("amount") for o in output))
+    total_lost_wt = _dsum(w.get("qty_lost") for w in wastage)
+    total_lost_cost = round_money(_dsum(w.get("amount") for w in wastage))
 
     return {
         "month_year": month_year,
@@ -612,8 +613,48 @@ async def get_production_account(
             "total_output_valuation": total_output_val,
             "total_wastage_wt_gm": total_lost_wt,
             "total_wastage_cost": total_lost_cost,
-            "recovery_rate_pct": round((total_output_wt / total_consumed_wt * 100) if total_consumed_wt > 0 else 0, 2)
+            "recovery_rate_pct": round_money(total_output_wt / total_consumed_wt * 100) if total_consumed_wt > 0 else ZERO
         }
+    }
+
+
+def _dsum(values) -> Decimal:
+    """Exact Decimal sum; None counts as zero."""
+    return sum((to_decimal(v or 0) for v in values), Decimal("0"))
+
+
+def gst_register_summary(output_entries, itc_entries, rcm_entries) -> dict:
+    """Totals of the Rule 56(4) register, in Decimal to the paisa.
+
+    They were summed as float, so the register's own totals could disagree
+    with the sum of its rows by a fraction of a paisa. Credit notes and
+    reversal rows (amended bills) are listed but netted off.
+    """
+    material = _dsum(r.get("material_taxable_value") for r in output_entries)
+    making = _dsum(r.get("making_taxable_value") for r in output_entries)
+    output_tax = sum(
+        ((-1 if r.get("is_credit_note") else 1) * to_decimal(r.get("total_tax_amount") or 0) for r in output_entries),
+        Decimal("0"),
+    )
+    itc = sum(
+        (
+            (-1 if r.get("is_reversal") else 1)
+            * (to_decimal(r.get("cgst_itc") or 0) + to_decimal(r.get("sgst_itc") or 0) + to_decimal(r.get("igst_itc") or 0))
+            for r in itc_entries if not r.get("is_ineligible")
+        ),
+        Decimal("0"),
+    )
+    rcm = sum(
+        ((-1 if r.get("is_reversal") else 1) * to_decimal(r.get("total_tax") or 0) for r in rcm_entries),
+        Decimal("0"),
+    )
+    return {
+        "total_material_taxable_3pct": round_money(material),
+        "total_making_taxable_5pct": round_money(making),
+        "total_output_gst": round_money(output_tax),
+        "total_itc_claimed": round_money(itc),
+        "total_rcm_liability": round_money(rcm),
+        "net_payable_cash": round_money(max(ZERO, output_tax - itc) + rcm),
     }
 
 
@@ -702,19 +743,7 @@ async def get_gst_tax_register(
     )
     rcm_entries = [dict(r) for r in rcm_res.mappings().all()]
 
-    tot_material_taxable = sum(float(r.get("material_taxable_value") or 0) for r in output_entries)
-    tot_making_taxable = sum(float(r.get("making_taxable_value") or 0) for r in output_entries)
-    # Credit notes are listed but subtracted, for the same reason as above.
-    tot_output_tax = sum(
-        (-1 if r.get("is_credit_note") else 1) * float(r.get("total_tax_amount") or 0)
-        for r in output_entries
-    )
-    # Reversal rows (amended bills) are listed and netted off, like credit notes above.
-    tot_itc_tax = sum(
-        (-1 if r.get("is_reversal") else 1) * float(r.get("cgst_itc", 0) + r.get("sgst_itc", 0) + r.get("igst_itc", 0))
-        for r in itc_entries if not r.get("is_ineligible")
-    )
-    tot_rcm_tax = sum((-1 if r.get("is_reversal") else 1) * float(r.get("total_tax") or 0) for r in rcm_entries)
+    summary = gst_register_summary(output_entries, itc_entries, rcm_entries)
 
     return {
         "from_date": str(from_date),
@@ -723,14 +752,7 @@ async def get_gst_tax_register(
         "output_register": output_entries,
         "itc_register": itc_entries,
         "rcm_register": rcm_entries,
-        "summary": {
-            "total_material_taxable_3pct": tot_material_taxable,
-            "total_making_taxable_5pct": tot_making_taxable,
-            "total_output_gst": tot_output_tax,
-            "total_itc_claimed": tot_itc_tax,
-            "total_rcm_liability": tot_rcm_tax,
-            "net_payable_cash": max(0.0, tot_output_tax - tot_itc_tax) + tot_rcm_tax
-        }
+        "summary": summary,
     }
 
 

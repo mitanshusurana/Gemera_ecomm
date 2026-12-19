@@ -525,7 +525,7 @@ async def _post_receipt_if_due(
         ReceiptPaymentPayload(
             party_id=party_id,
             bank_account_id=bank_acc,
-            amount=float(amount),
+            amount=amount,
             date=payment.date or date.today(),
             reference_no=ref[:50],
             invoice_id=invoice_id,

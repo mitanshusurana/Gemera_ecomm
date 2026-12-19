@@ -10,6 +10,7 @@ import httpx
 import os
 
 from app.core.database import get_db, set_audit_context
+from app.core.money import round_money
 from app.core.security import get_current_user
 from app.tax.gstin import STATE_NAMES, checksum_ok as gstin_checksum_ok, decode as decode_gstin, is_gstin_shaped
 
@@ -574,7 +575,7 @@ async def get_party(
     )
     balance = bal_result.scalar()
     party_dict = dict(party)
-    party_dict["outstanding_balance"] = float(balance)
+    party_dict["outstanding_balance"] = round_money(balance)
     return party_dict
 
 
