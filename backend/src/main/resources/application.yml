@@ -38,6 +38,20 @@ whatsapp:
   phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
   access-token: ${WHATSAPP_ACCESS_TOKEN:}
   default-language: ${WHATSAPP_DEFAULT_LANGUAGE:en}
+# Scheduled cloud teams (docs/AUTOMATION.md) send X-Automation-Key: <this>. Empty disables
+# automation access; at least 32 characters otherwise. Never commit a real value.
+automation:
+  api-key: ${AUTOMATION_API_KEY:}
+
+# Social queue (AdminSocialController, SocialPublishJob). A channel without its id stays
+# unconfigured and its approved posts wait. api-public-url gives Meta a JPEG copy of WebP photos.
+social:
+  api-public-url: ${API_URL:}
+  meta:
+    access-token: ${META_SOCIAL_ACCESS_TOKEN:}
+    instagram-user-id: ${META_INSTAGRAM_USER_ID:}
+    facebook-page-id: ${META_FACEBOOK_PAGE_ID:}
+
 sms:
   # msg91 | http | disabled. msg91 = MSG91 Flow API (authkey header, template_id, sender, mobiles, VAR1..);
   # http = POST {to, message, senderId} to sms.endpoint with Authorization: Bearer <api-key>.

@@ -13,6 +13,7 @@ public class CustomInquiryService {
 
     private final CustomInquiryRepository customInquiryRepository;
     private final StorageService storageService;
+    private final com.jewelry.backend.service.growth.LeadService leadService;
 
     public CustomInquiry createInquiry(String name, String email, String phone, String concept, MultipartFile file) {
         CustomInquiry inquiry = new CustomInquiry();
@@ -31,7 +32,28 @@ public class CustomInquiryService {
             }
         }
 
-        return customInquiryRepository.save(inquiry);
+        CustomInquiry saved = customInquiryRepository.save(inquiry);
+        captureLead(saved);
+        return saved;
+    }
+
+    /** A custom-design request is a warm lead: record it in the pipeline (de-duplicated). Never fails the inquiry. */
+    private void captureLead(CustomInquiry inquiry) {
+        try {
+            com.jewelry.backend.dto.GrowthDtos.LeadRequest lead = new com.jewelry.backend.dto.GrowthDtos.LeadRequest();
+            lead.setName(inquiry.getName());
+            lead.setEmail(inquiry.getEmail());
+            lead.setPhone(inquiry.getPhone());
+            lead.setType(com.jewelry.backend.entity.Lead.Type.CONSUMER);
+            lead.setSource("storefront-inquiry");
+            lead.setInterest(inquiry.getConcept() == null ? "Custom design"
+                    : "Custom design: " + (inquiry.getConcept().length() > 400 ? inquiry.getConcept().substring(0, 400) : inquiry.getConcept()));
+            lead.setStage(com.jewelry.backend.entity.Lead.Stage.REPLIED);
+            leadService.create(lead);
+        } catch (RuntimeException e) {
+            java.util.logging.Logger.getLogger(CustomInquiryService.class.getName())
+                    .log(java.util.logging.Level.FINE, "Inquiry not added to leads: " + e.getMessage());
+        }
     }
 
     public List<CustomInquiry> getAllInquiries() {

@@ -33,6 +33,12 @@ public final class StaffPermissions {
     public static final String ROLE_INVENTORY = "INVENTORY";
     public static final String ROLE_ACCOUNTS = "ACCOUNTS";
     public static final String ROLE_SUPPORT = "SUPPORT";
+    /**
+     * Machine role for the scheduled cloud teams (docs/AUTOMATION.md). Never stored on a
+     * User: {@link AutomationKeyFilter} grants it to a request carrying the automation key.
+     * It may enter /api/v1/admin/** but is not offered in the staff role picker.
+     */
+    public static final String ROLE_AUTOMATION = "AUTOMATION";
 
     /** Roles allowed into the admin app and the /api/v1/admin/** URL space, in display order. */
     public static final List<String> STAFF_ROLES = List.of(
@@ -71,6 +77,9 @@ public final class StaffPermissions {
     public static final String MAINTENANCE_WRITE = "maintenance.write";
     public static final String ERP_SYNC = "erp.sync";
     public static final String STAFF_MANAGE = "staff.manage";
+    public static final String LEADS_READ = "leads.read";
+    public static final String LEADS_WRITE = "leads.write";
+    public static final String SOCIAL_WRITE = "social.write";
 
     /** Every key, in a stable order (the admin SPA mirrors this list in core/permissions.ts). */
     public static final List<String> ALL = List.of(
@@ -85,6 +94,7 @@ public final class StaffPermissions {
             STORES_WRITE,
             SETTINGS_READ, SETTINGS_WRITE,
             EMAILS_WRITE, LOGS_READ, MAINTENANCE_WRITE, ERP_SYNC,
+            LEADS_READ, LEADS_WRITE, SOCIAL_WRITE,
             STAFF_MANAGE);
 
     // ---- matrix ----------------------------------------------------------
@@ -107,7 +117,8 @@ public final class StaffPermissions {
                 CUSTOMERS_READ, CUSTOMERS_WRITE,
                 RFQ_WRITE, APPOINTMENTS_WRITE, INQUIRIES_WRITE, REPAIRS_WRITE,
                 EXCHANGE_WRITE, TREASURE_WRITE, GIFTCARDS_WRITE,
-                LABELS_PRINT, REVIEWS_WRITE)));
+                LABELS_PRINT, REVIEWS_WRITE,
+                LEADS_READ, LEADS_WRITE, SOCIAL_WRITE)));
 
         m.put(ROLE_INVENTORY, new LinkedHashSet<>(List.of(
                 DASHBOARD_READ, PRODUCTS_READ, PRODUCTS_WRITE, CATEGORIES_WRITE,
@@ -121,6 +132,12 @@ public final class StaffPermissions {
         m.put(ROLE_SUPPORT, new LinkedHashSet<>(List.of(
                 DASHBOARD_READ, ORDERS_READ, CUSTOMERS_READ,
                 APPOINTMENTS_WRITE, INQUIRIES_WRITE, REPAIRS_WRITE, REVIEWS_WRITE)));
+
+        // Catalogue enrichment, the social queue, lead capture and read-only reporting.
+        // No refunds, settings, staff, customers' personal data or ERP actions.
+        m.put(ROLE_AUTOMATION, new LinkedHashSet<>(List.of(
+                DASHBOARD_READ, ORDERS_READ, PRODUCTS_READ, PRODUCTS_WRITE, STOCK_READ,
+                LEADS_READ, LEADS_WRITE, SOCIAL_WRITE)));
 
         m.put(ROLE_USER, new LinkedHashSet<>());
 
@@ -166,7 +183,7 @@ public final class StaffPermissions {
         return switch (normalizeRole(role) == null ? "" : normalizeRole(role)) {
             case ROLE_ADMIN -> "Owner: everything, including settings and staff accounts.";
             case ROLE_MANAGER -> "Everything except changing settings and managing staff.";
-            case ROLE_SALES -> "Orders, customers, quotes, appointments, repairs, old gold, gift cards and labels.";
+            case ROLE_SALES -> "Orders, customers, leads, social posts, quotes, appointments, repairs, old gold, gift cards and labels.";
             case ROLE_INVENTORY -> "Products, categories, stock, transfers, stock takes, labels and the daily metal rate; orders read-only.";
             case ROLE_ACCOUNTS -> "Refunds, invoices, coupons, gift cards, the daily metal rate, ERP sync and audit logs; settings read-only.";
             case ROLE_SUPPORT -> "Appointments, inquiries, repairs and reviews; orders and customers read-only.";
