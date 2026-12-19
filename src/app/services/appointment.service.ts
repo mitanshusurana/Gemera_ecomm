@@ -67,12 +67,6 @@ export interface AppointmentSlot {
   reason: 'FULL' | 'TOO_SOON' | null;
 }
 
-/** "2026-10-01T11:00:00" without the zone, as the API stores local slot times. */
-export function toLocalIso(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:00`;
-}
-
 @Injectable({
   providedIn: 'root'
 })
