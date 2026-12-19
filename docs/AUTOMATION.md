@@ -33,9 +33,9 @@ and update this table to match.
 5. **Brand and design.** Follow `DESIGN.md` and `AGENTS.md`: gold `#D4AF37` as the only action colour, pill buttons,
    no gradients or card shadows. Copy is plain, warm and specific; no invented reviews, awards, discounts, stock counts
    or urgency ("only 2 left") that the data does not support.
-6. **Audience.** Caratloop sells across India from Chennai and Tamil Nadu, with gemstones sourced through the family's
-   Jaipur trade. Local campaigns follow the Tamil Nadu calendar (Pongal, Tamil New Year, Akshaya Tritiya, Aadi,
-   Navaratri, Deepavali, Karthigai Deepam, the wedding seasons) as well as national ones.
+6. **Audience.** Caratloop is a Jaipur gems and jewellery business (GST registered in Rajasthan) selling across
+   India. Campaigns follow the national and Rajasthan calendar (Makar Sankranti, Valentine's, Holi, Gangaur,
+   Akshaya Tritiya, Teej, Raksha Bandhan, Navratri, Karva Chauth, Dhanteras, Diwali, the wedding seasons).
 
 ## Setting up GitHub for auto-merge
 
