@@ -73,7 +73,20 @@ def main():
         print(f"{dst} already exists; not overwriting it", file=sys.stderr)
         return 2
     own = {"{$api_host}", "{$admin_host}"} | env_hosts(os.path.join(os.path.dirname(src) or ".", ".env"))
-    kept, moved = [], []
+    # Sites already defined in the sites folder (moved by hand earlier) are
+    # not copied again: Caddy refuses a site defined twice.
+    present = set()
+    sites_dir = os.path.dirname(dst) or "."
+    for name in sorted(os.listdir(sites_dir)) if os.path.isdir(sites_dir) else []:
+        if not name.endswith(".caddy"):
+            continue
+        found = []
+        for address, _ in blocks(open(os.path.join(sites_dir, name), encoding="utf-8").read()):
+            if address:
+                found += [host_of(h) for h in re.split(r"[,\s]+", address) if h]
+        present.update(found)
+        print(f"already in {os.path.join(sites_dir, name)}: {', '.join(found) or '(no sites)'}")
+    kept, moved, skipped = [], [], []
     for address, lines in blocks(open(src, encoding="utf-8").read()):
         if address is None:
             text = "".join(lines)
@@ -89,11 +102,19 @@ def main():
         if any(mine):
             print(f"block '{address}' mixes this stack's host with others; move it by hand", file=sys.stderr)
             return 2
+        if all(h in present for h in hosts):
+            skipped.append(address)
+            continue
+        if any(h in present for h in hosts):
+            print(f"block '{address}' is partly defined in the sites folder already; merge it by hand", file=sys.stderr)
+            return 2
         moved.append(address)
         kept.append("".join(lines))
+    if skipped:
+        print("already defined in the sites folder, not copied: " + ", ".join(skipped))
     if not moved and not any(k.strip() for k in kept):
-        print("nothing to move")
-        return 2
+        print("nothing left to move")
+        return 3
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
     with open(dst, "w", encoding="utf-8", newline="\n") as f:
         f.write("# Moved here from the hand-edited Caddyfile by deploy/migrate_local_caddy.py.\n")
