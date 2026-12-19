@@ -8,16 +8,12 @@ import com.jewelry.backend.repository.EmailSubscriptionRepository;
 import com.jewelry.backend.repository.EmailTemplateRepository;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -176,14 +172,6 @@ public class EmailService {
         return sb.toString();
     }
 
-    public Page<EmailNotification> getUserNotifications(String email, Pageable pageable) {
-        return notificationRepository.findByEmail(email, pageable);
-    }
-
-    public EmailNotification getNotification(UUID id) {
-        return notificationRepository.findById(id).orElseThrow(() -> new RuntimeException("Notification not found"));
-    }
-
     public void subscribe(String email) {
         EmailSubscription sub = subscriptionRepository.findByEmail(email)
                 .orElse(new EmailSubscription());
@@ -197,13 +185,5 @@ public class EmailService {
             sub.setActive(false);
             subscriptionRepository.save(sub);
         });
-    }
-
-    public List<EmailTemplate> getAllTemplates() {
-        return templateRepository.findAll();
-    }
-
-    public EmailTemplate getTemplate(String name) {
-        return templateRepository.findByName(name).orElseThrow(() -> new RuntimeException("Template not found"));
     }
 }

@@ -818,17 +818,6 @@ public class EntityMapper {
         return entity;
     }
 
-    public EmailTemplateDTO toEmailTemplateDTO(EmailTemplate template) {
-        if (template == null) return null;
-        EmailTemplateDTO dto = new EmailTemplateDTO();
-        dto.setId(template.getId());
-        dto.setName(template.getName());
-        dto.setSubject(template.getSubject());
-        dto.setHtmlContent(template.getHtmlContent());
-        dto.setPlaceholders(template.getPlaceholders());
-        return dto;
-    }
-
     // --- Category ---
 
     public Category toCategoryEntity(CategoryDTO dto) {
