@@ -67,7 +67,8 @@ spring:
     port: ${MAIL_PORT}
     username: ${MAIL_USERNAME}
     password: ${MAIL_PASSWORD}
-    from: ${MAIL_FROM}
+    # Sender address on customer e-mail; blank falls back to the SMTP username.
+    from: ${MAIL_FROM:}
     properties:
       mail:
         smtp:

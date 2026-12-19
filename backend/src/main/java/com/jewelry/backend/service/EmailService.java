@@ -34,8 +34,12 @@ public class EmailService {
     @Autowired
     private EmailSubscriptionRepository subscriptionRepository;
 
+    /** MAIL_FROM when set, otherwise the SMTP login (the earlier behaviour). */
+    @org.springframework.beans.factory.annotation.Value("${spring.mail.from:}")
+    private String configuredFrom;
+
     @org.springframework.beans.factory.annotation.Value("${spring.mail.username:}")
-    private String fromEmail;
+    private String smtpUsername;
 
     public EmailNotification sendEmail(EmailNotification notification) {
         notification.setSentAt(LocalDateTime.now());
@@ -44,7 +48,7 @@ public class EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true);
 
-            helper.setFrom(fromEmail);
+            helper.setFrom(fromAddress());
             helper.setTo(notification.getEmail());
             helper.setSubject(notification.getSubject());
 
@@ -172,18 +176,45 @@ public class EmailService {
         return sb.toString();
     }
 
+    /**
+     * Public newsletter sign-up. A missing or malformed address is a 400
+     * rather than a subscription row with a null email; addresses are kept
+     * trimmed and lower-cased so the same person is not subscribed twice.
+     */
     public void subscribe(String email) {
-        EmailSubscription sub = subscriptionRepository.findByEmail(email)
+        String normalized = normalizeEmail(email);
+        EmailSubscription sub = subscriptionRepository.findByEmail(normalized)
                 .orElse(new EmailSubscription());
-        sub.setEmail(email);
+        sub.setEmail(normalized);
         sub.setActive(true);
         subscriptionRepository.save(sub);
     }
 
     public void unsubscribe(String email) {
-        subscriptionRepository.findByEmail(email).ifPresent(sub -> {
-            sub.setActive(false);
-            subscriptionRepository.save(sub);
-        });
+        if (email == null || email.isBlank()) {
+            return;
+        }
+        // Rows written before sign-ups were lower-cased keep their original spelling.
+        String trimmed = email.trim();
+        subscriptionRepository.findByEmail(trimmed.toLowerCase(java.util.Locale.ROOT))
+                .or(() -> subscriptionRepository.findByEmail(trimmed))
+                .ifPresent(sub -> {
+                    sub.setActive(false);
+                    subscriptionRepository.save(sub);
+                });
+    }
+
+    static String normalizeEmail(String email) {
+        String value = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        int at = value.indexOf('@');
+        if (value.length() > 254 || at <= 0 || at != value.lastIndexOf('@') || at == value.length() - 1
+                || value.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("Please enter a valid email address.");
+        }
+        return value;
+    }
+
+    String fromAddress() {
+        return configuredFrom != null && !configuredFrom.isBlank() ? configuredFrom.trim() : smtpUsername;
     }
 }
