@@ -7,7 +7,7 @@ import { Plus, Download, FileText, Trash2, X, Printer, Eye, Edit3, MapPin, Calcu
 import Badge from '@/components/ui/Badge';
 import PartySelect from '@/components/ui/PartySelect';
 import ItemSelect, { StockItem } from '@/components/ui/ItemSelect';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { apiClient, gstr2bApi } from '@/lib/api';
 import { financialYearStart, today } from '@/lib/fiscal';
 import { useCompany, stateLabel, addressLine } from '@/lib/company';
@@ -228,7 +228,7 @@ export default function PurchasesPage() {
       setIsRcm(!!e.is_reverse_charge);
       setItems([{ id: 1, material_id: '', description: '', hsn_code: '', unit: 'pcs', gst_rate: Number(e.implied_gst_rate || 0), quantity: 1, gross_weight: 0, net_weight: 0, purity: 1.0, rate: Number(e.taxable || 0), making_charges: 0 }]);
       setIsDrawerOpen(true);
-    }).catch((err) => alert(err.response?.data?.detail || 'Could not load the GSTR-2B row'));
+    }).catch((err) => alert(errorText(err, 'Could not load the GSTR-2B row')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -540,7 +540,7 @@ export default function PurchasesPage() {
       fetchInvoices();
     } catch (err: any) {
       console.error('Purchase post error:', err);
-      alert(err.response?.data?.detail || 'Failed to record purchase invoice');
+      alert(errorText(err, 'Failed to record purchase invoice'));
     } finally {
       setSubmitting(false);
     }

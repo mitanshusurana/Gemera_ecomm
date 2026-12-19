@@ -11,7 +11,7 @@ import PartySelect from '@/components/ui/PartySelect';
 import { apiClient, bankingApi, expensesApi, ordersApi, recurringApi, RecurringProfile } from '@/lib/api';
 import { today } from '@/lib/fiscal';
 import { useQuickCreate } from '@/lib/quickCreate';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 
 // What repeats: rent every month, a standing supplier bill, a retainer
 // invoice. An expense may post itself on the due date; a bill or an invoice
@@ -107,7 +107,7 @@ export default function RecurringPage() {
       await recurringApi.advance(p.id, res.data?.expense_no);
       load();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Could not record the expense.');
+      alert(errorText(err, 'Could not record the expense.'));
     } finally {
       setBusy(null);
     }
@@ -121,7 +121,7 @@ export default function RecurringPage() {
       if (what === 'skip') await recurringApi.advance(p.id); else await recurringApi.setStatus(p.id, what);
       load();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'That did not work.');
+      alert(errorText(err, 'That did not work.'));
     } finally {
       setBusy(null);
     }
@@ -134,7 +134,7 @@ export default function RecurringPage() {
       setNotice(`${res.data?.posted?.length || 0} expense(s) posted${res.data?.paused?.length ? `, ${res.data.paused.length} profile(s) paused: ${res.data.paused.map((x: any) => x.reason).join('; ')}` : ''}.`);
       load();
     } catch (err: any) {
-      setNotice(err.response?.data?.detail || 'Could not run the due profiles.');
+      setNotice(errorText(err, 'Could not run the due profiles.'));
     }
   };
 

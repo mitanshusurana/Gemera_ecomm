@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import PartySelect from '@/components/ui/PartySelect';
 import { Save, Loader2 } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { vouchersApi, purchasesApi } from '@/lib/api';
 import { today } from '@/lib/fiscal';
 
@@ -63,7 +63,7 @@ export default function DebitNotePage() {
       }
     } catch (e: any) {
       console.error(e);
-      setError(e.response?.data?.detail || 'Failed to post debit note');
+      setError(errorText(e, 'Failed to post debit note'));
     } finally {
       setIsSubmitting(false);
     }
@@ -77,6 +77,18 @@ export default function DebitNotePage() {
           <p className="text-textSecondary mt-1">Auto-generated Voucher Number (Purchase Return)</p>
         </div>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-700 text-sm font-semibold">
+          {success}
+        </div>
+      )}
 
       <div className="glass-card p-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

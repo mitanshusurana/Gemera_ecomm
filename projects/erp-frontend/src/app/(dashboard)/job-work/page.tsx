@@ -25,7 +25,7 @@ import ItemSelect, { StockItem } from '@/components/ui/ItemSelect';
 import { useToast } from '@/components/ui/Toast';
 import { jobWorkApi } from '@/lib/api';
 import { useCompany } from '@/lib/company';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { isoDate, today, financialYearStartYear } from '@/lib/fiscal';
 import { generateJobWorkChallanPDF } from '@/lib/vectorPdfEngine';
 
@@ -143,13 +143,6 @@ const newLine = (key: number): FormLine => ({
   key, material_id: '', code: '', name: '', unit: '', hsn_code: '', description: '',
   quantity_sent: '', gross_weight: '', net_weight: '', purity_pct: '91.6', taxable_value: '',
 });
-
-const errorText = (err: any, fallback: string): string => {
-  const d = err?.response?.data?.detail;
-  if (typeof d === 'string') return d;
-  if (Array.isArray(d)) return d.map((x: any) => x.msg || JSON.stringify(x)).join('; ');
-  return err?.message || fallback;
-};
 
 /** Indian FY quarters for the ITC-04 picker: current and previous year. */
 const quarterOptions = () => {

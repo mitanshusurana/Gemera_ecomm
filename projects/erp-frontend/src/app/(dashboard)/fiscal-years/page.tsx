@@ -5,18 +5,11 @@ import { CalendarRange, Lock, Unlock, CheckCircle2, Plus, Loader2, AlertTriangle
 import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import { controlsApi, fiscalYearsApi, type ClosingPreview, type FiscalYear } from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { normaliseRole, useMe } from '@/lib/session';
 import { today } from '@/lib/fiscal';
 
 const CAN_AMEND = ['owner', 'admin'];
-
-function errorText(err: any, fallback: string): string {
-  const d = err?.response?.data?.detail;
-  if (typeof d === 'string') return d;
-  if (Array.isArray(d)) return d.map((x: any) => x.msg || JSON.stringify(x)).join('; ');
-  return fallback;
-}
 
 export default function FiscalYearsPage() {
   const { me } = useMe();
@@ -39,7 +32,7 @@ export default function FiscalYearsPage() {
       setLockInput(r.data?.locked_until || '');
       setMessage({ kind: 'ok', text: r.data?.locked_until ? `Books locked up to ${r.data.locked_until}.` : 'Lock date removed.' });
     } catch (err: any) {
-      setMessage({ kind: 'err', text: err.response?.data?.detail || 'Could not change the lock date.' });
+      setMessage({ kind: 'err', text: errorText(err, 'Could not change the lock date.')});
     } finally {
       setSavingLock(false);
     }

@@ -18,6 +18,7 @@ import { AlertTriangle, CheckCircle2, Loader2, QrCode, RefreshCw, Truck, XCircle
 import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import { einvoiceApi, EwayBillPayload } from '@/lib/api';
+import { errorText } from '@/lib/utils';
 
 export type EInvoiceKind = 'invoice' | 'credit_note';
 
@@ -41,13 +42,6 @@ export function eInvoiceBadge(status: string | null | undefined, irn?: string | 
   if (status === 'Cancelled') return <Badge variant="danger">IRN cancelled</Badge>;
   return <Badge variant="default">Not generated</Badge>;
 }
-
-const errorText = (err: any, fallback: string) => {
-  const d = err?.response?.data?.detail;
-  if (typeof d === 'string') return d;
-  if (Array.isArray(d)) return d.map((x: any) => x.msg || JSON.stringify(x)).join('; ');
-  return err?.message || fallback;
-};
 
 export default function EInvoicePanel({ invoiceId, invoiceNo, kind = 'invoice', onClose, onChanged }: Props) {
   const isNote = kind === 'credit_note';

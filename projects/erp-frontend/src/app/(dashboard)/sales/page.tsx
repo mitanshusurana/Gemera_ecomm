@@ -9,7 +9,7 @@ import SalesInvoiceForm from '@/components/forms/SalesInvoiceForm';
 import TaxInvoicePrint from '@/components/print/TaxInvoicePrint';
 import EInvoicePanel, { eInvoiceBadge } from '@/components/einvoice/EInvoicePanel';
 import PartySelect from '@/components/ui/PartySelect';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { useQuickCreate } from '@/lib/quickCreate';
 import { mailApi, ordersApi, OrderDocument } from '@/lib/api';
 import EmailDialog from '@/components/mail/EmailDialog';
@@ -100,7 +100,7 @@ export default function SalesPage() {
       fetchSalesData();
     } catch (err: any) {
       console.error('Delete invoice error:', err);
-      alert(err.response?.data?.detail || 'Failed to cancel invoice');
+      alert(errorText(err, 'Failed to cancel invoice'));
     }
   };
 

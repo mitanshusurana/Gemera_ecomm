@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Badge from '@/components/ui/Badge';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { Plus, Search, Filter, AlertCircle, Loader2, Upload, FileText, CheckCircle2, ShieldCheck, UserCheck, CreditCard, Building, X, Eye, Download, ExternalLink } from 'lucide-react';
 import { partiesApi } from '@/lib/api';
 import { useQuickCreate } from '@/lib/quickCreate';
@@ -251,7 +251,7 @@ export default function PartiesPage() {
       fetchParties();
     } catch (err: any) {
       console.error('Save Party Error:', err);
-      setError(err.response?.data?.detail || 'Failed to save party');
+      setError(errorText(err, 'Failed to save party'));
     } finally {
       setSaving(false);
     }

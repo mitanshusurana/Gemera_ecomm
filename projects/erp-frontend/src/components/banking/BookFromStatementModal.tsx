@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import PartySelect from '@/components/ui/PartySelect';
 import { apiClient, bankingApi, controlsApi } from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 
 /**
@@ -114,7 +114,7 @@ export default function BookFromStatementModal({ line, bankAccountId, onClose, o
       setAccountQuery('');
       setCreatingAccount(false);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Could not create the account.');
+      setError(errorText(err, 'Could not create the account.'));
     } finally {
       setSavingAccount(false);
     }
@@ -207,7 +207,7 @@ export default function BookFromStatementModal({ line, bankAccountId, onClose, o
       });
       onBooked(res.data);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Could not book the entry.');
+      setError(errorText(err, 'Could not book the entry.'));
     } finally {
       setSubmitting(false);
     }

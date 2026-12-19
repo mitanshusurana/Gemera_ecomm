@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
+import { errorText } from '@/lib/utils';
 
 // Relative, like every other call in the app. This page alone used an
 // absolute NEXT_PUBLIC_API_URL, which Next.js inlines into the bundle at
@@ -42,7 +43,7 @@ export default function LoginPage() {
         // nginx throttles this endpoint to a handful of attempts a minute.
         setError('Too many sign-in attempts. Wait a minute and try again.');
       } else {
-        setError(err.response?.data?.detail || 'Invalid email or password. Please try again.');
+        setError(errorText(err, 'Invalid email or password. Please try again.'));
       }
     } finally {
       setLoading(false);

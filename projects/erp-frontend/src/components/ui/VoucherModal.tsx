@@ -6,7 +6,7 @@ import { ExternalLink, Loader2 } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Badge from '@/components/ui/Badge';
 import { vouchersApi } from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 
 interface VoucherModalProps {
   /** Numeric journal entry id or entry UUID; null closes the modal. */
@@ -34,7 +34,7 @@ export default function VoucherModal({ voucherId, onClose }: VoucherModalProps) 
     setError(null);
     vouchersApi.get(voucherId)
       .then((res) => { if (!cancelled) setVoucher(res.data); })
-      .catch((err) => { if (!cancelled) setError(err?.response?.data?.detail || 'Could not load the voucher.'); })
+      .catch((err) => { if (!cancelled) setError(errorText(err, 'Could not load the voucher.')); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [voucherId]);

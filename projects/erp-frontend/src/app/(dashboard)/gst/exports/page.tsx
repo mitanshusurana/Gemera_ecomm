@@ -2,7 +2,7 @@
 
 import { FileJson, FileSpreadsheet, Download, ShieldCheck, Calendar, Loader2 } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { useState, useEffect } from 'react';
 import api, { gstExportApi } from '@/lib/api';
 import { previousPeriod } from '@/lib/fiscal';
@@ -53,7 +53,7 @@ export default function GstExportsPage() {
       window.URL.revokeObjectURL(url);
     } catch (err: any) {
       console.error('Export download failed:', err);
-      alert(err.response?.data?.detail || `Failed to export ${type.toUpperCase()} file for period ${period}`);
+      alert(errorText(err, `Failed to export ${type.toUpperCase()} file for period ${period}`));
     } finally {
       setDownloading(null);
     }

@@ -17,7 +17,7 @@ import Modal from '@/components/ui/Modal';
 import ProductionOrderForm from '@/components/forms/ProductionOrderForm';
 import { useToast } from '@/components/ui/Toast';
 import { apiClient, productionApi, BomPayload } from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { today } from '@/lib/fiscal';
 
 interface Material {
@@ -71,12 +71,6 @@ const WASTAGE_TYPES = ['Melting_Loss', 'Polishing_Loss', 'Cutting_Loss', 'Settin
 
 const num = (v: any) => { const n = typeof v === 'number' ? v : parseFloat(v ?? '0'); return Number.isFinite(n) ? n : 0; };
 const fmtQty = (v: any) => num(v).toLocaleString('en-IN', { maximumFractionDigits: 4 });
-const errorText = (err: any, fallback: string): string => {
-  const d = err?.response?.data?.detail;
-  if (typeof d === 'string') return d;
-  if (Array.isArray(d)) return d.map((x: any) => x.msg || JSON.stringify(x)).join('; ');
-  return err?.message || fallback;
-};
 
 const cellCls = 'w-full bg-background border border-border rounded px-2 py-1 text-textPrimary text-xs font-mono focus:border-primary outline-none';
 const selectCls = 'w-full bg-background border border-border rounded px-2 py-1 text-textPrimary text-xs focus:border-primary outline-none';

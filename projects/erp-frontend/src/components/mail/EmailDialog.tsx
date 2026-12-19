@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Send } from 'lucide-react';
 
 import Modal from '@/components/ui/Modal';
+import { errorText } from '@/lib/utils';
 
 interface Props {
   /** What is being sent, e.g. "Invoice CL/2026-27/0061". Null closes the dialog. */
@@ -38,7 +39,7 @@ export default function EmailDialog({ subject, defaultTo, onClose, onSend }: Pro
       const res: any = await onSend({ to: to.trim() || undefined, cc: cc.trim() || undefined, message: message.trim() || undefined });
       setSent(`Sent to ${(res?.data?.to || [to || defaultTo]).join(', ')}.`);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Could not send the e-mail.');
+      setError(errorText(err, 'Could not send the e-mail.'));
     } finally {
       setSending(false);
     }

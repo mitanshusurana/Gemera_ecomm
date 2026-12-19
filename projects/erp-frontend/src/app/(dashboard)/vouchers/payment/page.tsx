@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import PartySelect from '@/components/ui/PartySelect';
 import { Save, Loader2, DollarSign, Building2, Zap, Home, Percent, Users, ShieldCheck, Briefcase } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { bankingApi, vouchersApi, apiClient } from '@/lib/api';
 import { today } from '@/lib/fiscal';
 
@@ -134,7 +134,7 @@ export default function PaymentVoucherPage() {
       handleReset();
     } catch (e: any) {
       console.error(e);
-      setError(e.response?.data?.detail || 'Failed to post payment voucher');
+      setError(errorText(e, 'Failed to post payment voucher'));
     } finally {
       setIsSubmitting(false);
     }

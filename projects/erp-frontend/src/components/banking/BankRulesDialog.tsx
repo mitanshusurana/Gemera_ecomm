@@ -7,6 +7,7 @@ import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import PartySelect from '@/components/ui/PartySelect';
 import { apiClient, BankRule, controlsApi } from '@/lib/api';
+import { errorText } from '@/lib/utils';
 
 const fieldCls = 'w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-textPrimary focus:border-primary outline-none';
 
@@ -47,7 +48,7 @@ export default function BankRulesDialog({ open, onClose }: { open: boolean; onCl
       setName(''); setMatchText(''); setAccountId(''); setPartyId('');
       load();
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Could not save the rule.');
+      setError(errorText(err, 'Could not save the rule.'));
     } finally {
       setSaving(false);
     }

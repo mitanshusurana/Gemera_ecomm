@@ -5,7 +5,7 @@ import PartySelect from '@/components/ui/PartySelect';
 import ItemSelect from '@/components/ui/ItemSelect';
 import EInvoicePanel from '@/components/einvoice/EInvoicePanel';
 import { Save, Loader2, QrCode } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { vouchersApi, apiClient } from '@/lib/api';
 import { today } from '@/lib/fiscal';
 
@@ -100,7 +100,7 @@ export default function CreditNotePage() {
       }
     } catch (e: any) {
       console.error(e);
-      setError(e.response?.data?.detail || 'Failed to post credit note');
+      setError(errorText(e, 'Failed to post credit note'));
     } finally {
       setIsSubmitting(false);
     }

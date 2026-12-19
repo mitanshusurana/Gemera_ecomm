@@ -14,7 +14,7 @@ import EmailDialog from '@/components/mail/EmailDialog';
 import { useCompany } from '@/lib/company';
 import { isoDate, today } from '@/lib/fiscal';
 import { useQuickCreate } from '@/lib/quickCreate';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 
 // Quotes, sales orders and purchase orders: documents of intent. Nothing here
 // posts to the ledger or moves stock; that happens when the invoice or bill is
@@ -152,7 +152,7 @@ export default function OrdersPage() {
       }
       load();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'That did not work.');
+      alert(errorText(err, 'That did not work.'));
     } finally {
       setBusy(null);
     }

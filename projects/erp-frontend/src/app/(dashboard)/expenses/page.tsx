@@ -11,7 +11,7 @@ import VoucherModal from '@/components/ui/VoucherModal';
 import { apiClient, bankingApi, expensesApi, Expense } from '@/lib/api';
 import { financialYearStart, today } from '@/lib/fiscal';
 import { useQuickCreate } from '@/lib/quickCreate';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 
 // A running cost paid from cash or bank, in one step: rent, electricity,
 // courier, bank charges. Posts Dr expense ledger, Cr cash/bank. A cost with
@@ -97,7 +97,7 @@ export default function ExpensesPage() {
       if (andNew) resetForm(true);   // same accounts, next entry
       else setOpen(false);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Could not record the expense.');
+      setError(errorText(err, 'Could not record the expense.'));
     } finally {
       setSaving(false);
     }
@@ -110,7 +110,7 @@ export default function ExpensesPage() {
       await expensesApi.reverse(e.id, reason.trim());
       load();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Could not reverse the expense.');
+      alert(errorText(err, 'Could not reverse the expense.'));
     }
   };
 

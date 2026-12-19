@@ -26,3 +26,18 @@ export function formatBalance(signed: number | string | null | undefined, side?:
   if (n === 0) return `${formatCurrency(0)}`;
   return `${formatCurrency(Math.abs(n))} ${resolvedSide}`;
 }
+
+/**
+ * The API's error as one line of text.
+ *
+ * FastAPI answers a failed check with `detail` as a string, but a payload
+ * that fails validation (422) carries a list of `{loc, msg, type}` objects.
+ * Rendered as-is that list is not a valid React child and takes the page
+ * down; passed to alert() it reads "[object Object]".
+ */
+export function errorText(err: any, fallback: string): string {
+  const d = err?.response?.data?.detail;
+  if (typeof d === 'string' && d) return d;
+  if (Array.isArray(d) && d.length) return d.map((x: any) => x?.msg || JSON.stringify(x)).join('; ');
+  return fallback;
+}
