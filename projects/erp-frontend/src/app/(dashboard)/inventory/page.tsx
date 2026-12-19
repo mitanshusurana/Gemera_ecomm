@@ -45,7 +45,7 @@ export default function InventoryPage() {
   const fetchInventoryData = async () => {
     setLoading(true);
     try {
-      const res = await apiClient.get('/inventory/materials', { params: locationId ? { location_id: locationId } : {} });
+      const res = await apiClient.get('/inventory/materials', { params: locationId ? { location_id: locationId, limit: 1000 } : { limit: 1000 } });
       const list = Array.isArray(res.data) ? res.data : res.data?.materials || res.data?.data || [];
       setInventoryData(list);
     } catch (error) {

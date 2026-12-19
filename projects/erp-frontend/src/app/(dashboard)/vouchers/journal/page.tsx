@@ -23,7 +23,7 @@ export default function JournalVoucherPage() {
     const loadAccounts = async () => {
       setIsLoadingAccounts(true);
       try {
-        const res = await apiClient.get('/accounting/accounts');
+        const res = await apiClient.get('/accounting/accounts', { params: { limit: 1000 } });
         const accs = Array.isArray(res.data) ? res.data : res.data?.accounts || res.data?.data || [];
         setAccounts(accs);
       } catch (err) {

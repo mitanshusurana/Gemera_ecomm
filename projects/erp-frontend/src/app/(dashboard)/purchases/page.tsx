@@ -111,7 +111,7 @@ export default function PurchasesPage() {
   const fetchInvoices = async () => {
     setLoading(true);
     try {
-      let url = `/purchases/invoices?from_date=${fromDate}&to_date=${toDate}`;
+      let url = `/purchases/invoices?from_date=${fromDate}&to_date=${toDate}&limit=1000`;
       if (selectedSupplierId) url += `&supplier_id=${selectedSupplierId}`;
       const res = await apiClient.get(url);
       let list = Array.isArray(res.data) ? res.data : [];

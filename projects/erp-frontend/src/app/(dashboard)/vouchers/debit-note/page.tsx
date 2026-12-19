@@ -22,7 +22,7 @@ export default function DebitNotePage() {
 
   useEffect(() => {
     if (party) {
-      purchasesApi.list({ supplier_id: party })
+      purchasesApi.list({ supplier_id: party, limit: 1000 })
         .then(res => {
           const list = Array.isArray(res.data) ? res.data : res.data?.items || res.data?.invoices || [];
           setPurchases(list);

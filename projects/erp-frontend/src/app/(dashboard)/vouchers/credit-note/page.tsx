@@ -55,7 +55,7 @@ export default function CreditNotePage() {
 
   useEffect(() => {
     if (party) {
-      apiClient.get('/sales/invoices', { params: { customer_id: party } })
+      apiClient.get('/sales/invoices', { params: { customer_id: party, limit: 1000 } })
         .then(res => {
           const list = Array.isArray(res.data) ? res.data : res.data?.invoices || [];
           setInvoices(list);

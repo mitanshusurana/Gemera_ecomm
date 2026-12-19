@@ -38,7 +38,7 @@ export default function PaymentVoucherPage() {
         if (accounts.length > 0) setPaidFrom(accounts[0].id);
 
         // Load all ledger accounts to extract Expenses
-        const accRes = await apiClient.get('/accounting/accounts');
+        const accRes = await apiClient.get('/accounting/accounts', { params: { limit: 1000 } });
         const allAccs = accRes.data?.accounts || [];
         const expenses = allAccs.filter((a: any) => a.nature === 'Expenses' || a.account_type === 'Expense' || a.name?.toLowerCase().includes('expense') || a.name?.toLowerCase().includes('rent') || a.name?.toLowerCase().includes('salary'));
         setExpenseAccounts(expenses.length > 0 ? expenses : allAccs);

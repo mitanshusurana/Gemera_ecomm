@@ -33,7 +33,7 @@ export default function SalesPage() {
   const fetchSalesData = async () => {
     setLoading(true);
     try {
-      let url = `/sales/invoices?from_date=${fromDate}&to_date=${toDate}`;
+      let url = `/sales/invoices?from_date=${fromDate}&to_date=${toDate}&limit=1000`;
       if (selectedCustomerId) url += `&customer_id=${selectedCustomerId}`;
       const res = await apiClient.get(url);
       let list = Array.isArray(res.data) ? res.data : res.data?.invoices || [];
