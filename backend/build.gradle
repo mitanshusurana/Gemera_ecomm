@@ -64,10 +64,6 @@ dependencies {
 	}
 	implementation 'software.amazon.awssdk:url-connection-client:2.21.46'
 
-	// JAXB for Java 9+ compatibility
-	implementation 'javax.xml.bind:jaxb-api:2.3.1'
-	implementation 'org.glassfish.jaxb:jaxb-runtime:2.3.1'
-
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'org.postgresql:postgresql'
 	annotationProcessor 'org.projectlombok:lombok'

@@ -330,11 +330,6 @@ public class AppointmentService {
         return appointmentRepository.search(f, t, storeId, s);
     }
 
-    /** Legacy admin list: everything, newest first. */
-    public List<Appointment> getAllAppointments() {
-        return list(null, null, null, null, null);
-    }
-
     @Transactional(rollbackFor = Exception.class)
     public Appointment updateStatus(UUID id, String status) {
         return updateStatus(id, status, null);

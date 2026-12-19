@@ -84,10 +84,6 @@ public record Recipient(
     }
 
     /** Same recipient, different business reference. */
-    public Recipient withReference(String newReference) {
-        return new Recipient(name, email, phone, notifyEmail, notifyWhatsapp, notifySms, newReference);
-    }
-
     public boolean hasEmail() {
         return email != null && !email.isBlank();
     }

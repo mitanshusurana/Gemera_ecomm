@@ -251,13 +251,6 @@ public class ErpSyncService {
         }
     }
 
-    /** The outbox row for a service invoice, if any (admin repair detail). */
-    @Transactional(readOnly = true)
-    public Optional<ErpSyncEvent> findServiceInvoiceEvent(UUID invoiceId) {
-        return invoiceId == null ? Optional.empty()
-                : eventRepository.findByInvoiceIdAndEventType(invoiceId, ErpSyncEvent.TYPE_SALE);
-    }
-
     /** Admin action for one exchange request: send its OLD_GOLD_PURCHASE now, ignoring the attempt cap. */
     public void syncExchangeNow(UUID exchangeRequestId) {
         if (!isConfigured()) {

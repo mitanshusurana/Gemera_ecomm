@@ -6,7 +6,6 @@ import com.jewelry.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -45,10 +44,5 @@ public class RefreshTokenService {
             throw new RuntimeException("Refresh token was expired. Please make a new signin request");
         }
         return token;
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    public int deleteByUserId(UUID userId) {
-        return refreshTokenRepository.deleteByUser(userRepository.findById(userId).get());
     }
 }

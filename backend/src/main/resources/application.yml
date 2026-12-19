@@ -113,7 +113,6 @@ metal-rates:
 goldapi:
   key: ${GOLDAPI_KEY:}
   base-url: https://www.goldapi.io/api
-  cache-minutes: 15
 
 cloudflare:
   r2:
