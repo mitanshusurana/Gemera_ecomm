@@ -1,5 +1,5 @@
 # Caratloop ERP: accounting, GST, inventory costing, job work.
-# Runs beside the store stack (docker-compose.backend.yml) on the Core VM with
+# Standalone ERP stack (production runs it inside deploy/edge/docker-compose.yml) with
 # its own PostgreSQL. The UI proxies /api/v1 to the API itself (next.config.js
 # rewrite), so the only thing to publish is the UI: point the host's TLS
 # reverse proxy (the one already in front of the admin and API) at ERP_UI_PORT.

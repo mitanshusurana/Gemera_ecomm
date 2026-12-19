@@ -25,12 +25,12 @@ jobs:
             no-cache: false
           - name: frontend
             context: .
-            file: ./frontend.Dockerfile
+            file: ./docker/frontend.Dockerfile
             # Fresh builds so the SSR manifest is always regenerated.
             no-cache: true
           - name: admin
             context: .
-            file: ./admin.Dockerfile
+            file: ./docker/admin.Dockerfile
             no-cache: false
           - name: erp-backend
             context: ./projects/erp-backend

@@ -12,7 +12,7 @@ ENV NODE_ENV=production PORT=4000 HOST=0.0.0.0
 COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps --omit=dev && npm cache clean --force
 COPY --from=build /app/dist/fusion-angular-tailwind-starter ./dist
-COPY env-subst.sh ./
+COPY docker/env-subst.sh ./
 RUN sed -i 's/\r$//' ./env-subst.sh && chmod +x ./env-subst.sh && addgroup -S -g 10001 app && adduser -S -u 10001 -G app app && chown -R app:app /app
 USER app
 EXPOSE 4000

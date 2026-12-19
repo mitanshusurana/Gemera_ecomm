@@ -11,15 +11,18 @@ the VMs pull them without logging into GHCR.
 
 **Oracle free-tier VMs (current production):** `deploy/README.md` describes the two-VM layout actually in use, with
 one compose stack per VM under `deploy/core` (store API, PostgreSQL, admin, Caddy) and `deploy/edge` (storefront, ERP,
-Caddy), memory caps for the 500 MB boxes, automatic HTTPS and the `deploy/deploy.sh` push script. The compose files in
-the repository root below remain the generic single-purpose definitions.
+Caddy), memory caps for the 500 MB boxes, automatic HTTPS and the `deploy/deploy.sh` push script. Two compose files
+stay in the repository root for running outside production:
 
 | Host | Compose file | Runs | Public ports |
 |---|---|---|---|
-| Core VM | `docker-compose.backend.yml` | PostgreSQL, API, admin SPA | 8080 (API), 81 (admin) |
-| Storefront VM | `docker-compose.frontend.yml` | SSR storefront | 80 |
-| Core VM | `docker-compose.erp.yml` | ERP PostgreSQL, ERP API, ERP UI | none (loopback 3001 UI, 8010 API; proxy the UI) |
+| Core VM | `deploy/core/docker-compose.yml` | PostgreSQL, API, admin SPA, Caddy | 80, 443 |
+| Edge VM | `deploy/edge/docker-compose.yml` | SSR storefront, ERP PostgreSQL, ERP API, ERP UI, Caddy | 80, 443 |
+| Any host | `docker-compose.erp.yml` | ERP PostgreSQL, ERP API, ERP UI on its own | none (loopback 3001 UI, 8010 API; proxy the UI) |
 | Laptop | `docker-compose.local.yml` | everything from source | 5432 (localhost only), 8080, 4200, 4300 |
+
+The storefront and admin images are built from `docker/frontend.Dockerfile` and `docker/admin.Dockerfile` (build
+context: the repository root); their start-up scripts and the admin nginx config live in the same folder.
 
 PostgreSQL is not published on the Core VM; connect through an SSH tunnel:
 
@@ -33,12 +36,12 @@ rejected.
 
 ## 2. Configuration
 
-Each compose file reads one env file next to it; copy the matching example and fill it in:
+Each compose file reads the env files below; `deploy/bootstrap.sh` creates them on the VMs from the examples:
 
 | Compose file | Env file | Example |
 |---|---|---|
-| `docker-compose.backend.yml` | `.env.backend` | `.env.backend.example` |
-| `docker-compose.frontend.yml` | `.env.frontend` | `.env.frontend.example` |
+| `deploy/core/docker-compose.yml` | `.env.backend` | `.env.backend.example` |
+| `deploy/edge/docker-compose.yml` | `.env.frontend`, `.env.erp` | `.env.frontend.example`, `.env.erp.example` |
 | `docker-compose.local.yml` | `.env.local` | `.env.local.example` |
 | `docker-compose.erp.yml` | `.env.erp` | `.env.erp.example` |
 
@@ -67,24 +70,10 @@ Schema management is Hibernate `ddl-auto=update` (there is no migration tool). D
 
 ## 3. First deployment
 
-Core VM:
+Follow `deploy/README.md`: `deploy/deploy.sh core ... --bootstrap` and `deploy/deploy.sh edge ... --bootstrap` prepare
+each VM and create the env files, then the same command without `--bootstrap` starts the stack.
 
-```bash
-cp .env.backend.example .env.backend   # edit
-docker compose -f docker-compose.backend.yml pull
-docker compose -f docker-compose.backend.yml up -d
-curl -fsS http://localhost:8080/actuator/health
-```
-
-Storefront VM:
-
-```bash
-cp .env.frontend.example .env.frontend   # edit
-docker compose -f docker-compose.frontend.yml pull
-docker compose -f docker-compose.frontend.yml up -d
-```
-
-Then sign in to the admin (port 81) with `ADMIN_EMAIL` / `ADMIN_PASSWORD` and fill in Settings: company contact details
+Then sign in to the admin (`https://admin.<domain>`) with `ADMIN_EMAIL` / `ADMIN_PASSWORD` and fill in Settings: company contact details
 (shown in the storefront footer), tax rates, currency rates, and the Home page card (hero copy, hero image, trust badges,
 configurator base price). Add stores under Stores and mark products "Show on home page" to feature them.
 
@@ -157,8 +146,8 @@ state code, invoice series prefix).
 ## 4. Updating
 
 ```bash
-docker compose -f docker-compose.backend.yml pull && docker compose -f docker-compose.backend.yml up -d
-docker compose -f docker-compose.frontend.yml pull && docker compose -f docker-compose.frontend.yml up -d
+deploy/deploy.sh core opc@<core-vm> ~/.ssh/core.key     # pulls the new images and restarts the core stack
+deploy/deploy.sh edge opc@<edge-vm> ~/.ssh/edge.key     # same for the edge stack
 docker compose -f docker-compose.erp.yml --env-file .env.erp pull && docker compose -f docker-compose.erp.yml --env-file .env.erp up -d
 ```
 
