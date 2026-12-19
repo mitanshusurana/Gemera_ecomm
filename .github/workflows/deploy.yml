@@ -26,6 +26,12 @@ on:
         type: choice
         options: [both, core, edge]
         default: both
+      move_local_caddy_sites:
+        description: >-
+          Core only, once: move sites added by hand to the VM's Caddyfile (e.g. shaadi-planner)
+          into deploy/core/sites/local.caddy before deploying
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy
@@ -124,6 +130,35 @@ jobs:
           open(path, \"w\", encoding=\"utf-8\", newline=\"\n\").write(text)
           os.chmod(path, 0o600)
           "'
+
+      - name: Move hand-added Caddy sites into sites/local.caddy
+        if: >-
+          steps.gate.outputs.run == 'true' && matrix.role == 'core' &&
+          github.event.inputs.move_local_caddy_sites == 'true'
+        env:
+          TARGET: ${{ steps.target.outputs.value }}
+        run: |
+          ssh_opts=(-i ~/.ssh/deploy.key -o StrictHostKeyChecking=accept-new -o BatchMode=yes)
+          stack='~/caratloop/deploy/core'
+          # A compose file edited on the VM cannot be merged automatically:
+          # show which settings differ (keys only, no values) and stop.
+          remote=$(ssh "${ssh_opts[@]}" "$TARGET" "cat $stack/docker-compose.yml 2>/dev/null" || true)
+          remote_sum=$(ssh "${ssh_opts[@]}" "$TARGET" "sha256sum $stack/docker-compose.yml 2>/dev/null | cut -d' ' -f1" || true)
+          known=$(git log --format=%H -- deploy/core/docker-compose.yml \
+              | while read -r c; do git show "$c:deploy/core/docker-compose.yml" | sha256sum | cut -d' ' -f1; done)
+          if [[ -n "$remote" ]] && ! grep -qx "$remote_sum" <<<"$known"; then
+            known_text=$(git log --format=%H -- deploy/core/docker-compose.yml | head -n 20 \
+                | while read -r c; do git show "$c:deploy/core/docker-compose.yml"; done)
+            echo "::error::docker-compose.yml on the VM was edited too. Lines only on the VM (keys only):"
+            printf '%s\n' "$remote" | grep -vxF -f <(printf '%s\n' "$known_text") \
+                | sed -E 's/^([[:space:]]*-?[[:space:]]*[A-Za-z0-9_.-]+:?).*/\1/' | grep -v '^[[:space:]]*$' || true
+            exit 1
+          fi
+          ssh "${ssh_opts[@]}" "$TARGET" "mkdir -p /tmp/caratloop-migrate"
+          scp -q "${ssh_opts[@]}" deploy/migrate_local_caddy.py deploy/move-local-caddy-sites.sh deploy/core/Caddyfile \
+              "$TARGET:/tmp/caratloop-migrate/"
+          ssh "${ssh_opts[@]}" "$TARGET" \
+              "cd $stack && bash /tmp/caratloop-migrate/move-local-caddy-sites.sh /tmp/caratloop-migrate/Caddyfile; rc=\$?; rm -rf /tmp/caratloop-migrate; exit \$rc"
 
       - name: Deploy
         if: steps.gate.outputs.run == 'true'
