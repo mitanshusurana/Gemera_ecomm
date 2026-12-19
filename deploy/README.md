@@ -63,8 +63,10 @@ workflow writes them into the core VM's `.env.backend` before restarting it. The
 from GitHub's runners (port 22 open to the internet, key-only login).
 
 Other apps on the core VM: put their Caddy site blocks in `~/caratloop/deploy/core/sites/<app>.caddy` on the VM
-(the Caddyfile imports that folder; restart with `sudo docker compose restart caddy`). `deploy.sh` never writes
-there, and it stops without restarting anything if it finds a Caddyfile that was edited on the VM.
+(the Caddyfile imports that folder; restart with `sudo docker compose restart caddy`), and any compose changes
+they need (e.g. joining Caddy to their network) in `~/caratloop/deploy/core/docker-compose.override.yml`, which
+Docker Compose reads automatically. `deploy.sh` never writes either, and it stops without restarting anything if it
+finds a Caddyfile or docker-compose.yml that was edited on the VM.
 
 ## ERP e-mail
 
