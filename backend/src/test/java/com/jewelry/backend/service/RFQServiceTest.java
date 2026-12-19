@@ -3,7 +3,9 @@ package com.jewelry.backend.service;
 import com.jewelry.backend.entity.Product;
 import com.jewelry.backend.entity.RFQ;
 import com.jewelry.backend.entity.RFQItem;
+import com.jewelry.backend.dto.NegotiationRequestDTO;
 import com.jewelry.backend.repository.ProductRepository;
+import com.jewelry.backend.repository.RFQRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -85,5 +87,23 @@ class RFQServiceTest {
         assertThat(lines.get(0).quantity()).isEqualTo(1);
         assertThat(lines.get(0).unitPrice()).isEqualByComparingTo("12345.68");
         assertThat(lines.get(0).description()).isEqualTo("Quote RFQ-1");
+    }
+
+    @Test
+    void rejectingARequestWithoutNotesDoesNotWriteNull() {
+        RFQ rfq = rfq();
+        UUID id = UUID.randomUUID();
+        RFQRepository rfqs = mock(RFQRepository.class);
+        when(rfqs.findById(id)).thenReturn(Optional.of(rfq));
+        service.rfqRepository = rfqs;
+
+        service.rejectQuote(id, "too expensive");
+        assertThat(rfq.getAdditionalNotes()).isEqualTo("Rejection Reason: too expensive");
+        assertThat(rfq.getStatus()).isEqualTo("REJECTED");
+
+        NegotiationRequestDTO negotiation = new NegotiationRequestDTO();
+        negotiation.setNotes("can you do 4000?");
+        service.negotiate(id, negotiation);
+        assertThat(rfq.getAdditionalNotes()).isEqualTo("Rejection Reason: too expensive\nNegotiation: can you do 4000?");
     }
 }

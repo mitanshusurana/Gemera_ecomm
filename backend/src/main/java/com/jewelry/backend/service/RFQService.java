@@ -254,9 +254,8 @@ public class RFQService {
     public void rejectQuote(UUID id, String reason) {
         RFQ rfq = getRequest(id);
         rfq.setStatus("REJECTED");
-        // Could log reason to a history table or update additionalNotes
-        if (reason != null && !reason.isEmpty()) {
-            rfq.setAdditionalNotes(rfq.getAdditionalNotes() + "\nRejection Reason: " + reason);
+        if (reason != null && !reason.isBlank()) {
+            rfq.setAdditionalNotes(appendNote(rfq.getAdditionalNotes(), "Rejection Reason: " + reason.trim()));
         }
         rfqRepository.save(rfq);
     }
@@ -265,9 +264,14 @@ public class RFQService {
     public void negotiate(UUID id, NegotiationRequestDTO request) {
         RFQ rfq = getRequest(id);
         rfq.setStatus("NEGOTIATING");
-        if (request.getNotes() != null) {
-            rfq.setAdditionalNotes(rfq.getAdditionalNotes() + "\nNegotiation: " + request.getNotes());
+        if (request != null && request.getNotes() != null && !request.getNotes().isBlank()) {
+            rfq.setAdditionalNotes(appendNote(rfq.getAdditionalNotes(), "Negotiation: " + request.getNotes().trim()));
         }
         rfqRepository.save(rfq);
+    }
+
+    /** Appends one line to the RFQ's notes; a request created without notes no longer gains a leading "null". */
+    static String appendNote(String existing, String line) {
+        return existing == null || existing.isBlank() ? line : existing + "\n" + line;
     }
 }
