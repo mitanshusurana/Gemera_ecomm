@@ -90,7 +90,7 @@ def test_every_referenced_table_exists_in_migrations():
 
 
 def test_audit_trigger_function_is_defined():
-    """app/core/audit.py sets session vars for a function that must exist."""
+    """set_audit_context() in app/core/database.py sets session vars for a function that must exist."""
     mig = _migration_text()
     assert "fn_audit_trigger" in mig
     # The baseline reads the same session variables and additionally chains

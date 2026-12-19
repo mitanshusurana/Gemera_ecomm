@@ -1,10 +1,11 @@
 import logging
 from uuid import UUID
-from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from decimal import Decimal
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import httpx
 import os
 
@@ -33,7 +34,7 @@ class UpdatePartyRequest(BaseModel):
     phone: Optional[str] = None
     email: Optional[str] = None
     is_old_gold_supplier: Optional[bool] = None
-    credit_limit: Optional[float] = None
+    credit_limit: Optional[Decimal] = Field(default=None, ge=0)
     credit_days: Optional[int] = None
     # TDS s.194Q (we deduct on purchases from them) / TCS s.206C(1H) (we
     # collect on sales to them); a s.197 lower-deduction certificate rate;
@@ -319,10 +320,13 @@ class CreatePartyRequest(BaseModel):
     phone: Optional[str] = None
     email: Optional[str] = None
     is_old_gold_supplier: bool = False
-    credit_limit: Optional[float] = 0
+    credit_limit: Optional[Decimal] = Field(default=Decimal("0"), ge=0)
     credit_days: int = 30
-    opening_balance: Optional[float] = 0
-    opening_bal_type: str = "Dr"
+    # Money, so Decimal. The side was free text cut to its first letter: 'X'
+    # was stored and then read as a credit by signed_opening(), and a negative
+    # amount flipped the side silently.
+    opening_balance: Optional[Decimal] = Field(default=Decimal("0"), ge=0)
+    opening_bal_type: str = Field(default="Dr", pattern="^(?i:dr|cr|d|c)$")
     tds_applicable: bool = False
     tcs_applicable: bool = False
     lower_deduction_pct: Optional[float] = None
@@ -395,7 +399,7 @@ async def create_party(
                 "nb": "D" if is_debtor else "C",
                 "gstin": payload.gstin,
                 "op_bal": payload.opening_balance or 0,
-                "op_type": payload.opening_bal_type[:1] if payload.opening_bal_type else 'D',
+                "op_type": payload.opening_bal_type[:1].upper(),
                 "created_by": user_id
             }
         )

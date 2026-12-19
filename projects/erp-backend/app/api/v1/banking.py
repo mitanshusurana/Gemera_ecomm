@@ -16,11 +16,10 @@ resets both sides. The report is arithmetic over what is actually matched:
   - balance the statement does show (last imported line's running balance)
   = difference, reported as it is
 """
-import io
 import logging
 import calendar
 from uuid import UUID
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request

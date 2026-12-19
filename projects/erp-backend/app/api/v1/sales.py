@@ -7,7 +7,7 @@ Caratloop ERP — Sales Invoice API
 """
 import logging
 from uuid import UUID
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Optional, List, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -900,8 +900,8 @@ async def create_sales_invoice(
         if not cust_acc_id:
             # Lookup by party relationship
             acc_res = await db.execute(
-                text("SELECT account_id FROM caratloop.parties WHERE id = :cid LIMIT 1"),
-                {"cid": str(payload.customer_id)}
+                text("SELECT account_id FROM caratloop.parties WHERE id = :pid AND company_id = :cid LIMIT 1"),
+                {"pid": str(payload.customer_id), "cid": company_id}
             )
             cust_acc_id = acc_res.scalar()
         if not cust_acc_id:
@@ -1299,8 +1299,6 @@ async def delete_sales_invoice(
             return {"status": "already_cancelled"}
 
         inv_id = inv["id"]
-        customer_id = inv["customer_id"]
-        grand_total = to_decimal(inv["grand_total"])
 
         # 2. Update status to Cancelled
         await db.execute(

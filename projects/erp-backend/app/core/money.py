@@ -17,7 +17,6 @@ Numeric = Union[Decimal, int, str, float, None]
 
 ZERO = Decimal("0.00")
 PAISA = Decimal("0.01")
-RUPEE = Decimal("1")
 
 
 def to_decimal(value: Numeric) -> Decimal:
@@ -36,16 +35,6 @@ def to_decimal(value: Numeric) -> Decimal:
 def round_money(value: Numeric) -> Decimal:
     """Round to paise, half-up. GST amounts are expressed to 2dp."""
     return to_decimal(value).quantize(PAISA, rounding=ROUND_HALF_UP)
-
-
-def round_rupees(value: Numeric) -> Decimal:
-    """Round to the nearest rupee, half-up.
-
-    Section 15 read with the rounding rule requires the tax payable on an
-    invoice to be rounded to the nearest rupee. Not yet applied at invoice
-    level -- posting a round-off difference needs a dedicated ledger account.
-    """
-    return to_decimal(value).quantize(RUPEE, rounding=ROUND_HALF_UP)
 
 
 def split_half(total: Numeric) -> tuple[Decimal, Decimal]:

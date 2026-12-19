@@ -28,7 +28,7 @@ from decimal import Decimal
 from typing import Any, Iterable, Mapping, Optional
 
 from app.core.ledger import TOLERANCE
-from app.core.money import round_money, to_decimal
+from app.core.money import to_decimal
 
 # Status words for the reconciliation panel. "warn" is a difference the
 # posting guard tolerates (sub-paisa float noise) but that an accountant

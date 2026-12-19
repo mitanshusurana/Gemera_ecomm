@@ -3,21 +3,20 @@ Caratloop ERP — Inventory API
 [CGST Rule 56(2)] Stock Register for Manufacturers
 """
 import logging
-from typing import Optional, List
+from typing import Optional
 from datetime import date
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 from pydantic import BaseModel
 
 from app.core.database import get_db, set_audit_context
 from app.core.money import to_decimal
-from app.core.roles import CAN_AMEND, CAN_MOVE_STOCK, require
+from app.core.roles import CAN_MOVE_STOCK, require
 from app.core.pagination import Page, paginate
 from app.core.security import get_current_user
 from app.core.tenancy import resolve_fiscal_year, resolve_stock_location, resolve_uom
-from app.core.periods import assert_period_open
 
 logger = logging.getLogger(__name__)
 
@@ -469,93 +468,3 @@ async def get_item(id: str, db: AsyncSession = Depends(get_db), current_user: di
     if not row:
         raise HTTPException(status_code=404, detail="Item not found")
     return dict(row)
-
-
-class OpeningStockItem(BaseModel):
-    material_id: UUID
-    quantity: float
-    rate: float = 0.0
-    gross_weight: Optional[float] = None
-    net_weight: Optional[float] = None
-    location_id: Optional[UUID] = None
-    entry_date: Optional[date] = None
-
-class BatchOpeningStockRequest(BaseModel):
-    items: List[OpeningStockItem]
-    reason: str = "Opening stock initialization"
-
-
-@router.post("/opening-stock", dependencies=[Depends(require(*CAN_AMEND))])
-async def record_opening_stock(
-    payload: BatchOpeningStockRequest,
-    request: Request,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """
-    [CGST Rule 56(2)] Record Opening Stock entries in stock ledger.
-    """
-    user_id = str(current_user["id"])
-    company_id = current_user["company_id"]
-    ip_address = request.client.host if request.client else "0.0.0.0"
-    session_id = current_user.get("session_id", "0")
-
-    await set_audit_context(db, user_id, session_id, ip_address, payload.reason)
-    await assert_period_open(db, company_id, payload.entry_date or date.today(), what="This opening stock entry")
-
-    try:
-        fy_id = (await resolve_fiscal_year(db, company_id))["id"]
-
-        loc_id = await resolve_stock_location(db, company_id)
-
-        inserted_count = 0
-        for item in payload.items:
-            if item.quantity <= 0:
-                continue
-            entry_date = item.entry_date or date.today()
-            target_loc = str(item.location_id) if item.location_id else str(loc_id)
-            total_amt = to_decimal(item.quantity) * to_decimal(item.rate or 0)
-
-            await db.execute(
-                text("""
-                    INSERT INTO caratloop.stock_ledger_entries (
-                        company_id, fiscal_year_id, location_id, material_id, entry_date,
-                        direction, transaction_type, quantity, amount, gross_weight, net_weight,
-                        sequence_no, created_by
-                    ) VALUES (
-                        :cid, :fyid, :loc_id, :mat_id, :edate,
-                        'I', 'Opening', :qty, :amt, :gw, :nw,
-                        COALESCE((SELECT MAX(sequence_no) FROM caratloop.stock_ledger_entries WHERE company_id = :cid), 0) + 1,
-                        CAST(:created_by AS UUID)
-                    )
-                """),
-                {
-                    "cid": company_id,
-                    "fyid": str(fy_id),
-                    "loc_id": target_loc,
-                    "mat_id": str(item.material_id),
-                    "edate": entry_date,
-                    "qty": to_decimal(item.quantity),
-                    "amt": total_amt,
-                    "gw": to_decimal(item.gross_weight or 0),
-                    "nw": to_decimal(item.net_weight or 0),
-                    "created_by": user_id
-                }
-            )
-            inserted_count += 1
-
-        await db.commit()
-        return {"status": "success", "inserted_count": inserted_count}
-    except HTTPException:
-        # Deliberate 4xx responses (validation, authorisation,
-        # insufficient stock, unbalanced entry) must not be
-        # rewritten as a 500.
-        await db.rollback()
-        raise
-    except Exception as e:
-        await db.rollback()
-        logger.exception("Failed to record opening stock")
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to record opening stock. The operation was rolled back and nothing was saved.",
-        ) from e

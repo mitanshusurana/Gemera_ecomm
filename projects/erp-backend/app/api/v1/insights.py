@@ -17,7 +17,7 @@ ledger read, so a figure here can be traced to the report that owns it:
 receivables and payables to the age-wise outstanding report, cash and bank to
 the account ledgers, expenses and income to the profit and loss account.
 """
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Any, Optional
 
