@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -17,7 +17,7 @@ import { StockService, StockSummary, StockRow, LocationSummary, apiErrorMessage 
   imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './stock-overview.component.html'
 })
-export class StockOverviewComponent implements OnInit {
+export class StockOverviewComponent implements OnInit, OnDestroy {
   private stockService = inject(StockService);
   private storeService = inject(StoreService);
 
@@ -36,6 +36,11 @@ export class StockOverviewComponent implements OnInit {
   loading = false;
   rowsError: string | null = null;
   private searchTimer: any;
+
+  ngOnDestroy(): void {
+    // A debounced search must not fire (and hit the API) after the page is gone.
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
 
   ngOnInit() {
     this.storeService.getStores().subscribe({

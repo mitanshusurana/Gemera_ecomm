@@ -10,6 +10,7 @@ import { ToastService } from '../services/toast.service';
 import { CategoryLabelService } from '../services/category-label.service';
 import { ProductDetail } from "../core/models";
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
+import { soldOut } from '../core/product-display';
 
 @Component({
   selector: "app-wishlist",
@@ -55,7 +56,7 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
               </div>
 
               <!-- Sold out badge -->
-              <span *ngIf="(product.stock ?? 1) <= 0" class="absolute top-4 right-4 bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full z-10">Sold out</span>
+              <span *ngIf="soldOut(product)" class="absolute top-4 right-4 bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full z-10">Sold out</span>
 
               <!-- Remove Button -->
               <button (click)="handleRemove($event, product.id)" aria-label="Remove from wishlist" class="absolute top-4 left-4 w-10 h-10 bg-white/90 backdrop-blur-md border border-[#e0e0e0] text-[#1d1d1f] hover:text-red-600 hover:border-red-200 rounded-full flex items-center justify-center active-press z-10" title="Remove">
@@ -88,10 +89,10 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
               <!-- Add to Cart -->
               <button
                 (click)="handleAddToCart($event, product.id)"
-                [disabled]="(product.stock ?? 1) <= 0"
-                [attr.aria-disabled]="(product.stock ?? 1) <= 0 ? 'true' : null"
+                [disabled]="soldOut(product)"
+                [attr.aria-disabled]="soldOut(product) ? 'true' : null"
                 class="btn-apple-pill w-full text-sm !py-2.5"
-              >{{ (product.stock ?? 1) <= 0 ? 'Sold out' : 'Add to Cart' }}</button>
+              >{{ soldOut(product) ? 'Sold out' : 'Add to Cart' }}</button>
             </div>
           </a>
         </div>
@@ -116,6 +117,7 @@ export class WishlistComponent implements OnInit {
   private titleService = inject(Title);
   private router = inject(Router);
   categoryLabels = inject(CategoryLabelService);
+  readonly soldOut = soldOut;
 
   // Quick View State
   quickViewOpen = signal(false);

@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
@@ -20,7 +20,7 @@ import {
   imports: [CommonModule, FormsModule],
   templateUrl: './repair-list.component.html',
 })
-export class RepairListComponent implements OnInit {
+export class RepairListComponent implements OnInit, OnDestroy {
   private repairService = inject(RepairService);
   private toastr = inject(ToastrService);
   private auth = inject(AuthService);
@@ -63,6 +63,11 @@ export class RepairListComponent implements OnInit {
   paymentForm: { finalAmount: number | null; paidAmount: number | null; paymentMode: RepairPaymentMode | ''; paymentReference: string } =
     { finalAmount: null, paidAmount: null, paymentMode: '', paymentReference: '' };
   notesForm = { internalNotes: '' };
+
+  ngOnDestroy(): void {
+    // A debounced search must not fire (and hit the API) after the page is gone.
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
 
   ngOnInit(): void {
     this.load();
