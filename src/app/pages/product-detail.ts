@@ -11,8 +11,10 @@ import {
   ViewChild,
   ElementRef,
   effect,
+  DestroyRef,
   PLATFORM_ID,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { CommonModule, NgOptimizedImage, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
@@ -1470,6 +1472,7 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
 export class ProductDetailComponent
   implements OnInit, OnDestroy, AfterViewInit
 {
+  private destroyRef = inject(DestroyRef);
   private productService = inject(ProductService);
   categoryLabels = inject(CategoryLabelService);
   private cartService = inject(CartService);
@@ -1933,6 +1936,7 @@ export class ProductDetailComponent
   ngOnInit(): void {
     this.settingService
       .getSettings()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((s) => (this.storeSettings = s || {}));
 
     // `navigator` does not exist during SSR; only probe for the Web Share API in a browser.

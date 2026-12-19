@@ -8,9 +8,8 @@ import { ProductService, ProductFilters, ProductSort } from "../services/product
 import { CartService } from "../services/cart.service";
 import { WishlistService } from "../services/wishlist.service";
 import { AuthService } from "../services/auth.service";
-import { Product, ProductDetail, ProductFacets } from "../core/models";
+import { Product, ProductFacets } from "../core/models";
 import { CompareService } from '../services/compare.service';
-import { QuickViewModalComponent } from '../components/quick-view-modal';
 import { ToastService } from '../services/toast.service';
 import { CategoryLabelService } from '../services/category-label.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
@@ -42,7 +41,7 @@ const EMPTY_FACETS: ProductFacets = {
 @Component({
   selector: "app-products",
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, QuickViewModalComponent, NgOptimizedImage, CurrencyConvertPipe],
+  imports: [CommonModule, FormsModule, RouterLink, NgOptimizedImage, CurrencyConvertPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- APPLE DESIGN SYSTEM: FINE JEWELRY ARCHIVES (100% SCREEN UTILIZATION) -->
@@ -543,14 +542,6 @@ const EMPTY_FACETS: ProductFacets = {
         </div>
       </div>
 
-      <!-- Quick View Modal -->
-      <app-quick-view-modal
-        [isOpen]="quickViewOpen()"
-        [product]="quickViewProduct()"
-        (close)="quickViewOpen.set(false)"
-        (addToCart)="handleQuickViewAddToCart($event)"
-        (viewDetails)="handleViewDetails($event)">
-      </app-quick-view-modal>
     </div>
   `,
 })
@@ -617,10 +608,6 @@ export class ProductsComponent implements OnInit {
     { min: 25000, max: 50000, id: '25000-50000' },
     { min: 50000, max: null, id: '50000-plus' }
   ];
-
-  // Quick View State
-  quickViewOpen = signal(false);
-  quickViewProduct = signal<ProductDetail | null>(null);
 
   pagination = signal({
     currentPage: 1,
@@ -887,32 +874,6 @@ export class ProductsComponent implements OnInit {
       event.stopPropagation();
       this.compareService.addToCompare(product);
       this.toastService.show('Added to comparison', 'info');
-  }
-
-  openQuickView(event: Event, productId: string): void {
-    event.preventDefault();
-    event.stopPropagation();
-
-    // We need ProductDetail, but list has Product. Fetch detail.
-    this.productService.getProductById(productId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(product => {
-      this.quickViewProduct.set(product);
-      this.quickViewOpen.set(true);
-    });
-  }
-
-  handleQuickViewAddToCart(event: { productId: string, quantity: number, product?: any }): void {
-    const options = event.product ? { product: event.product, price: event.product.price } : {};
-    this.cartService.addToCart(event.productId, event.quantity, options)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => {
-        this.toastService.show('Added to cart', 'success');
-    });
-  }
-
-  handleViewDetails(productId: string): void {
-    this.router.navigate(['/products', productId]);
   }
 
   goToPage(page: number): void {

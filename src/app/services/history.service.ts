@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { Product } from '../core/models';
 
 @Injectable({
@@ -7,6 +8,7 @@ import { Product } from '../core/models';
 export class HistoryService {
   recentlyViewed = signal<Product[]>([]);
   private readonly STORAGE_KEY = 'caratloop_history';
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   constructor() {
     this.loadHistory();
@@ -24,6 +26,7 @@ export class HistoryService {
   }
 
   private saveHistory(history: Product[]) {
+    if (!this.isBrowser) return;
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(history));
     } catch (e) {
@@ -32,6 +35,8 @@ export class HistoryService {
   }
 
   private loadHistory() {
+    // localStorage does not exist during SSR.
+    if (!this.isBrowser) return;
     try {
       const stored = localStorage.getItem(this.STORAGE_KEY);
       if (stored) {

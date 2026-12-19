@@ -60,14 +60,6 @@ export class BuilderService {
     this.currentStep.set(4);
   }
 
-  reset() {
-    this.selectedCategory.set('rings');
-    this.selectedSetting.set(null);
-    this.selectedStone.set(null);
-    this.customEngraving.set('');
-    this.currentStep.set(1);
-  }
-
   goToStep(step: 1 | 2 | 3 | 4) {
     if (step === 2 && !this.selectedCategory()) return;
     if (step === 3 && !this.selectedSetting()) return;
