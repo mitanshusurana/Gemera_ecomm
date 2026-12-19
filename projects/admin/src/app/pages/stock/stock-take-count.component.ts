@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { BrowserMultiFormatReader } from '@zxing/library';
 import { StockService, StockTake, TakeLine, VarianceReport, apiErrorMessage } from '../../services/stock.service';
@@ -25,7 +25,6 @@ type LineFilter = 'all' | 'counted' | 'uncounted' | 'variance';
 export class StockTakeCountComponent implements OnInit, AfterViewInit, OnDestroy {
   private stockService = inject(StockService);
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
   private toastr = inject(ToastrService);
 
   @ViewChild('skuInput') skuInput?: ElementRef<HTMLInputElement>;
@@ -98,10 +97,6 @@ export class StockTakeCountComponent implements OnInit, AfterViewInit, OnDestroy
         this.loading = false;
       }
     });
-  }
-
-  reload() {
-    if (this.take) this.load(this.take.id);
   }
 
   focusSku() {

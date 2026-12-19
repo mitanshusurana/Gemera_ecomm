@@ -1,5 +1,4 @@
 export const environment = {
-  production: true,
   // Replaced at container start by admin-env-subst.sh from $API_URL.
   // Kept as the placeholder token rather than a localhost URL so a
   // missing substitution fails visibly instead of silently pointing the

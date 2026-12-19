@@ -38,7 +38,7 @@
         Print labels ({{printQueueCount}})
       </button>
       <button *ngIf="printQueueCount > 0" (click)="clearPrintQueue()" class="text-sm text-red-600 hover:text-red-900">Clear</button>
-      <button type="button" (click)="openErpImport()" class="inline-flex items-center gap-1.5 rounded-md border border-ink bg-surface px-3 py-2 text-sm font-medium text-ink shadow-sm hover:bg-surface focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2" title="Paste sku,code lines to map SKUs to ERP material codes">
+      <button *ngIf="canMapErpCodes" type="button" (click)="openErpImport()" class="inline-flex items-center gap-1.5 rounded-md border border-ink bg-surface px-3 py-2 text-sm font-medium text-ink shadow-sm hover:bg-surface focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2" title="Paste sku,code lines to map SKUs to ERP material codes">
         <span class="material-symbols-outlined text-[18px]">upload_file</span>
         Import ERP codes
       </button>
