@@ -5,6 +5,7 @@ import PartySelect from '@/components/ui/PartySelect';
 import { Save, Loader2, DollarSign, Building2, Zap, Home, Percent, Users, ShieldCheck, Briefcase } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { bankingApi, vouchersApi, apiClient } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function PaymentVoucherPage() {
   const [paymentCategory, setPaymentCategory] = useState<'Supplier' | 'Expense'>('Supplier');
@@ -13,7 +14,7 @@ export default function PaymentVoucherPage() {
   const [expenseAccounts, setExpenseAccounts] = useState<any[]>([]);
   const [amount, setAmount] = useState('');
   const [paymentMode, setPaymentMode] = useState('NEFT');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [paidFrom, setPaidFrom] = useState('');
   const [reference, setReference] = useState('');
   const [narration, setNarration] = useState('');

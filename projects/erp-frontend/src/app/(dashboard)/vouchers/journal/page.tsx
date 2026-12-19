@@ -5,10 +5,11 @@ import { Save, Plus, Trash2, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 
 import { apiClient, vouchersApi } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function JournalVoucherPage() {
   const [rows, setRows] = useState([{ id: 1, type: 'Dr', account: '', amount: '', remarks: '' }, { id: 2, type: 'Cr', account: '', amount: '', remarks: '' }]);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [narration, setNarration] = useState('');
 
   const [accounts, setAccounts] = useState<any[]>([]);

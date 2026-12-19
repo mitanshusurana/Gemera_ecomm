@@ -7,6 +7,7 @@ import EInvoicePanel from '@/components/einvoice/EInvoicePanel';
 import { Save, Loader2, QrCode } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { vouchersApi, apiClient } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 /** A credit note as the vouchers list returns it (journal entry). */
 interface NoteRow {
@@ -21,7 +22,7 @@ interface NoteRow {
 export default function CreditNotePage() {
   const [party, setParty] = useState('');
   const [item, setItem] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [invoices, setInvoices] = useState<any[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null);
 

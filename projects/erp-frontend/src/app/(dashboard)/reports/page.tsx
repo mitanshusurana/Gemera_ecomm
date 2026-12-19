@@ -6,7 +6,7 @@ import Badge from '@/components/ui/Badge';
 import DataTable from '@/components/ui/DataTable';
 import { formatCurrency, formatBalance } from '@/lib/utils';
 import { apiClient, insightsApi, AnalysisReport } from '@/lib/api';
-import { financialYearStart } from '@/lib/fiscal';
+import { financialYearStart, today, currentPeriod } from '@/lib/fiscal';
 
 // Owner's analysis reports (who buys, what sells, where the money goes),
 // served by /reports/analysis for a date range.
@@ -25,10 +25,10 @@ export default function ReportsPage() {
   const [reportData, setReportData] = useState<any>(null);
 
   // Filter States
-  const [asOfDate, setAsOfDate] = useState(new Date().toISOString().split('T')[0]);
+  const [asOfDate, setAsOfDate] = useState(today());
   const [fromDate, setFromDate] = useState(financialYearStart());
-  const [toDate, setToDate] = useState(new Date().toISOString().split('T')[0]);
-  const [monthYear, setMonthYear] = useState(new Date().toISOString().slice(0, 7));
+  const [toDate, setToDate] = useState(today());
+  const [monthYear, setMonthYear] = useState(currentPeriod());
   // TDS/TCS register: '' = both kinds.
   const [tdsKind, setTdsKind] = useState('');
 

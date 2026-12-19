@@ -9,7 +9,7 @@ import PartySelect from '@/components/ui/PartySelect';
 import ItemSelect, { StockItem } from '@/components/ui/ItemSelect';
 import { formatCurrency } from '@/lib/utils';
 import { apiClient, gstr2bApi } from '@/lib/api';
-import { financialYearStart } from '@/lib/fiscal';
+import { financialYearStart, today } from '@/lib/fiscal';
 import { useCompany, stateLabel, addressLine } from '@/lib/company';
 
 interface LineItem {
@@ -72,7 +72,7 @@ export default function PurchasesPage() {
   // Seller identity for the printed voucher, from the company master.
   const { company } = useCompany();
   const [fromDate, setFromDate] = useState(financialYearStart());
-  const [toDate, setToDate] = useState(new Date().toISOString().split('T')[0]);
+  const [toDate, setToDate] = useState(today());
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -91,8 +91,8 @@ export default function PurchasesPage() {
   const [supplierId, setSupplierId] = useState('');
   const [selectedSupplierObj, setSelectedSupplierObj] = useState<any>(null);
   const [supplierInvoiceNo, setSupplierInvoiceNo] = useState('');
-  const [vendorInvoiceDate, setVendorInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
-  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
+  const [vendorInvoiceDate, setVendorInvoiceDate] = useState(today());
+  const [invoiceDate, setInvoiceDate] = useState(today());
   const [isRcm, setIsRcm] = useState(false);
   const [placeOfSupply, setPlaceOfSupply] = useState('08');
   const [attachmentUrl, setAttachmentUrl] = useState('');
@@ -161,8 +161,8 @@ export default function PurchasesPage() {
     setSupplierId('');
     setSelectedSupplierObj(null);
     setSupplierInvoiceNo('');
-    setVendorInvoiceDate(new Date().toISOString().split('T')[0]);
-    setInvoiceDate(new Date().toISOString().split('T')[0]);
+    setVendorInvoiceDate(today());
+    setInvoiceDate(today());
     setIsRcm(false);
     setTdsSection('');
     setTdsRate(0);
@@ -337,11 +337,11 @@ export default function PurchasesPage() {
   // supplier invoice number, posted as a NEW bill.
   const openRepeatDrawer = async (id: string) => {
     await openEditDrawer(id);
-    const today = new Date().toISOString().split('T')[0];
+    const todayIso = today();
     setEditingInvoiceId(null);
     setSupplierInvoiceNo('');
-    setVendorInvoiceDate(today);
-    setInvoiceDate(today);
+    setVendorInvoiceDate(todayIso);
+    setInvoiceDate(todayIso);
     setAttachmentUrl('');
   };
 
@@ -606,7 +606,7 @@ export default function PurchasesPage() {
               setSearchQuery('');
               setSelectedSupplierId('');
               setFromDate(financialYearStart());
-              setToDate(new Date().toISOString().split('T')[0]);
+              setToDate(today());
             }}
             className="px-3 py-2 bg-surface border border-border text-textSecondary hover:text-textPrimary rounded-lg text-xs font-semibold"
           >

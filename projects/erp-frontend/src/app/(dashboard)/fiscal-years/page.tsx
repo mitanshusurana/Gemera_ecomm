@@ -7,6 +7,7 @@ import Modal from '@/components/ui/Modal';
 import { controlsApi, fiscalYearsApi, type ClosingPreview, type FiscalYear } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 import { normaliseRole, useMe } from '@/lib/session';
+import { today } from '@/lib/fiscal';
 
 const CAN_AMEND = ['owner', 'admin'];
 
@@ -163,7 +164,7 @@ export default function FiscalYearsPage() {
     }
   };
 
-  const today = new Date().toISOString().slice(0, 10);
+  const todayIso = today();
 
   return (
     <div className="space-y-6">
@@ -232,7 +233,7 @@ export default function FiscalYearsPage() {
               <tr><td colSpan={7} className="px-4 py-10 text-center text-textSecondary">No fiscal years. Create one before posting.</td></tr>
             ) : years.map((fy) => {
               const busy = busyId === fy.id;
-              const ended = fy.end_date < today;
+              const ended = fy.end_date < todayIso;
               return (
                 <tr key={fy.id} className="hover:bg-black/5">
                   <td className="px-4 py-3 font-mono font-semibold text-textPrimary flex items-center gap-2">

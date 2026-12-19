@@ -14,7 +14,7 @@ import { useQuickCreate } from '@/lib/quickCreate';
 import { mailApi, ordersApi, OrderDocument } from '@/lib/api';
 import EmailDialog from '@/components/mail/EmailDialog';
 import { apiClient } from '@/lib/api';
-import { financialYearStart } from '@/lib/fiscal';
+import { financialYearStart, today } from '@/lib/fiscal';
 
 export default function SalesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -26,7 +26,7 @@ export default function SalesPage() {
 
   // Filters
   const [fromDate, setFromDate] = useState(financialYearStart());
-  const [toDate, setToDate] = useState(new Date().toISOString().split('T')[0]);
+  const [toDate, setToDate] = useState(today());
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 

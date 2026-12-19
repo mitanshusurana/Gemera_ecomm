@@ -5,10 +5,11 @@ import PartySelect from '@/components/ui/PartySelect';
 import { Save, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { vouchersApi, purchasesApi } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function DebitNotePage() {
   const [party, setParty] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [purchases, setPurchases] = useState<any[]>([]);
   const [selectedPurchase, setSelectedPurchase] = useState<any>(null);
 

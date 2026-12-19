@@ -4,10 +4,11 @@ import { useState, useEffect } from 'react';
 import { Save, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { bankingApi, vouchersApi } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function ContraVoucherPage() {
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [transferFrom, setTransferFrom] = useState('');
   const [transferTo, setTransferTo] = useState('');
   const [narration, setNarration] = useState('');

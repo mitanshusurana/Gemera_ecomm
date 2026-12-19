@@ -6,12 +6,13 @@ import { Save, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 
 import { bankingApi, vouchersApi, apiClient } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function ReceiptVoucherPage() {
   const [party, setParty] = useState('');
   const [amount, setAmount] = useState('');
   const [paymentMode, setPaymentMode] = useState('NEFT');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [receivedIn, setReceivedIn] = useState('');
   const [reference, setReference] = useState('');
   const [instrumentDate, setInstrumentDate] = useState('');
