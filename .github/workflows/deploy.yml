@@ -32,6 +32,12 @@ on:
           into deploy/core/sites/local.caddy before deploying
         type: boolean
         default: false
+      core_api_hosts:
+        description: >-
+          Core only: replace API_HOST in the VM's deploy/core/.env, e.g.
+          "api.129-159-18-63.sslip.io, caratloop-api.duckdns.org" (comma separated). Blank keeps it.
+        type: string
+        default: ''
 
 concurrency:
   group: deploy
@@ -159,6 +165,27 @@ jobs:
               "$TARGET:/tmp/caratloop-migrate/"
           ssh "${ssh_opts[@]}" "$TARGET" \
               "cd $stack && bash /tmp/caratloop-migrate/move-local-caddy-sites.sh /tmp/caratloop-migrate/Caddyfile; rc=\$?; rm -rf /tmp/caratloop-migrate; exit \$rc"
+
+      - name: Set the API host names on the core VM
+        if: >-
+          steps.gate.outputs.run == 'true' && matrix.role == 'core' &&
+          github.event.inputs.core_api_hosts != ''
+        env:
+          TARGET: ${{ steps.target.outputs.value }}
+          HOSTS: ${{ github.event.inputs.core_api_hosts }}
+        run: |
+          # Host names only: lowercase letters, digits, dots, hyphens, commas, spaces.
+          if [[ ! "$HOSTS" =~ ^[a-z0-9.,\ -]+$ ]]; then echo "::error::core_api_hosts may hold host names only"; exit 1; fi
+          printf 'API_HOST=%s\n' "$HOSTS" | ssh -i ~/.ssh/deploy.key -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$TARGET" \
+            'python3 -c "
+          import os, re, sys
+          path = os.path.expanduser(\"~/caratloop/deploy/core/.env\")
+          text = open(path, encoding=\"utf-8\").read()
+          line = sys.stdin.read().strip()
+          text = re.sub(r\"(?m)^API_HOST=.*$\", lambda m: line, text, count=1) if re.search(r\"(?m)^API_HOST=\", text) else text + line + \"\n\"
+          open(path, \"w\", encoding=\"utf-8\", newline=\"\n\").write(text)
+          print(line)
+          "'
 
       - name: Deploy
         if: steps.gate.outputs.run == 'true'
