@@ -68,6 +68,8 @@ jobs:
         with:
           # The commit whose images were built, not whatever main is now.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # deploy.sh recognises every Caddyfile the repository ever shipped.
+          fetch-depth: 0
 
       - name: Install the SSH key
         if: steps.gate.outputs.run == 'true'
