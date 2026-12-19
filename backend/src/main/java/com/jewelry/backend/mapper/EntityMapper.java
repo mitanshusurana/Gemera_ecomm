@@ -578,7 +578,8 @@ public class EntityMapper {
                 dto.setBillingAddress(objectMapper.readValue(order.getBillingAddress(), AddressDTO.class));
             }
         } catch (JsonProcessingException e) {
-            e.printStackTrace();
+            java.util.logging.Logger.getLogger(EntityMapper.class.getName()).warning(
+                    "Order " + order.getOrderNumber() + " has an unreadable address: " + e.getOriginalMessage());
         }
 
         dto.setSubtotal(order.getSubtotal());

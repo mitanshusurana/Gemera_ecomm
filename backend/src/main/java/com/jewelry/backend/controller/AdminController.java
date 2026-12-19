@@ -100,6 +100,7 @@ public class AdminController {
 
     @PutMapping("/settings")
     @PreAuthorize("@access.has('settings.write')")
+    @org.springframework.transaction.annotation.Transactional
     @Operation(summary = "Update Global Settings")
     public ResponseEntity<Void> updateSettings(@RequestBody Map<String, String> newSettings) {
         if (newSettings == null || newSettings.isEmpty()) {
@@ -144,20 +145,39 @@ public class AdminController {
     @PreAuthorize("@access.has('maintenance.write')")
     @Operation(summary = "Get System Health")
     public ResponseEntity<Map<String, Object>> getSystemHealth() {
-        OperatingSystemMXBean osBean = ManagementFactory.getOperatingSystemMXBean();
-        double cpuLoad = osBean.getSystemLoadAverage();
-        long totalMemory = Runtime.getRuntime().totalMemory();
-        long freeMemory = Runtime.getRuntime().freeMemory();
-        long usedMemory = totalMemory - freeMemory;
-
-        double memoryUsagePercent = totalMemory > 0 ? ((double) usedMemory / totalMemory) * 100 : 0.0;
-
         return ResponseEntity.ok(Map.of(
             "status", "UP",
-            "cpuUsagePercent", cpuLoad > 0 ? cpuLoad * 10 : Math.random() * 30 + 10,
-            "memoryUsagePercent", memoryUsagePercent > 0 ? memoryUsagePercent : Math.random() * 40 + 30,
+            "cpuUsagePercent", cpuUsagePercent(),
+            "memoryUsagePercent", memoryUsagePercent(),
             "uptimeHours", ManagementFactory.getRuntimeMXBean().getUptime() / (1000 * 60 * 60.0)
         ));
+    }
+
+    /**
+     * Recent CPU use of the host or container, 0..100. The figures used to be
+     * padded with Math.random() whenever the JVM reported nothing, so the
+     * maintenance screen showed invented load; 0 now means "not reported".
+     */
+    static double cpuUsagePercent() {
+        OperatingSystemMXBean os = ManagementFactory.getOperatingSystemMXBean();
+        double load = -1;
+        if (os instanceof com.sun.management.OperatingSystemMXBean sun) {
+            load = sun.getCpuLoad();
+        }
+        if (load < 0) {
+            double average = os.getSystemLoadAverage();
+            int cpus = Math.max(os.getAvailableProcessors(), 1);
+            load = average < 0 ? 0 : average / cpus;
+        }
+        return Math.min(Math.max(load * 100, 0), 100);
+    }
+
+    /** Heap in use as a share of the maximum heap the JVM may grow to, 0..100. */
+    static double memoryUsagePercent() {
+        Runtime runtime = Runtime.getRuntime();
+        long used = runtime.totalMemory() - runtime.freeMemory();
+        long max = runtime.maxMemory() == Long.MAX_VALUE ? runtime.totalMemory() : runtime.maxMemory();
+        return max > 0 ? Math.min(Math.max(100.0 * used / max, 0), 100) : 0;
     }
 
     @PostMapping("/backup")
@@ -170,10 +190,11 @@ public class AdminController {
         log.setUserEmail(access.currentEmailOr("admin"));
         auditLogRepository.save(log);
 
+        // The API does not dump the database (see BackupController); say so
+        // instead of reporting a finished backup with an invented file URL.
         return ResponseEntity.ok(Map.of(
-            "status", "SUCCESS",
-            "message", "Backup completed successfully.",
-            "fileUrl", "https://s3.example.com/backups/db-backup-" + System.currentTimeMillis() + ".sql"
+            "status", "LOGGED",
+            "message", "Backup request logged. Database backups are taken by the hosting platform's snapshots."
         ));
     }
 }
