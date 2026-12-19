@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 
 import { BudgetRow, controlsApi } from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 
 // An amount per income or expense ledger for the financial year, read against
 // what the books show so far. Under budget is good for an expense; over it is
@@ -47,7 +47,7 @@ export default function BudgetsPage() {
       setMessage(`${changed.length} budget${changed.length === 1 ? '' : 's'} saved.`);
       await load();
     } catch (err: any) {
-      setMessage(err.response?.data?.detail || 'Could not save the budgets.');
+      setMessage(errorText(err, 'Could not save the budgets.'));
     } finally {
       setSaving(false);
     }

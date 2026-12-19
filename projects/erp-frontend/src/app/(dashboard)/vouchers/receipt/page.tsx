@@ -3,15 +3,16 @@
 import { useState, useEffect } from 'react';
 import PartySelect from '@/components/ui/PartySelect';
 import { Save, Loader2 } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 
 import { bankingApi, vouchersApi, apiClient } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function ReceiptVoucherPage() {
   const [party, setParty] = useState('');
   const [amount, setAmount] = useState('');
   const [paymentMode, setPaymentMode] = useState('NEFT');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [receivedIn, setReceivedIn] = useState('');
   const [reference, setReference] = useState('');
   const [instrumentDate, setInstrumentDate] = useState('');
@@ -98,7 +99,7 @@ export default function ReceiptVoucherPage() {
       }
     } catch (e: any) {
       console.error(e);
-      setError(e.response?.data?.detail || 'Failed to post receipt voucher');
+      setError(errorText(e, 'Failed to post receipt voucher'));
     } finally {
       setIsSubmitting(false);
     }
@@ -112,6 +113,18 @@ export default function ReceiptVoucherPage() {
           <p className="text-textSecondary mt-1">Auto-generated Voucher Number (Receipt)</p>
         </div>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-700 text-sm font-semibold">
+          {success}
+        </div>
+      )}
 
       <div className="glass-card p-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

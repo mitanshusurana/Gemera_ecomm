@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Plus, Search, Filter, Loader2, X, Edit, History, ArrowUpRight, ArrowDownLeft, Package, ExternalLink } from 'lucide-react';
 import DataTable from '@/components/ui/DataTable';
 import Badge from '@/components/ui/Badge';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { useQuickCreate } from '@/lib/quickCreate';
 import { apiClient, locationsApi, StockLocation } from '@/lib/api';
 
@@ -45,7 +45,7 @@ export default function InventoryPage() {
   const fetchInventoryData = async () => {
     setLoading(true);
     try {
-      const res = await apiClient.get('/inventory/materials', { params: locationId ? { location_id: locationId } : {} });
+      const res = await apiClient.get('/inventory/materials', { params: locationId ? { location_id: locationId, limit: 1000 } : { limit: 1000 } });
       const list = Array.isArray(res.data) ? res.data : res.data?.materials || res.data?.data || [];
       setInventoryData(list);
     } catch (error) {
@@ -160,7 +160,7 @@ export default function InventoryPage() {
       setIsDrawerOpen(false);
       fetchInventoryData();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to save stock item');
+      alert(errorText(err, 'Failed to save stock item'));
     } finally {
       setSaving(false);
     }

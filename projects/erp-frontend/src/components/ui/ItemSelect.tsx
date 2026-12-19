@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Search, X, Loader2, Package, Plus } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, errorText } from '@/lib/utils';
 import { itemsApi, apiClient } from '@/lib/api';
 
 export interface StockItem {
@@ -91,7 +91,7 @@ export default function ItemSelect({ value, onChange, placeholder = 'Search item
       setCreating(false);
       handleSelect(created);
     } catch (err: any) {
-      setCreateError(err.response?.data?.detail || 'Could not create the item.');
+      setCreateError(errorText(err, 'Could not create the item.'));
     } finally {
       setSaving(false);
     }

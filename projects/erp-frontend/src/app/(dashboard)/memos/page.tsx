@@ -23,7 +23,7 @@ import ItemSelect, { StockItem } from '@/components/ui/ItemSelect';
 import { useToast } from '@/components/ui/Toast';
 import { approvalMemosApi } from '@/lib/api';
 import { useCompany } from '@/lib/company';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { isoDate, today } from '@/lib/fiscal';
 import { generateApprovalMemoPDF } from '@/lib/vectorPdfEngine';
 
@@ -123,13 +123,6 @@ const newLine = (key: number): FormLine => ({
   key, material_id: '', code: '', name: '', unit: '', description: '',
   quantity: '1', gross_weight: '', net_weight: '', rate: '',
 });
-
-const errorText = (err: any, fallback: string): string => {
-  const d = err?.response?.data?.detail;
-  if (typeof d === 'string') return d;
-  if (Array.isArray(d)) return d.map((x: any) => x.msg || JSON.stringify(x)).join('; ');
-  return err?.message || fallback;
-};
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 

@@ -7,9 +7,9 @@ import { Plus, Download, FileText, Trash2, X, Printer, Eye, Edit3, MapPin, Calcu
 import Badge from '@/components/ui/Badge';
 import PartySelect from '@/components/ui/PartySelect';
 import ItemSelect, { StockItem } from '@/components/ui/ItemSelect';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { apiClient, gstr2bApi } from '@/lib/api';
-import { financialYearStart } from '@/lib/fiscal';
+import { financialYearStart, today } from '@/lib/fiscal';
 import { useCompany, stateLabel, addressLine } from '@/lib/company';
 
 interface LineItem {
@@ -72,7 +72,7 @@ export default function PurchasesPage() {
   // Seller identity for the printed voucher, from the company master.
   const { company } = useCompany();
   const [fromDate, setFromDate] = useState(financialYearStart());
-  const [toDate, setToDate] = useState(new Date().toISOString().split('T')[0]);
+  const [toDate, setToDate] = useState(today());
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -91,8 +91,8 @@ export default function PurchasesPage() {
   const [supplierId, setSupplierId] = useState('');
   const [selectedSupplierObj, setSelectedSupplierObj] = useState<any>(null);
   const [supplierInvoiceNo, setSupplierInvoiceNo] = useState('');
-  const [vendorInvoiceDate, setVendorInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
-  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
+  const [vendorInvoiceDate, setVendorInvoiceDate] = useState(today());
+  const [invoiceDate, setInvoiceDate] = useState(today());
   const [isRcm, setIsRcm] = useState(false);
   const [placeOfSupply, setPlaceOfSupply] = useState('08');
   const [attachmentUrl, setAttachmentUrl] = useState('');
@@ -111,7 +111,7 @@ export default function PurchasesPage() {
   const fetchInvoices = async () => {
     setLoading(true);
     try {
-      let url = `/purchases/invoices?from_date=${fromDate}&to_date=${toDate}`;
+      let url = `/purchases/invoices?from_date=${fromDate}&to_date=${toDate}&limit=1000`;
       if (selectedSupplierId) url += `&supplier_id=${selectedSupplierId}`;
       const res = await apiClient.get(url);
       let list = Array.isArray(res.data) ? res.data : [];
@@ -161,8 +161,8 @@ export default function PurchasesPage() {
     setSupplierId('');
     setSelectedSupplierObj(null);
     setSupplierInvoiceNo('');
-    setVendorInvoiceDate(new Date().toISOString().split('T')[0]);
-    setInvoiceDate(new Date().toISOString().split('T')[0]);
+    setVendorInvoiceDate(today());
+    setInvoiceDate(today());
     setIsRcm(false);
     setTdsSection('');
     setTdsRate(0);
@@ -228,7 +228,7 @@ export default function PurchasesPage() {
       setIsRcm(!!e.is_reverse_charge);
       setItems([{ id: 1, material_id: '', description: '', hsn_code: '', unit: 'pcs', gst_rate: Number(e.implied_gst_rate || 0), quantity: 1, gross_weight: 0, net_weight: 0, purity: 1.0, rate: Number(e.taxable || 0), making_charges: 0 }]);
       setIsDrawerOpen(true);
-    }).catch((err) => alert(err.response?.data?.detail || 'Could not load the GSTR-2B row'));
+    }).catch((err) => alert(errorText(err, 'Could not load the GSTR-2B row')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -337,11 +337,11 @@ export default function PurchasesPage() {
   // supplier invoice number, posted as a NEW bill.
   const openRepeatDrawer = async (id: string) => {
     await openEditDrawer(id);
-    const today = new Date().toISOString().split('T')[0];
+    const todayIso = today();
     setEditingInvoiceId(null);
     setSupplierInvoiceNo('');
-    setVendorInvoiceDate(today);
-    setInvoiceDate(today);
+    setVendorInvoiceDate(todayIso);
+    setInvoiceDate(todayIso);
     setAttachmentUrl('');
   };
 
@@ -540,7 +540,7 @@ export default function PurchasesPage() {
       fetchInvoices();
     } catch (err: any) {
       console.error('Purchase post error:', err);
-      alert(err.response?.data?.detail || 'Failed to record purchase invoice');
+      alert(errorText(err, 'Failed to record purchase invoice'));
     } finally {
       setSubmitting(false);
     }
@@ -606,7 +606,7 @@ export default function PurchasesPage() {
               setSearchQuery('');
               setSelectedSupplierId('');
               setFromDate(financialYearStart());
-              setToDate(new Date().toISOString().split('T')[0]);
+              setToDate(today());
             }}
             className="px-3 py-2 bg-surface border border-border text-textSecondary hover:text-textPrimary rounded-lg text-xs font-semibold"
           >

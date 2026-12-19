@@ -6,7 +6,7 @@ import { Loader2, Send } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import Modal from '@/components/ui/Modal';
 import { mailApi, OverdueCustomer } from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 
 /** Overdue invoices by customer: read the list, tick who gets a reminder, send; plus the log of what was sent. */
 export default function RemindersDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -48,7 +48,7 @@ export default function RemindersDialog({ open, onClose }: { open: boolean; onCl
       const res = await mailApi.reminders({ party_ids: chosen.map((c) => c.party_id), message: message.trim() || undefined });
       setResult(res.data);
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Could not send the reminders.');
+      setError(errorText(err, 'Could not send the reminders.'));
     } finally {
       setSending(false);
     }

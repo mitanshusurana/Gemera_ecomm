@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import { Save, Plus, Trash2, Loader2 } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 
 import { apiClient, vouchersApi } from '@/lib/api';
+import { today } from '@/lib/fiscal';
 
 export default function JournalVoucherPage() {
   const [rows, setRows] = useState([{ id: 1, type: 'Dr', account: '', amount: '', remarks: '' }, { id: 2, type: 'Cr', account: '', amount: '', remarks: '' }]);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(today());
   const [narration, setNarration] = useState('');
 
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -17,13 +18,12 @@ export default function JournalVoucherPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const companyId = typeof window !== 'undefined' ? localStorage.getItem('company_id') : null;
 
   useEffect(() => {
     const loadAccounts = async () => {
       setIsLoadingAccounts(true);
       try {
-        const res = await apiClient.get('/accounting/accounts');
+        const res = await apiClient.get('/accounting/accounts', { params: { limit: 1000 } });
         const accs = Array.isArray(res.data) ? res.data : res.data?.accounts || res.data?.data || [];
         setAccounts(accs);
       } catch (err) {
@@ -46,12 +46,20 @@ export default function JournalVoucherPage() {
     }
   };
 
-  const totalDr = rows.filter(r => r.type === 'Dr').reduce((sum, r) => sum + Number(r.amount || 0), 0);
-  const totalCr = rows.filter(r => r.type === 'Cr').reduce((sum, r) => sum + Number(r.amount || 0), 0);
-  const diff = totalDr - totalCr;
+  // Totals are summed in paise: in floating point 0.1 + 0.2 !== 0.3, and a
+  // balanced voucher must not be refused for a rounding artefact.
+  const paise = (v: string) => Math.round(Number(v || 0) * 100);
+  const totalDr = rows.filter(r => r.type === 'Dr').reduce((sum, r) => sum + paise(r.amount), 0) / 100;
+  const totalCr = rows.filter(r => r.type === 'Cr').reduce((sum, r) => sum + paise(r.amount), 0) / 100;
+  const diff = (Math.round(totalDr * 100) - Math.round(totalCr * 100)) / 100;
+  const incomplete = rows.some(r => !r.account || !(Number(r.amount) > 0));
 
   const handleSubmit = async () => {
     if (diff !== 0 || totalDr === 0) return;
+    if (incomplete) {
+      setError('Every line needs an account and an amount greater than zero.');
+      return;
+    }
     setIsSubmitting(true);
     setError('');
     setSuccess('');
@@ -76,7 +84,7 @@ export default function JournalVoucherPage() {
       }
     } catch (e: any) {
       console.error(e);
-      setError(e.response?.data?.detail || 'Failed to post journal entry');
+      setError(errorText(e, 'Failed to post journal entry'));
     } finally {
       setIsSubmitting(false);
     }
@@ -90,6 +98,18 @@ export default function JournalVoucherPage() {
           <p className="text-textSecondary mt-1">Auto-generated Voucher Number (Journal)</p>
         </div>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-700 text-sm font-semibold">
+          {success}
+        </div>
+      )}
 
       <div className="glass-card p-6 space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -225,7 +245,7 @@ export default function JournalVoucherPage() {
             Reset
           </button>
           <button 
-            disabled={diff !== 0 || totalDr === 0 || isSubmitting || !companyId}
+            disabled={diff !== 0 || totalDr === 0 || isSubmitting}
             onClick={handleSubmit}
             className="flex items-center gap-2 px-4 py-2 bg-primary text-black rounded-md font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
           >

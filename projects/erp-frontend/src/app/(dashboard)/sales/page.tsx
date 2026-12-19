@@ -9,12 +9,12 @@ import SalesInvoiceForm from '@/components/forms/SalesInvoiceForm';
 import TaxInvoicePrint from '@/components/print/TaxInvoicePrint';
 import EInvoicePanel, { eInvoiceBadge } from '@/components/einvoice/EInvoicePanel';
 import PartySelect from '@/components/ui/PartySelect';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import { useQuickCreate } from '@/lib/quickCreate';
 import { mailApi, ordersApi, OrderDocument } from '@/lib/api';
 import EmailDialog from '@/components/mail/EmailDialog';
 import { apiClient } from '@/lib/api';
-import { financialYearStart } from '@/lib/fiscal';
+import { financialYearStart, today } from '@/lib/fiscal';
 
 export default function SalesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -26,14 +26,14 @@ export default function SalesPage() {
 
   // Filters
   const [fromDate, setFromDate] = useState(financialYearStart());
-  const [toDate, setToDate] = useState(new Date().toISOString().split('T')[0]);
+  const [toDate, setToDate] = useState(today());
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
   const fetchSalesData = async () => {
     setLoading(true);
     try {
-      let url = `/sales/invoices?from_date=${fromDate}&to_date=${toDate}`;
+      let url = `/sales/invoices?from_date=${fromDate}&to_date=${toDate}&limit=1000`;
       if (selectedCustomerId) url += `&customer_id=${selectedCustomerId}`;
       const res = await apiClient.get(url);
       let list = Array.isArray(res.data) ? res.data : res.data?.invoices || [];
@@ -76,6 +76,14 @@ export default function SalesPage() {
     const q = new URLSearchParams(window.location.search).get('q');
     if (q) setSearchQuery(q);
   }, []);
+  // /sales?view_id=<invoice id>: the ledger and stock-register drill-down
+  // (app/api/v1/vouchers.py SOURCE_DOCUMENTS) links here, as it does to
+  // /purchases?view_id=. This page ignored the parameter, so following a sales
+  // or credit-note posting back to its invoice opened the bare register.
+  useEffect(() => {
+    const viewId = new URLSearchParams(window.location.search).get('view_id');
+    if (viewId) openPrint({ id: viewId });
+  }, []);
 
   // The register row has no lines. Fetch the invoice proper before printing;
   // if that fails, print the row and let the component say the lines are
@@ -100,7 +108,7 @@ export default function SalesPage() {
       fetchSalesData();
     } catch (err: any) {
       console.error('Delete invoice error:', err);
-      alert(err.response?.data?.detail || 'Failed to cancel invoice');
+      alert(errorText(err, 'Failed to cancel invoice'));
     }
   };
 

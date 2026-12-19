@@ -370,7 +370,8 @@ export default function TaxInvoicePrint({ invoice, onClose }: TaxInvoicePrintPro
             <div className="text-xs text-gray-600">
               <p>Terms & Conditions:</p>
               <p>1. Goods once sold will not be taken back without original tax invoice.</p>
-              <p>2. Subject to Jaipur Jurisdiction.</p>
+              {/* The seller's own city from the company master, not a literal. */}
+              <p>2. Subject to {company.city ? `${company.city} ` : ''}Jurisdiction.</p>
             </div>
             <div className="text-center font-semibold text-xs border-t border-black pt-2 px-8">
               Authorized Signatory<br/>

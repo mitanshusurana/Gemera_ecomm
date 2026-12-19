@@ -5,7 +5,7 @@ import { bankingApi, apiClient } from '@/lib/api';
 import StatsCard from '@/components/ui/StatsCard';
 import Modal from '@/components/ui/Modal';
 import { FileUp, Landmark, CheckCircle, Clock, Check, X, Printer, ArrowRightLeft, AlertCircle, Loader2, Link2Off } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, errorText } from '@/lib/utils';
 import Badge from '@/components/ui/Badge';
 import BookFromStatementModal, { StatementLineForBooking } from '@/components/banking/BookFromStatementModal';
 import BankRulesDialog from '@/components/banking/BankRulesDialog';
@@ -133,7 +133,7 @@ export default function BankingPage() {
       setFile(null);
       fetchReconciliation();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to parse bank statement');
+      alert(errorText(err, 'Failed to parse bank statement'));
     } finally {
       setImporting(false);
     }
@@ -145,7 +145,7 @@ export default function BankingPage() {
       await bankingApi.matchEntries({ book_entry_id: sug.book_entry_id, bank_entry_id: sug.bank_entry_id });
       await fetchReconciliation();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to match the suggested pair');
+      alert(errorText(err, 'Failed to match the suggested pair'));
     } finally {
       setApplyingSuggestion(null);
     }
@@ -192,7 +192,7 @@ export default function BankingPage() {
       setSelectedStmtId(null);
       fetchReconciliation();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to match entries');
+      alert(errorText(err, 'Failed to match entries'));
     } finally {
       setMatching(false);
     }
@@ -214,7 +214,7 @@ export default function BankingPage() {
       setSelectedStmtId(null);
       fetchReconciliation();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to match entries');
+      alert(errorText(err, 'Failed to match entries'));
     } finally {
       setMatching(false);
     }
@@ -227,7 +227,7 @@ export default function BankingPage() {
       await bankingApi.unmatchEntries({ match_id: m.match_id, bank_entry_id: m.bank_entry_id });
       fetchReconciliation();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to remove the match');
+      alert(errorText(err, 'Failed to remove the match'));
     } finally {
       setUnmatching(null);
     }
