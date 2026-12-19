@@ -144,7 +144,7 @@
           <span *ngIf="selected.erpPurchaseRef" class="font-mono">{{ selected.erpPurchaseRef }}</span>
         </p>
         <p *ngIf="selected.erpSyncError" class="text-xs text-red-700 break-words">{{ selected.erpSyncError }}</p>
-        <button *ngIf="selected.erpSyncStatus !== 'SENT'" type="button" (click)="erpSync()" [disabled]="acting"
+        <button *ngIf="canErpSync() && selected.erpSyncStatus !== 'SENT'" type="button" (click)="erpSync()" [disabled]="acting"
                 class="text-xs font-semibold text-primary hover:underline disabled:opacity-50">Sync to ERP now</button>
       </div>
 

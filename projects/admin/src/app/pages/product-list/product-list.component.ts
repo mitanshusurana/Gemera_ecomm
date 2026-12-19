@@ -33,6 +33,11 @@ export class ProductListComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.authService.can('products.write');
   }
 
+  /** PUT /admin/inventory/erp-codes needs stock.write, which SALES lacks. */
+  get canMapErpCodes(): boolean {
+    return this.authService.can('stock.write');
+  }
+
   /** (price - cost) / price x 100 for the margin column; null when either is missing. */
   marginPercent(product: any): number | null {
     const price = Number(product?.price);

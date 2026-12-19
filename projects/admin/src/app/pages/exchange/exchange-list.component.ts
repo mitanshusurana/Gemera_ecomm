@@ -10,6 +10,7 @@ import {
   ExchangeService,
   ExchangeStatus,
 } from '../../services/exchange.service';
+import { AuthService } from '../../services/auth.service';
 
 interface PurityOption {
   label: string;
@@ -47,6 +48,12 @@ const SILVER_PURITIES: PurityOption[] = [
 export class ExchangeListComponent implements OnInit {
   private fb = inject(FormBuilder);
   private exchangeService = inject(ExchangeService);
+  private auth = inject(AuthService);
+
+  /** POST /admin/exchange/{id}/erp-sync needs erp.sync, not exchange.write. */
+  canErpSync(): boolean {
+    return this.auth.can('erp.sync');
+  }
 
   readonly statuses: (ExchangeStatus | 'ALL')[] = ['ALL', ...EXCHANGE_STATUSES];
   readonly panThreshold = EXCHANGE_PAN_THRESHOLD;

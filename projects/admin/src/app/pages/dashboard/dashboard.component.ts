@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { OrderService } from '../../services/order.service';
 import { ProductService } from '../../services/product.service';
+import { AuthService } from '../../services/auth.service';
+import { Permission } from '../../core/permissions';
 import { environment } from '../../../environments/environment';
 import {
   AnalyticsService, Breakdown, DateRange, Overview, Series, StockReport, TopProducts, presetRange,
@@ -30,6 +32,12 @@ export class DashboardComponent implements OnInit {
   private productService = inject(ProductService);
   private analytics = inject(AnalyticsService);
   private http = inject(HttpClient);
+  private auth = inject(AuthService);
+
+  /** Quick actions are shown only to staff whose role the target endpoint admits. */
+  can(key: Permission): boolean {
+    return this.auth.can(key);
+  }
 
   readonly inr = inr;
   readonly inrCompact = inrCompact;
@@ -94,6 +102,39 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit() {
     this.loadAnalytics();
+    this.loadInventoryCards();
+
+    this.orderService.getOrders().subscribe({
+      next: (data) => {
+        this.recentOrders = data.content ? data.content.slice(0, 4) : [];
+      },
+      error: (err) => {
+        console.error('Failed to load orders', err);
+      }
+    });
+
+    this.http.get(`${environment.apiUrl}/admin/analytics/kpis`).subscribe({
+      next: (data) => {
+        this.stats = data;
+        this.loading = false;
+      },
+      error: (err) => {
+        console.error('Failed to load stats', err);
+        this.loading = false;
+      }
+    });
+  }
+
+  /**
+   * /admin/inventory/* needs stock.read; ACCOUNTS and SUPPORT open the
+   * dashboard without it, so they get the "unavailable" state, not a 403.
+   */
+  private loadInventoryCards() {
+    if (!this.can('stock.read')) {
+      this.incompleteFailed = true;
+      this.lowStockFailed = true;
+      return;
+    }
 
     this.productService.getIncomplete(0, 1).subscribe({
       next: (data: any) => {
@@ -121,26 +162,6 @@ export class DashboardComponent implements OnInit {
       error: (err) => {
         console.warn('Low-stock list unavailable', err?.status);
         this.lowStockFailed = true;
-      }
-    });
-
-    this.orderService.getOrders().subscribe({
-      next: (data) => {
-        this.recentOrders = data.content ? data.content.slice(0, 4) : [];
-      },
-      error: (err) => {
-        console.error('Failed to load orders', err);
-      }
-    });
-
-    this.http.get(`${environment.apiUrl}/admin/analytics/kpis`).subscribe({
-      next: (data) => {
-        this.stats = data;
-        this.loading = false;
-      },
-      error: (err) => {
-        console.error('Failed to load stats', err);
-        this.loading = false;
       }
     });
   }
