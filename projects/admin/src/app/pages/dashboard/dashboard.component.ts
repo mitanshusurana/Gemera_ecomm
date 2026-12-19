@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { OrderService } from '../../services/order.service';
 import { ProductService } from '../../services/product.service';
 import { AuthService } from '../../services/auth.service';
+import { AdminMaintenanceService } from '../../services/admin-maintenance.service';
 import { Permission } from '../../core/permissions';
 import { environment } from '../../../environments/environment';
 import {
@@ -33,6 +34,7 @@ export class DashboardComponent implements OnInit {
   private analytics = inject(AnalyticsService);
   private http = inject(HttpClient);
   private auth = inject(AuthService);
+  private maintenance = inject(AdminMaintenanceService);
 
   /** Quick actions are shown only to staff whose role the target endpoint admits. */
   can(key: Permission): boolean {
@@ -212,9 +214,11 @@ export class DashboardComponent implements OnInit {
 
   triggerBackup() {
     if (confirm('Are you sure you want to trigger a database backup?')) {
-      this.http.post(`${environment.apiUrl}/admin/backup/trigger`, {}).subscribe({
+      // POST /admin/backup (AdminController) records the request in the audit log; the API
+      // does not dump the database itself, so report its message rather than "successful".
+      this.maintenance.triggerBackup().subscribe({
         next: (res: any) => {
-          alert(`Backup successful: ${res.message}`);
+          alert(res?.message || 'Backup request logged.');
         },
         error: (err) => {
           alert(`Backup failed: ${err.error?.message || err.message}`);

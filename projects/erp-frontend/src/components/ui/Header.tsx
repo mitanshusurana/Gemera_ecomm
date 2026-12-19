@@ -131,7 +131,10 @@ export default function Header() {
               <button
                 role="menuitem"
                 type="button"
-                onClick={() => logout()}
+                onClick={() => {
+                  setMenuOpen(false);
+                  void logout();
+                }}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-textSecondary hover:bg-black/5 hover:text-textPrimary transition-colors border-t border-border"
               >
                 <LogOut className="w-4 h-4" />

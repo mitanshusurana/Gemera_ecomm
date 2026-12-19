@@ -25,6 +25,9 @@ public class EmailController {
     @Autowired
     EntityMapper entityMapper;
 
+    @Autowired
+    com.jewelry.backend.security.AccessService access;
+
     @PostMapping("/send")
     @Operation(summary = "Send email notification")
     @PreAuthorize("@access.has('emails.write')")
@@ -42,8 +45,15 @@ public class EmailController {
 
     @PostMapping("/unsubscribe")
     @Operation(summary = "Unsubscribe from newsletter")
-    public ResponseEntity<Void> unsubscribe(@RequestBody Map<String, String> body) {
-        emailService.unsubscribe(body.get("email"));
+    public ResponseEntity<Void> unsubscribe(@RequestBody Map<String, String> body, java.security.Principal principal) {
+        // A shopper may only take their own address off the list; staff who
+        // manage e-mail may remove anyone's.
+        String email = body.get("email");
+        boolean own = principal != null && email != null && principal.getName().equalsIgnoreCase(email.trim());
+        if (!own && !access.has("emails.write")) {
+            return ResponseEntity.status(403).build();
+        }
+        emailService.unsubscribe(email);
         return ResponseEntity.ok().build();
     }
 }

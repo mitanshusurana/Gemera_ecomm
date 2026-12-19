@@ -77,7 +77,37 @@ export function clearSession(): void {
   }
 }
 
-export function logout(redirectTo = '/'): void {
+// Same relative base as the axios client in lib/api.ts.
+const LOGOUT_URL = '/api/v1/auth/logout';
+const LOGOUT_TIMEOUT_MS = 3000;
+
+/**
+ * Ask the API to close this session so the token is revoked server-side.
+ *
+ * Sign-out used to clear local storage only, leaving the token valid for the
+ * rest of its life. Plain fetch rather than the axios client: its 401
+ * interceptor redirects, and a failure here must never block signing out.
+ */
+async function revokeToken(token: string): Promise<void> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), LOGOUT_TIMEOUT_MS) : null;
+  try {
+    await fetch(LOGOUT_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      keepalive: true,
+      signal: controller?.signal,
+    });
+  } catch {
+    /* offline, expired or already revoked: sign out locally regardless */
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function logout(redirectTo = '/'): Promise<void> {
+  const token = getToken();
+  if (token) await revokeToken(token);
   clearSession();
   if (typeof window !== 'undefined') {
     window.location.href = redirectTo;

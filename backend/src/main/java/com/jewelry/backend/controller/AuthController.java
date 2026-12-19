@@ -51,9 +51,12 @@ public class AuthController {
     @Operation(summary = "Authenticate user")
     @ApiResponse(responseCode = "200", description = "Login successful")
     public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
-        String ip = httpRequest.getRemoteAddr();
-        AtomicInteger attempts = loginAttempts.computeIfAbsent(ip, k -> new AtomicInteger(0));
-        
+        // Keyed by client and account: behind the proxy getRemoteAddr() is
+        // Caddy's address, which put every shopper in one shared bucket.
+        String email = request.getEmail() == null ? "" : request.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
+        String key = com.jewelry.backend.util.ClientIp.of(httpRequest) + "|" + email;
+        AtomicInteger attempts = loginAttempts.computeIfAbsent(key, k -> new AtomicInteger(0));
+
         if (attempts.incrementAndGet() > 5) {
             return ResponseEntity.status(429).body(Map.of("message", "Too many login attempts. Please try again later."));
         }
@@ -88,7 +91,13 @@ public class AuthController {
 
     @PostMapping("/logout")
     @Operation(summary = "Logout user")
-    public ResponseEntity<Map<String, String>> logout() {
+    public ResponseEntity<Map<String, String>> logout(
+            @RequestBody(required = false) RefreshTokenRequest request, java.security.Principal principal) {
+        // The access token simply expires; the refresh token is what keeps a
+        // session alive, so it is revoked here. Either the token in the body
+        // or the signed-in user's token is enough.
+        authService.logout(request == null ? null : request.getRefreshToken(),
+                principal == null ? null : principal.getName());
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
 

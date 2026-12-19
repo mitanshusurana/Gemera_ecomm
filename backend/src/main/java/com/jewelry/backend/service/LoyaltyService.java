@@ -126,6 +126,18 @@ public class LoyaltyService {
         return tierFor(lifetimeEarned(user));
     }
 
+    /** Tier of each user, in one query; users without points are SILVER. */
+    public java.util.Map<java.util.UUID, String> tiersOf(java.util.Collection<java.util.UUID> userIds) {
+        java.util.Map<java.util.UUID, String> tiers = new java.util.HashMap<>();
+        if (userIds.isEmpty()) {
+            return tiers;
+        }
+        for (Object[] row : transactionRepository.lifetimeEarnedByUserIds(userIds)) {
+            tiers.put((java.util.UUID) row[0], tierFor(((Number) row[1]).longValue()));
+        }
+        return tiers;
+    }
+
     /** Rupee value of {@code points}, 2 dp. */
     public BigDecimal valueOf(int points) {
         return pointValue().multiply(BigDecimal.valueOf(Math.max(points, 0))).setScale(2, RoundingMode.HALF_UP);

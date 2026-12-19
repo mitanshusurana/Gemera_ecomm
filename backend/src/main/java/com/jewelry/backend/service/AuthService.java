@@ -91,6 +91,17 @@ public class AuthService {
         return new AuthResponse(jwt, refreshToken.getToken(), entityMapper.toUserDTO(user));
     }
 
+    /** Revokes the refresh token named, and the signed-in user's, if any. */
+    @org.springframework.transaction.annotation.Transactional
+    public void logout(String refreshToken, String email) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            refreshTokenService.revoke(refreshToken);
+        }
+        if (email != null && !email.isBlank()) {
+            userRepository.findByEmail(email).ifPresent(refreshTokenService::revokeForUser);
+        }
+    }
+
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public AuthResponse refreshToken(String requestRefreshToken) {
         return refreshTokenService.findByToken(requestRefreshToken)
@@ -138,6 +149,7 @@ public class AuthService {
         }
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void resetPassword(String token, String newPassword) {
         User user = userRepository.findByResetToken(token)
                 .orElseThrow(() -> new RuntimeException("Invalid or expired token"));
@@ -150,8 +162,11 @@ public class AuthService {
         user.setResetToken(null);
         user.setResetTokenExpiry(null);
         userRepository.save(user);
+        // A reset usually follows a lost or stolen password: end every session.
+        refreshTokenService.revokeForUser(user);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void changePassword(String email, String oldPassword, String newPassword) {
         User user = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
         if (!encoder.matches(oldPassword, user.getPassword())) {
@@ -159,5 +174,6 @@ public class AuthService {
         }
         user.setPassword(encoder.encode(newPassword));
         userRepository.save(user);
+        refreshTokenService.revokeForUser(user);
     }
 }

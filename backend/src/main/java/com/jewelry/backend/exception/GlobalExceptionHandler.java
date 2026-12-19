@@ -138,6 +138,31 @@ public class GlobalExceptionHandler {
         return false;
     }
 
+    /** A status chosen by the code itself (404, 409, ...); without this the RuntimeException handler would turn it into 400. */
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ProblemDetail handleResponseStatus(org.springframework.web.server.ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        if (status == null) status = HttpStatus.BAD_REQUEST;
+        String message = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, message);
+        problemDetail.setTitle(status.getReasonPhrase());
+        problemDetail.setProperty("message", message);
+        return problemDetail;
+    }
+
+    /**
+     * Programming errors (a null where none was expected, a bad cast, an index out of range).
+     * Their message is an implementation detail, so the client gets a plain 500 and the log
+     * gets the stack trace. Services that reject input throw IllegalArgumentException or a
+     * plain RuntimeException with a sentence, which the handler below still answers with 400.
+     */
+    @ExceptionHandler({NullPointerException.class, ClassCastException.class, IndexOutOfBoundsException.class,
+            ArithmeticException.class, UnsupportedOperationException.class,
+            java.util.ConcurrentModificationException.class, java.util.NoSuchElementException.class})
+    public ProblemDetail handleProgrammingError(RuntimeException ex) {
+        return handleException(ex);
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ProblemDetail handleRuntimeException(RuntimeException ex) {
         HttpStatus status = HttpStatus.BAD_REQUEST;

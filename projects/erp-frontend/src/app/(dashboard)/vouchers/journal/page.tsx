@@ -46,16 +46,23 @@ export default function JournalVoucherPage() {
     }
   };
 
-  // Totals are summed in paise: in floating point 0.1 + 0.2 !== 0.3, and a
-  // balanced voucher must not be refused for a rounding artefact.
-  const paise = (v: string) => Math.round(Number(v || 0) * 100);
-  const totalDr = rows.filter(r => r.type === 'Dr').reduce((sum, r) => sum + paise(r.amount), 0) / 100;
-  const totalCr = rows.filter(r => r.type === 'Cr').reduce((sum, r) => sum + paise(r.amount), 0) / 100;
-  const diff = (Math.round(totalDr * 100) - Math.round(totalCr * 100)) / 100;
-  const incomplete = rows.some(r => !r.account || !(Number(r.amount) > 0));
+  // Totals are summed and compared in integer paise: in floating point
+  // 0.1 + 0.2 !== 0.3, and a balanced voucher must not be refused for a
+  // rounding artefact. toFixed(6) first so 1.005 * 100 (100.49999...) rounds
+  // half-up to 101 paise, as the API's Decimal rounding does.
+  const paise = (v: string) => Math.round(Number((Number(v || 0) * 100).toFixed(6)));
+  const drPaise = rows.filter(r => r.type === 'Dr').reduce((sum, r) => sum + paise(r.amount), 0);
+  const crPaise = rows.filter(r => r.type === 'Cr').reduce((sum, r) => sum + paise(r.amount), 0);
+  const diffPaise = drPaise - crPaise;
+  const totalDr = drPaise / 100;
+  const totalCr = crPaise / 100;
+  const diff = diffPaise / 100;
+  // What is sent is the paise figure the check above used, as an exact string.
+  const rupees = (v: string) => (paise(v) / 100).toFixed(2);
+  const incomplete = rows.some(r => !r.account || !(paise(r.amount) > 0));
 
   const handleSubmit = async () => {
-    if (diff !== 0 || totalDr === 0) return;
+    if (diffPaise !== 0 || drPaise === 0) return;
     if (incomplete) {
       setError('Every line needs an account and an amount greater than zero.');
       return;
@@ -71,8 +78,8 @@ export default function JournalVoucherPage() {
         reason: 'Manual Journal Entry',
         lines: rows.map(r => ({
           account_id: r.account,
-          debit: r.type === 'Dr' ? Number(r.amount) : 0,
-          credit: r.type === 'Cr' ? Number(r.amount) : 0,
+          debit: r.type === 'Dr' ? rupees(r.amount) : 0,
+          credit: r.type === 'Cr' ? rupees(r.amount) : 0,
           remarks: r.remarks
         }))
       });
@@ -225,7 +232,7 @@ export default function JournalVoucherPage() {
               <span className="text-textSecondary">Cr:</span>
               <span>{formatCurrency(totalCr)}</span>
             </div>
-            <div className={`flex gap-4 ${diff === 0 ? 'text-success' : 'text-danger'}`}>
+            <div className={`flex gap-4 ${diffPaise === 0 ? 'text-success' : 'text-danger'}`}>
               <span className="text-textSecondary">Diff:</span>
               <span>{formatCurrency(Math.abs(diff))}</span>
             </div>
@@ -245,7 +252,7 @@ export default function JournalVoucherPage() {
             Reset
           </button>
           <button 
-            disabled={diff !== 0 || totalDr === 0 || isSubmitting}
+            disabled={diffPaise !== 0 || drPaise === 0 || isSubmitting}
             onClick={handleSubmit}
             className="flex items-center gap-2 px-4 py-2 bg-primary text-black rounded-md font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
           >

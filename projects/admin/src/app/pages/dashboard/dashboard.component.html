@@ -207,7 +207,7 @@
         <span class="material-symbols-outlined text-primary">bar_chart</span>
         <span class="text-xs font-semibold">Reports</span>
       </button>
-      <button *ngIf="can('logs.read')" routerLink="/logs" class="flex flex-col items-center justify-center gap-2 rounded-xl p-4 bg-surface border border-ink/15">
+      <button *ngIf="can('maintenance.write')" routerLink="/system-maintenance" class="flex flex-col items-center justify-center gap-2 rounded-xl p-4 bg-surface border border-ink/15">
         <span class="material-symbols-outlined text-primary">health_metrics</span>
         <span class="text-xs font-semibold">Health</span>
       </button>

@@ -129,6 +129,10 @@
         <span class="material-symbols-outlined text-xl">forward_to_inbox</span>
         Notifications
       </a>
+      <a *ngIf="can('logs.read')" routerLink="/logs" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
+        <span class="material-symbols-outlined text-xl">history</span>
+        Audit log
+      </a>
       <a *ngIf="can('staff.manage')" routerLink="/staff" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
         <span class="material-symbols-outlined text-xl">badge</span>
         Staff

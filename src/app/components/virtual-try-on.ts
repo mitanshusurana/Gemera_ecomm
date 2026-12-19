@@ -210,15 +210,18 @@ export class VirtualTryOnComponent implements OnDestroy {
   private initialPosX = 0;
   private initialPosY = 0;
   private mediaStream: MediaStream | null = null;
-
+  /** Bumped whenever a pending camera request must be discarded (stop, close, destroy). */
+  private webcamRequestId = 0;
+  private destroyed = false;
 
   ngOnDestroy() {
+    this.destroyed = true;
     this.stopWebcam();
   }
 
+  /** The parent owns `isOpen`: it hides the studio when it handles `closeEvent`. */
   close() {
     this.stopWebcam();
-    this.isOpen = false;
     this.closeEvent.emit();
   }
 
@@ -233,18 +236,27 @@ export class VirtualTryOnComponent implements OnDestroy {
 
   startWebcam() {
     this.cameraError.set(null);
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      const requestId = ++this.webcamRequestId;
       navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 1280, height: 720 } })
         .then(stream => {
+          // The studio was closed, destroyed or switched away while permission was pending:
+          // release the camera instead of leaving it running with nothing showing it.
+          if (this.destroyed || requestId !== this.webcamRequestId) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+          }
+          this.mediaStream?.getTracks().forEach(track => track.stop());
           this.mediaStream = stream;
           this.isWebcamRunning.set(true);
           setTimeout(() => {
-            if (this.videoElementRef?.nativeElement) {
+            if (this.mediaStream === stream && this.videoElementRef?.nativeElement) {
               this.videoElementRef.nativeElement.srcObject = stream;
             }
           }, 100);
         })
         .catch(err => {
+          if (this.destroyed || requestId !== this.webcamRequestId) return;
           console.warn('Webcam permission error:', err);
           this.cameraError.set('Camera access was not granted or is unavailable on this device. You can use Model presets or Upload Photo.');
           this.isWebcamRunning.set(false);
@@ -255,6 +267,7 @@ export class VirtualTryOnComponent implements OnDestroy {
   }
 
   stopWebcam() {
+    this.webcamRequestId++;
     if (this.mediaStream) {
       this.mediaStream.getTracks().forEach(track => track.stop());
       this.mediaStream = null;

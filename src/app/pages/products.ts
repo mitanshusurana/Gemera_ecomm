@@ -1,6 +1,6 @@
-import { Component, OnInit, signal, computed, inject, ChangeDetectionStrategy, DestroyRef, WritableSignal } from "@angular/core";
+import { Component, OnInit, signal, computed, inject, ChangeDetectionStrategy, DestroyRef, WritableSignal, PLATFORM_ID } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { CommonModule, NgOptimizedImage } from "@angular/common";
+import { CommonModule, NgOptimizedImage, isPlatformBrowser } from "@angular/common";
 import { ActivatedRoute, RouterLink, Router } from "@angular/router";
 import { FormsModule } from "@angular/forms";
 import { SeoService } from '../services/seo.service';
@@ -13,7 +13,7 @@ import { CompareService } from '../services/compare.service';
 import { ToastService } from '../services/toast.service';
 import { CategoryLabelService } from '../services/category-label.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
-import { unitLabel, unitRate, totalSuffix, secondaryLine, gemGradeLabel } from '../core/product-display';
+import { unitLabel, unitRate, totalSuffix, secondaryLine, gemGradeLabel, soldOut } from '../core/product-display';
 
 type ListFilter = 'subCategory' | 'metal' | 'stone' | 'designStyle' | 'occasion' | 'style' | 'gemGrade' | 'craft';
 
@@ -271,7 +271,7 @@ const EMPTY_FACETS: ProductFacets = {
               <div *ngIf="product.stock !== undefined && product.stock <= 5 && product.stock > 0" class="mb-2 text-xs text-amber-600 font-medium">
                 Only {{ product.stock }} left in stock
               </div>
-              <div *ngIf="(product.stock ?? 1) <= 0" class="mb-2">
+              <div *ngIf="soldOut(product)" class="mb-2">
                 <span class="inline-flex items-center bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full">Sold out</span>
               </div>
             </div>
@@ -280,15 +280,15 @@ const EMPTY_FACETS: ProductFacets = {
             <div class="flex gap-2 pt-4 border-t border-[#f0f0f0]">
               <button
                 (click)="handleAddToCart($event, product)"
-                [disabled]="(product.stock ?? 1) <= 0"
-                [attr.aria-disabled]="(product.stock ?? 1) <= 0 ? 'true' : null"
+                [disabled]="soldOut(product)"
+                [attr.aria-disabled]="soldOut(product) ? 'true' : null"
                 class="flex-1 btn-apple-pill text-xs !py-2 !px-3 disabled:opacity-50"
               >
-                {{ (product.stock ?? 1) <= 0 ? 'Sold out' : 'Add to Bag' }}
+                {{ soldOut(product) ? 'Sold out' : 'Add to Bag' }}
               </button>
               <button
                 (click)="handleBuyNow($event, product)"
-                [disabled]="(product.stock ?? 1) <= 0"
+                [disabled]="soldOut(product)"
                 class="btn-apple-pill-secondary text-xs !py-2 !px-3 disabled:opacity-50"
               >
                 Buy
@@ -555,6 +555,7 @@ export class ProductsComponent implements OnInit {
   private seoService = inject(SeoService);
   private destroyRef = inject(DestroyRef);
   private router = inject(Router);
+  private platformId = inject(PLATFORM_ID);
   wishlistService = inject(WishlistService);
   categoryLabels = inject(CategoryLabelService);
 
@@ -592,6 +593,7 @@ export class ProductsComponent implements OnInit {
 
   // Sale-mode / item-type display helpers (core/product-display) exposed to the template.
   readonly unitLabel = unitLabel;
+  readonly soldOut = soldOut;
   readonly unitRate = unitRate;
   readonly totalSuffix = totalSuffix;
   readonly secondaryLine = secondaryLine;
@@ -902,6 +904,7 @@ export class ProductsComponent implements OnInit {
   }
 
   private scrollToTop(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 }

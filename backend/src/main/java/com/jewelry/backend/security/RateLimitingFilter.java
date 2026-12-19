@@ -45,7 +45,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             path.startsWith("/api/v1/auth/register") || 
             path.startsWith("/api/v1/auth/forgot-password")) {
             
-            String ip = getClientIP(request);
+            String ip = com.jewelry.backend.util.ClientIp.of(request);
             Bucket bucket = resolveBucket(ip);
             
             if (!bucket.tryConsume(1)) {
@@ -56,13 +56,5 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         }
         
         filterChain.doFilter(request, response);
-    }
-    
-    private String getClientIP(HttpServletRequest request) {
-        String xfHeader = request.getHeader("X-Forwarded-For");
-        if (xfHeader == null) {
-            return request.getRemoteAddr();
-        }
-        return xfHeader.split(",")[0];
     }
 }

@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.balances import signed_opening
 from app.core.database import get_db
-from app.core.money import to_decimal
+from app.core.money import round_money, to_decimal
 from app.core.security import get_current_user
 
 router = APIRouter()
@@ -270,7 +270,9 @@ def _rows(result) -> list[dict]:
 
 
 def _totals(rows: list[dict], keys: tuple[str, ...]) -> dict:
-    return {k: round(sum(float(r.get(k) or 0) for r in rows), 2) for k in keys}
+    # Summed in Decimal: the rows are floats for the UI (see _rows), but a
+    # float sum of them drifts, and round() then rounds half-even.
+    return {k: round_money(sum((to_decimal(r.get(k) or 0) for r in rows), Decimal("0"))) for k in keys}
 
 
 @router.get("/analysis")

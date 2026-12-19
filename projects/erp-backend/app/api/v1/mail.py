@@ -24,7 +24,7 @@ from app.core import mailer
 from app.core.company import fetch_company, fetch_default_bank_account, public_company
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.money import to_decimal
+from app.core.money import ZERO, round_money, to_decimal
 from app.core.roles import CAN_POST, require
 from app.core.security import get_current_user
 
@@ -194,9 +194,12 @@ def _by_party(rows: list[dict]) -> list[dict]:
     out: dict[str, dict] = {}
     for r in rows:
         key = str(r["party_id"])
-        g = out.setdefault(key, {"party_id": key, "party_name": r["party_name"], "email": r["party_email"], "invoices": [], "total": 0.0})
+        # Decimal to the paisa: summed as float, a customer's total drifted
+        # (0.1 + 0.2) before the round() hid it. FastAPI writes Decimal as a
+        # JSON number, so the UI sees the same shape.
+        g = out.setdefault(key, {"party_id": key, "party_name": r["party_name"], "email": r["party_email"], "invoices": [], "total": ZERO})
         g["invoices"].append(r)
-        g["total"] = round(g["total"] + float(to_decimal(r["balance"])), 2)
+        g["total"] = round_money(g["total"] + to_decimal(r["balance"]))
     return list(out.values())
 
 
@@ -225,8 +228,8 @@ async def overdue_customers(db: AsyncSession = Depends(get_db), current_user: di
         g["invoice_count"] = len(g["invoices"])
         g["oldest_days"] = max(int(i["days_overdue"]) for i in g["invoices"])
         g["invoices"] = [{"invoice_no": i["invoice_no"], "due_date": str(i["due_date"]), "days_overdue": int(i["days_overdue"]),
-                          "balance": float(to_decimal(i["balance"]))} for i in g["invoices"]]
-    return {"configured": mailer.is_configured(), "customers": groups, "total": round(sum(g["total"] for g in groups), 2)}
+                          "balance": round_money(i["balance"])} for i in g["invoices"]]
+    return {"configured": mailer.is_configured(), "customers": groups, "total": round_money(sum((g["total"] for g in groups), ZERO))}
 
 
 @router.post("/reminders", dependencies=[Depends(require(*CAN_POST))])

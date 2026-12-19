@@ -11,7 +11,7 @@ import { Product } from "../core/models";
 import { SeoService } from "../services/seo.service";
 import { ToastService } from "../services/toast.service";
 import { CurrencyConvertPipe } from "../pipes/currency-convert.pipe";
-import { unitLabel, unitRate, totalSuffix } from "../core/product-display";
+import { unitLabel, unitRate, totalSuffix, soldOut } from "../core/product-display";
 import { VirtualTryOnComponent } from "../components/virtual-try-on";
 import { EmailNotificationService } from "../services/email-notification.service";
 import { CategoryLabelService } from "../services/category-label.service";
@@ -238,7 +238,7 @@ interface SimulatorShape {
                 </div>
 
                 <!-- Sold out badge -->
-                <span *ngIf="(item.stock ?? 1) <= 0" class="absolute top-3 left-3 bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full">Sold out</span>
+                <span *ngIf="soldOut(item)" class="absolute top-3 left-3 bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full">Sold out</span>
 
                 <!-- Instant Try On Button on Card -->
                 <button (click)="openQuickTryOn($event, item)"
@@ -258,11 +258,11 @@ interface SimulatorShape {
               </div>
               <button
                 (click)="handleAddToCart($event, item)"
-                [disabled]="(item.stock ?? 1) <= 0"
-                [attr.aria-disabled]="(item.stock ?? 1) <= 0 ? 'true' : null"
+                [disabled]="soldOut(item)"
+                [attr.aria-disabled]="soldOut(item) ? 'true' : null"
                 class="btn-apple-pill text-xs !py-1.5 !px-4"
               >
-                {{ (item.stock ?? 1) <= 0 ? 'Sold out' : 'Add to Bag' }}
+                {{ soldOut(item) ? 'Sold out' : 'Add to Bag' }}
               </button>
             </div>
           </article>
@@ -396,6 +396,7 @@ export class HomeComponent implements OnInit {
 
   // Sale-mode display helpers (core/product-display) for the product card price line.
   readonly unitLabel = unitLabel;
+  readonly soldOut = soldOut;
   readonly unitRate = unitRate;
   readonly totalSuffix = totalSuffix;
 

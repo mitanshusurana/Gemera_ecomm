@@ -3,7 +3,7 @@ import { CommonModule, NgOptimizedImage } from "@angular/common";
 import { ProductDetail } from "../core/models";
 import { CategoryLabelService } from "../services/category-label.service";
 import { CurrencyConvertPipe } from "../pipes/currency-convert.pipe";
-import { unitLabel, unitRate, totalSuffix, secondaryLine } from "../core/product-display";
+import { unitLabel, unitRate, totalSuffix, secondaryLine, soldOut } from "../core/product-display";
 
 @Component({
   selector: "app-quick-view-modal",
@@ -230,8 +230,7 @@ export class QuickViewModalComponent {
 
   /** Stock at or below zero cannot be ordered; undefined stock is treated as purchasable. */
   isSoldOut(): boolean {
-    const stock = this.product?.stock;
-    return stock !== undefined && stock !== null && stock <= 0;
+    return soldOut(this.product);
   }
 
   onAddToCart(): void {

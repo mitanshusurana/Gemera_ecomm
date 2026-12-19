@@ -14,6 +14,8 @@ public interface ErpSyncEventRepository extends JpaRepository<ErpSyncEvent, UUID
 
     Optional<ErpSyncEvent> findByOrderIdAndEventType(UUID orderId, String eventType);
 
+    List<ErpSyncEvent> findByOrderIdInAndEventType(java.util.Collection<UUID> orderIds, String eventType);
+
     List<ErpSyncEvent> findByOrderId(UUID orderId);
 
     Optional<ErpSyncEvent> findByExchangeRequestIdAndEventType(UUID exchangeRequestId, String eventType);

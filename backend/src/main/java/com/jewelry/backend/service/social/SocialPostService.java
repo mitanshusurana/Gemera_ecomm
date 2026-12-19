@@ -81,7 +81,7 @@ public class SocialPostService {
         SocialPost p = find(id);
         if (p.getStatus() != SocialPost.Status.DRAFT && p.getStatus() != SocialPost.Status.APPROVED
                 && p.getStatus() != SocialPost.Status.FAILED) {
-            throw new IllegalStateException("A " + p.getStatus() + " post cannot be edited.");
+            throw conflict("A " + p.getStatus() + " post cannot be edited.");
         }
         if (req.getChannel() != null) p.setChannel(req.getChannel());
         fill(p, req);
@@ -96,7 +96,7 @@ public class SocialPostService {
         }
         SocialPost p = find(id);
         if (p.getStatus() != SocialPost.Status.DRAFT && p.getStatus() != SocialPost.Status.FAILED) {
-            throw new IllegalStateException("Only a draft or failed post can be approved.");
+            throw conflict("Only a draft or failed post can be approved.");
         }
         p.setStatus(SocialPost.Status.APPROVED);
         p.setLastError(null);
@@ -107,7 +107,7 @@ public class SocialPostService {
     public SocialPostResponse cancel(UUID id) {
         SocialPost p = find(id);
         if (p.getStatus() == SocialPost.Status.PUBLISHED || p.getStatus() == SocialPost.Status.PUBLISHING) {
-            throw new IllegalStateException("A " + p.getStatus() + " post cannot be cancelled; delete it on the network.");
+            throw conflict("A " + p.getStatus() + " post cannot be cancelled; delete it on the network.");
         }
         p.setStatus(SocialPost.Status.CANCELLED);
         return toResponse(socialPostRepository.save(p));
@@ -118,7 +118,7 @@ public class SocialPostService {
     public SocialPostResponse markPublished(UUID id, String permalink) {
         SocialPost p = find(id);
         if (p.getStatus() == SocialPost.Status.CANCELLED || p.getStatus() == SocialPost.Status.PUBLISHED) {
-            throw new IllegalStateException("The post is already " + p.getStatus() + ".");
+            throw conflict("The post is already " + p.getStatus() + ".");
         }
         p.setStatus(SocialPost.Status.PUBLISHED);
         p.setPublishedAt(LocalDateTime.now(clock));
@@ -153,12 +153,17 @@ public class SocialPostService {
     public void delete(UUID id) {
         SocialPost p = find(id);
         if (p.getStatus() == SocialPost.Status.PUBLISHING) {
-            throw new IllegalStateException("The post is being published.");
+            throw conflict("The post is being published.");
         }
         socialPostRepository.delete(p);
     }
 
     // ---- helpers ---------------------------------------------------------------------
+
+    /** 409: the post is in a state that does not allow the action (IllegalStateException would answer 503). */
+    static org.springframework.web.server.ResponseStatusException conflict(String message) {
+        return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, message);
+    }
 
     boolean autoPublish() {
         return globalSettingRepository.findBySettingKey(AUTO_PUBLISH_SETTING)

@@ -48,6 +48,15 @@ const PLAIN_OR_STUDDED_LABELS: Record<string, string> = {
   STUDDED: 'Studded',
 };
 
+/**
+ * True only when a stock figure is known and at or below zero. The API can omit `stock`, and an
+ * item without a figure stays purchasable (the server enforces the real limit at checkout).
+ */
+export function soldOut(p: { stock?: number | null } | null | undefined): boolean {
+  const stock = p?.stock;
+  return stock !== undefined && stock !== null && stock <= 0;
+}
+
 /** "58", "7.2", "1,250" -- at most two decimals, no trailing zeros. */
 export function fmtQty(n: number | string | null | undefined): string {
   if (n === null || n === undefined || n === '') return '';

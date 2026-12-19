@@ -13,3 +13,7 @@
 	encode zstd gzip
 	reverse_proxy admin:80
 }
+
+# Sites of other apps on this VM (e.g. shaadi-planner) go in deploy/core/sites/*.caddy
+# on the VM. deploy.sh replaces this file but never touches that folder.
+import /etc/caddy/sites/*.caddy

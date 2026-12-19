@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -31,7 +31,7 @@ interface DraftLine {
   imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './stock-transfer-form.component.html'
 })
-export class StockTransferFormComponent implements OnInit {
+export class StockTransferFormComponent implements OnInit, OnDestroy {
   private stockService = inject(StockService);
   private storeService = inject(StoreService);
   private productService = inject(ProductService);
@@ -52,6 +52,11 @@ export class StockTransferFormComponent implements OnInit {
 
   saving = false;
   error: string | null = null;
+
+  ngOnDestroy(): void {
+    // A debounced search must not fire (and hit the API) after the page is gone.
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+  }
 
   ngOnInit() {
     this.storeService.getStores().subscribe({

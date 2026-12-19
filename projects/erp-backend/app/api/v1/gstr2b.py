@@ -412,9 +412,9 @@ async def create_bill_from_entry(
             vendor_invoice_date=entry["invoice_date"],
             place_of_supply=entry["place_of_supply"] or None,
             items=[PurchaseLineRequest(
-                material_id=str(material["id"]), description=description[:200], quantity=1.0,
-                gross_weight=0.0, net_weight=0.0, purity=1.0, rate=float(taxable), making_charges=0.0,
-                hsn_code=material["hsn_code"] or "9997", gst_rate=float(rate),
+                material_id=str(material["id"]), description=description[:200], quantity=Decimal("1"),
+                gross_weight=Decimal("0"), net_weight=Decimal("0"), purity=Decimal("1"), rate=to_decimal(taxable),
+                making_charges=Decimal("0"), hsn_code=material["hsn_code"] or "9997", gst_rate=to_decimal(rate),
             )],
             is_rcm=bool(entry["is_reverse_charge"]),
             reason=payload.reason,

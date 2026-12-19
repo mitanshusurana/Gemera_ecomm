@@ -16,7 +16,7 @@ import { isStaffRole } from '../core/permissions';
  * It also waits for /auth/me/permissions so child routes guarded by
  * `permissionGuard` and the nav can decide synchronously.
  */
-export const authGuard: CanActivateFn = async (route, state) => {
+export const authGuard: CanActivateFn = async (_route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 

@@ -1308,7 +1308,7 @@ export class ProductAddComponent implements OnInit {
           this.uploadingMedia = false;
           this.uploadProgressMessage = 'Image upload complete.';
         },
-        error: (err) => {
+        error: () => {
           this.errorMessage = 'Failed to upload one or more image files.';
           this.uploadingMedia = false;
           this.uploadProgressMessage = '';
@@ -1341,7 +1341,7 @@ export class ProductAddComponent implements OnInit {
           this.uploadingMedia = false;
           this.uploadProgressMessage = 'Video upload complete.';
         },
-        error: (err) => {
+        error: () => {
           this.errorMessage = 'Failed to upload video.';
           this.uploadingMedia = false;
           this.uploadProgressMessage = '';

@@ -9,10 +9,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-from pydantic import BaseModel
+from decimal import ROUND_HALF_UP, Decimal
+
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.database import get_db, set_audit_context
-from app.core.money import to_decimal
+from app.core.money import round_money, to_decimal
 from app.core.roles import CAN_AMEND, CAN_MOVE_STOCK, require
 from app.core.pagination import Page, paginate
 from app.core.security import get_current_user
@@ -23,20 +25,45 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+_FOUR_PLACES = Decimal("0.0001")
+
+
+def opening_stock_value(quantity, rate) -> Decimal:
+    """Value of an opening quantity at a per-unit rate, to the paisa (half-up)."""
+    return round_money(to_decimal(quantity) * to_decimal(rate))
+
+
+def stock_register_totals(rows) -> tuple[Decimal, Decimal]:
+    """(total stock value to the paisa, total gold weight in grams), in Decimal.
+
+    These were summed as float, so a register of Decimal rows came back with a
+    total like 1234.5600000000002.
+    """
+    value = sum((to_decimal(r.get("stock_value") or 0) for r in rows), Decimal("0"))
+    gold = sum(
+        (to_decimal(r.get("closing_weight_gm") or 0) for r in rows if r.get("category") == "Gold"),
+        Decimal("0"),
+    )
+    return round_money(value), gold.quantize(_FOUR_PLACES, rounding=ROUND_HALF_UP)
+
 class CreateItemRequest(BaseModel):
     code: str
     name: str
     category: str = "Gold"
     uom: str = "gm"
     hsn_code: str = "71131910"
-    gst_tax_rate: float = 3.00
-    making_gst_rate: float = 5.00
+    gst_tax_rate: Decimal = Field(default=Decimal("3.00"), ge=0, le=100)
+    making_gst_rate: Decimal = Field(default=Decimal("5.00"), ge=0, le=100)
     # No default. "916 BIS" asserted a BIS hallmark at 22-karat fineness on
     # every item nobody had said anything about, and it was written to the
     # materials master and read back by the CGST Rule 56(2) stock register.
     # A hallmark is a fact about a specific piece, stated by whoever assayed it.
     purity_standard: Optional[str] = None
-    opening_qty: float = 0.0
+    opening_qty: Decimal = Field(default=Decimal("0"), ge=0)
+    # Cost per unit of the opening quantity. The opening row used to be
+    # written with amount 0, so the stock register valued opening stock at
+    # nothing and the weighted rate of every later receipt was understated.
+    opening_rate: Optional[Decimal] = Field(default=None, ge=0)
     # Category "Service": an expense bought on a bill (rent, electricity,
     # professional fees, making charges). Never stocked; a purchase line
     # debits this ledger account, and the GST on the bill reaches the ITC
@@ -44,11 +71,17 @@ class CreateItemRequest(BaseModel):
     expense_account_id: Optional[UUID] = None
     reason: str = "Stock item creation"
 
+    @field_validator("opening_qty", "opening_rate", mode="after")
+    @classmethod
+    def _four_places(cls, v):
+        # NUMERIC(14,4) for both stock_ledger_entries.quantity and .rate.
+        return v.quantize(_FOUR_PLACES, rounding=ROUND_HALF_UP) if v is not None else v
+
 class UpdateItemRequest(BaseModel):
     name: Optional[str] = None
     category: Optional[str] = None
     hsn_code: Optional[str] = None
-    gst_tax_rate: Optional[float] = None
+    gst_tax_rate: Optional[Decimal] = Field(default=None, ge=0, le=100)
     expense_account_id: Optional[UUID] = None
     reason: str = "Stock item update"
 
@@ -140,8 +173,7 @@ async def get_stock_register(
             detail="Stock register query error. The operation was rolled back and nothing was saved.",
         ) from e
 
-    total_stock_value = sum(float(r.get("stock_value") or 0) for r in rows)
-    total_gold_weight = sum(float(r.get("closing_weight_gm") or 0) for r in rows if r.get("category") == "Gold")
+    total_stock_value, total_gold_weight = stock_register_totals(rows)
 
     return {
         "as_of_date": str(as_of_date),
@@ -249,6 +281,13 @@ async def create_item(
             if not expense_acc:
                 raise HTTPException(status_code=404, detail="Expense ledger account not found")
 
+        has_opening = payload.opening_qty > 0 and not is_service
+        opening_date = date.today()
+        if has_opening:
+            # The same lock-date / locked-year check as every other posting
+            # path, before anything is written.
+            await assert_period_open(db, company_id, opening_date, what="This opening stock entry")
+
         # Fetch uom_id
         uom_id = await resolve_uom(db, payload.uom)
 
@@ -275,10 +314,10 @@ async def create_item(
         )
         item_id = item_res.scalar()
 
-        # If opening stock specified
-        if payload.opening_qty > 0:
+        # If opening stock specified (never for a service: it is not stocked)
+        if has_opening:
             fy_id = (await resolve_fiscal_year(db, company_id))["id"]
-            
+
             loc_id = await resolve_stock_location(db, company_id)
 
             if loc_id and fy_id:
@@ -286,10 +325,10 @@ async def create_item(
                     text("""
                         INSERT INTO caratloop.stock_ledger_entries (
                             company_id, fiscal_year_id, location_id, material_id, entry_date,
-                            direction, transaction_type, quantity, amount, sequence_no, created_by
+                            direction, transaction_type, quantity, rate, amount, sequence_no, created_by
                         ) VALUES (
-                            :cid, :fyid, :loc_id, :mat_id, CURRENT_DATE,
-                            'I', 'Opening', :qty, 0,
+                            :cid, :fyid, :loc_id, :mat_id, :edate,
+                            'I', 'Opening', :qty, :rate, :amt,
                             COALESCE((SELECT MAX(sequence_no) FROM caratloop.stock_ledger_entries WHERE company_id = :cid), 0) + 1,
                             CAST(:created_by AS UUID)
                         )
@@ -299,7 +338,10 @@ async def create_item(
                         "fyid": fy_id,
                         "loc_id": loc_id,
                         "mat_id": item_id,
+                        "edate": opening_date,
                         "qty": payload.opening_qty,
+                        "rate": payload.opening_rate or Decimal("0"),
+                        "amt": opening_stock_value(payload.opening_qty, payload.opening_rate or 0),
                         "created_by": user_id
                     }
                 )
@@ -444,18 +486,18 @@ async def get_item_ledger(
     entries = [dict(r) for r in entries_res.mappings().all()]
 
     # Compute running balance line-by-line
-    running_balance = 0.0
+    running_balance = Decimal("0")
     for e in entries:
         qty = to_decimal(e["quantity"])
         if e["direction"] == 'I':
             running_balance += qty
         else:
             running_balance -= qty
-        e["running_balance"] = round(running_balance, 4)
+        e["running_balance"] = running_balance.quantize(_FOUR_PLACES)
 
     return {
         "item": dict(item),
-        "closing_stock": round(running_balance, 4),
+        "closing_stock": running_balance.quantize(_FOUR_PLACES),
         "uom_code": item["uom_code"],
         "entries": entries
     }
@@ -473,10 +515,10 @@ async def get_item(id: str, db: AsyncSession = Depends(get_db), current_user: di
 
 class OpeningStockItem(BaseModel):
     material_id: UUID
-    quantity: float
-    rate: float = 0.0
-    gross_weight: Optional[float] = None
-    net_weight: Optional[float] = None
+    quantity: Decimal
+    rate: Decimal = Field(default=Decimal("0"), ge=0)
+    gross_weight: Optional[Decimal] = None
+    net_weight: Optional[Decimal] = None
     location_id: Optional[UUID] = None
     entry_date: Optional[date] = None
 
@@ -501,7 +543,10 @@ async def record_opening_stock(
     session_id = current_user.get("session_id", "0")
 
     await set_audit_context(db, user_id, session_id, ip_address, payload.reason)
-    await assert_period_open(db, company_id, payload.entry_date or date.today(), what="This opening stock entry")
+    # Each row carries its own date; the request has none (this read
+    # payload.entry_date, which does not exist, and failed with a 500).
+    for d in sorted({item.entry_date or date.today() for item in payload.items if item.quantity > 0}):
+        await assert_period_open(db, company_id, d, what="This opening stock entry")
 
     try:
         fy_id = (await resolve_fiscal_year(db, company_id))["id"]
@@ -514,17 +559,17 @@ async def record_opening_stock(
                 continue
             entry_date = item.entry_date or date.today()
             target_loc = str(item.location_id) if item.location_id else str(loc_id)
-            total_amt = to_decimal(item.quantity) * to_decimal(item.rate or 0)
+            total_amt = opening_stock_value(item.quantity, item.rate or 0)
 
             await db.execute(
                 text("""
                     INSERT INTO caratloop.stock_ledger_entries (
                         company_id, fiscal_year_id, location_id, material_id, entry_date,
-                        direction, transaction_type, quantity, amount, gross_weight, net_weight,
+                        direction, transaction_type, quantity, rate, amount, gross_weight, net_weight,
                         sequence_no, created_by
                     ) VALUES (
                         :cid, :fyid, :loc_id, :mat_id, :edate,
-                        'I', 'Opening', :qty, :amt, :gw, :nw,
+                        'I', 'Opening', :qty, :rate, :amt, :gw, :nw,
                         COALESCE((SELECT MAX(sequence_no) FROM caratloop.stock_ledger_entries WHERE company_id = :cid), 0) + 1,
                         CAST(:created_by AS UUID)
                     )
@@ -536,6 +581,7 @@ async def record_opening_stock(
                     "mat_id": str(item.material_id),
                     "edate": entry_date,
                     "qty": to_decimal(item.quantity),
+                    "rate": to_decimal(item.rate or 0),
                     "amt": total_amt,
                     "gw": to_decimal(item.gross_weight or 0),
                     "nw": to_decimal(item.net_weight or 0),

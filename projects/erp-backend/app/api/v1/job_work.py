@@ -693,14 +693,14 @@ async def receive_against_challan(
                         PurchaseLineRequest(
                             material_id=making_material_id,
                             description=f"Making charges — {receipt_no} against {challan['challan_no']}"[:200],
-                            quantity=1.0,
-                            gross_weight=0.0,
-                            net_weight=0.0,
-                            purity=1.0,
-                            rate=float(making),
-                            making_charges=0.0,
+                            quantity=Decimal("1"),
+                            gross_weight=Decimal("0"),
+                            net_weight=Decimal("0"),
+                            purity=Decimal("1"),
+                            rate=to_decimal(making),
+                            making_charges=Decimal("0"),
                             hsn_code=JOB_WORK_SAC,
-                            gst_rate=float(JOB_WORK_GST_RATE),
+                            gst_rate=to_decimal(JOB_WORK_GST_RATE),
                         )
                     ],
                     # A karigar without a GSTIN cannot charge tax; the
