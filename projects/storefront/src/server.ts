@@ -83,7 +83,17 @@ async function initServer() {
     let angularApp: any;
 
     try {
-      angularApp = new AngularNodeAppEngine();
+      // The reverse proxy in front of this server adds X-Forwarded-For,
+      // X-Forwarded-Host and X-Forwarded-Proto to every request. Angular SSR
+      // trusts only the last two by default and answers a request carrying any
+      // other X-Forwarded-* header with the empty client-side shell, so in
+      // production no page was rendered on the server: crawlers and link
+      // previews saw a page without title, text or product data. Naming the
+      // three headers the proxy sets keeps rendering on. The host is still
+      // checked against NG_ALLOWED_HOSTS.
+      angularApp = new AngularNodeAppEngine({
+        trustProxyHeaders: ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto'],
+      });
     } catch (error: any) {
       console.error('ERROR: Failed to initialize AngularNodeAppEngine');
       console.error('Details:', error.message);
