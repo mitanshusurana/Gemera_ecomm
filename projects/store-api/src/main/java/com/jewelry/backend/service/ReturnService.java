@@ -181,7 +181,8 @@ public class ReturnService {
             line.setImage(product == null || product.getImages() == null || product.getImages().isEmpty() ? null : product.getImages().get(0));
             line.setQuantity(item.getQuantity());
             line.setUnitPrice(money(item.getPrice()));
-            boolean returnable = product == null || !Boolean.FALSE.equals(product.getReturnable());
+            boolean returnable = product == null
+                    || (!Boolean.FALSE.equals(product.getReturnable()) && !ProductRulesService.isMadeToOrder(product));
             int left = Math.max(item.getQuantity() - alreadyReturned.getOrDefault(item.getId(), 0), 0);
             line.setReturnable(returnable && left > 0);
             line.setReturnableQuantity(returnable ? left : 0);

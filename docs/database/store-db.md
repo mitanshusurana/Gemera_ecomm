@@ -77,6 +77,8 @@ Entity: [`Product.java`](../../projects/store-api/src/main/java/com/jewelry/back
 | `published` | boolean default true | Drafts (GROWTH-CONTRACT.md section 1). |
 | `exclude_from_feeds` | boolean | Multi-channel feeds (GROWTH-CONTRACT.md section 2): admin opt-out per product. |
 | `returnable` | boolean default true | Returns and exchanges: null (rows that pre-date the column) means returnable; only an explicit false blocks an RMA on this product. |
+| `made_to_order` | boolean | Made to order: the piece is manufactured after the customer pays. |
+| `lead_time_days` | integer | Making time in days, order to dispatch, of a made-to-order piece; null means the shop default (ProductRulesService.DEFAULT_MAKING_DAYS). |
 | `internal_notes` | text | Counter notes from quick capture; admin-only, never on the public DTO. |
 | `seo_title` | varchar(255) | SEO Metadata |
 | `seo_description` | text |  |

@@ -472,4 +472,47 @@ class ProductRulesServiceTest {
         service.applyDraftRules(odd);
         assertThat(odd.getPlainOrStudded()).isNull();
     }
+
+    // ---- made to order ---------------------------------------------------
+
+    @Test
+    void madeToOrderPieceHasNoStockAndADefaultMakingTime() {
+        Product ring = product("Rings", "Emerald ring");
+        ring.setMadeToOrder(true);
+        ring.setStock(3);
+
+        ProductRulesService.applyMadeToOrder(ring);
+
+        assertThat(ring.getStock()).as("nothing on the shelf to count").isNull();
+        assertThat(ProductRulesService.makingDays(ring)).isEqualTo(ProductRulesService.DEFAULT_MAKING_DAYS);
+
+        ring.setLeadTimeDays(21);
+        assertThat(ProductRulesService.makingDays(ring)).isEqualTo(21);
+    }
+
+    @Test
+    void stockedPieceKeepsItsStockAndHasNoMakingTime() {
+        Product stone = product("Loose", "Ruby");
+        stone.setStock(1);
+        stone.setLeadTimeDays(21); // ignored without the flag
+
+        ProductRulesService.applyMadeToOrder(stone);
+
+        assertThat(stone.getStock()).isEqualTo(1);
+        assertThat(ProductRulesService.makingDays(stone)).isZero();
+        assertThat(ProductRulesService.makingDays(null)).isZero();
+    }
+
+    @Test
+    void makingTimeOutsideOneToOneHundredEightyDaysIsRefused() {
+        Product ring = product("Rings", "Emerald ring");
+        ring.setMadeToOrder(true);
+        ring.setLeadTimeDays(0);
+        assertThatThrownBy(() -> ProductRulesService.applyMadeToOrder(ring))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Making time");
+        ring.setLeadTimeDays(181);
+        assertThatThrownBy(() -> ProductRulesService.applyMadeToOrder(ring))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

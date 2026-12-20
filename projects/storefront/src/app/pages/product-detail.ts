@@ -45,6 +45,8 @@ import {
   gemGradeLabel,
   saleModeLabel,
   plainOrStuddedLabel,
+  soldOut,
+  makingLine,
 } from '../core/product-display';
 import { environment } from '../../environments/environment';
 import { AppointmentService, AppointmentType } from '../services/appointment.service';
@@ -268,6 +270,9 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                   <div class="absolute top-5 left-5 z-10 flex flex-col gap-2">
                     <span *ngIf="(product()?.stock ?? 0) < 5 && (product()?.stock ?? 0) > 0" class="bg-amber-100 text-amber-800 text-[11px] font-semibold px-3 py-1 rounded-full border border-amber-300">
                       Limited Edition ({{ product()?.stock }} left)
+                    </span>
+                    <span *ngIf="product()?.madeToOrder" class="bg-white/90 backdrop-blur-md text-[#1d1d1f] text-[11px] font-semibold px-3 py-1 rounded-full border border-[#e0e0e0]">
+                      Made to order
                     </span>
                     <span *ngIf="isSoldOut()" class="bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full">
                       Sold out
@@ -937,6 +942,10 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                   {{ rate | currencyConvert }} {{ unitLabel(product()) }}
                 </p>
                 <p class="text-xs text-[#7a7a7a] mt-1">We can arrange any lab certification you need.</p>
+                <p *ngIf="makingLine(product()) as making" class="text-sm text-[#1d1d1f] mt-3">
+                  <span class="font-semibold">{{ making }}.</span>
+                  <span class="text-[#6e6e73]"> We make this piece for you after you order, so it is paid online in advance and cannot be returned.</span>
+                </p>
 
                 <!-- Metal-rate priced piece: the stored breakdown from the day's locked board -->
                 <ng-container *ngIf="metalRateBreakdown() as pb">
@@ -1689,6 +1698,7 @@ export class ProductDetailComponent
   readonly fmtQty = fmtQty;
   readonly unitLabel = unitLabel;
   readonly unitRate = unitRate;
+  readonly makingLine = makingLine;
   readonly totalSuffix = totalSuffix;
   readonly gemGradeLabel = gemGradeLabel;
   readonly saleModeLabel = saleModeLabel;
@@ -2063,10 +2073,11 @@ export class ProductDetailComponent
             priceCurrency: 'INR',
             price: data.price,
             priceValidUntil: isoDateDaysFromNow(30),
-            availability:
-              data.stock > 0
-                ? 'https://schema.org/InStock'
-                : 'https://schema.org/OutOfStock',
+            availability: data.madeToOrder
+              ? 'https://schema.org/MadeToOrder'
+              : soldOut(data)
+                ? 'https://schema.org/OutOfStock'
+                : 'https://schema.org/InStock',
             itemCondition: 'https://schema.org/NewCondition',
             seller: { '@type': 'Organization', name: 'Caratloop' },
           },
@@ -2359,7 +2370,7 @@ export class ProductDetailComponent
       );
     this.toastService.show('Checking availability...', 'info');
 
-    this.productService.checkDeliveryAvailability(this.pincode()).subscribe({
+    this.productService.checkDeliveryAvailability(this.pincode(), this.product()?.id).subscribe({
       next: (response) => {
         if (response.available) {
           this.deliveryDate.set(response.estimatedDate || 'Available');

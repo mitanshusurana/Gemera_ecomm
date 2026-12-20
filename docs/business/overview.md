@@ -208,7 +208,15 @@ flowchart TD
 
 ### (c) Made-to-order and custom design
 
-There are three ways in.
+There are four ways in.
+
+Listed made-to-order piece:
+
+1. Staff list a design as a product and tick "Made to order" on the product form, with its making time
+   (15 days when left blank). The listing pictures are a design drawing and the photograph of the stone.
+2. The customer sees "Made to order, ships in about N days" on the product page and buys it like any piece.
+   Cash on delivery is not offered and the piece cannot be returned.
+3. The order's delivery estimate is the making time plus seven days. It then follows flow (b).
 
 Builder:
 

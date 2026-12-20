@@ -54,6 +54,26 @@ export function soldOut(p: { stock?: number | null } | null | undefined): boolea
   return stock !== undefined && stock !== null && stock <= 0;
 }
 
+/** Making time quoted when a made-to-order piece carries none (the API normally sends it). */
+export const DEFAULT_MAKING_DAYS = 15;
+
+export function madeToOrder(p: { madeToOrder?: boolean } | null | undefined): boolean {
+  return p?.madeToOrder === true;
+}
+
+/** "Made to order, ships in about 15 days" for a made-to-order piece, else ''. */
+export function makingLine(p: { madeToOrder?: boolean; leadTimeDays?: number | null } | null | undefined): string {
+  if (!madeToOrder(p)) return '';
+  const days = p?.leadTimeDays && p.leadTimeDays > 0 ? p.leadTimeDays : DEFAULT_MAKING_DAYS;
+  return `Made to order, ships in about ${days} days`;
+}
+
+/** One availability word for lists and comparisons. */
+export function availabilityLabel(p: { stock?: number | null; madeToOrder?: boolean } | null | undefined): string {
+  if (madeToOrder(p)) return 'Made to order';
+  return soldOut(p) ? 'Sold out' : 'In stock';
+}
+
 /** "58", "7.2", "1,250" -- at most two decimals, no trailing zeros. */
 export function fmtQty(n: number | string | null | undefined): string {
   if (n === null || n === undefined || n === '') return '';

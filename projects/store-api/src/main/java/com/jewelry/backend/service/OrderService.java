@@ -120,6 +120,16 @@ public class OrderService {
             throw new RuntimeException("Cart is empty");
         }
 
+        // A made-to-order piece is manufactured only once it is paid for.
+        int makingDays = 0;
+        for (CartItem cartItem : cart.getItems()) {
+            makingDays = Math.max(makingDays, ProductRulesService.makingDays(cartItem.getProduct()));
+        }
+        if (makingDays > 0 && isCodMethod(request.getPaymentMethod())) {
+            throw new IllegalArgumentException(
+                    "Cash on delivery is not available for made-to-order pieces. Please pay online.");
+        }
+
         // Compliance before anything is written. The payable value is the
         // invoice value before the gift card: the statutory limits look at
         // the transaction, not at how much of it was prepaid.
@@ -190,7 +200,7 @@ public class OrderService {
 
         order.setPaymentMethod(request.getPaymentMethod());
         order.setShippingMethod(request.getShippingMethod());
-        order.setEstimatedDelivery(LocalDate.now().plusDays(STANDARD_DELIVERY_DAYS));
+        order.setEstimatedDelivery(LocalDate.now().plusDays(makingDays + STANDARD_DELIVERY_DAYS));
 
         if (request.getPaymentDetails() != null) {
             order.setRazorpayOrderId(request.getPaymentDetails().getRazorpay_order_id());

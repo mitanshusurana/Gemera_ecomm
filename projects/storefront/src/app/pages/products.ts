@@ -13,7 +13,7 @@ import { CompareService } from '../services/compare.service';
 import { ToastService } from '../services/toast.service';
 import { CategoryLabelService } from '../services/category-label.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
-import { unitLabel, unitRate, totalSuffix, secondaryLine, gemGradeLabel, soldOut } from '../core/product-display';
+import { unitLabel, unitRate, totalSuffix, secondaryLine, gemGradeLabel, soldOut, makingLine } from '../core/product-display';
 
 type ListFilter = 'subCategory' | 'metal' | 'stone' | 'designStyle' | 'occasion' | 'style' | 'gemGrade' | 'craft';
 
@@ -270,6 +270,9 @@ const EMPTY_FACETS: ProductFacets = {
               <!-- Stock Alert -->
               <div *ngIf="product.stock !== undefined && product.stock <= 5 && product.stock > 0" class="mb-2 text-xs text-amber-600 font-medium">
                 Only {{ product.stock }} left in stock
+              </div>
+              <div *ngIf="makingLine(product) as making" class="mb-2 text-xs text-[#6e6e73] font-medium">
+                {{ making }}
               </div>
               <div *ngIf="soldOut(product)" class="mb-2">
                 <span class="inline-flex items-center bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full">Sold out</span>
@@ -599,6 +602,7 @@ export class ProductsComponent implements OnInit {
   // Sale-mode / item-type display helpers (core/product-display) exposed to the template.
   readonly unitLabel = unitLabel;
   readonly soldOut = soldOut;
+  readonly makingLine = makingLine;
   readonly unitRate = unitRate;
   readonly totalSuffix = totalSuffix;
   readonly secondaryLine = secondaryLine;
