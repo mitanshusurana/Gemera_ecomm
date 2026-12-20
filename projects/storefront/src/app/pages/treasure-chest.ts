@@ -85,7 +85,7 @@ type PayStage = 'idle' | 'creating' | 'paying' | 'confirming';
               <p class="text-sm text-[#1d1d1f] mt-2">
                 All {{ acct.totalInstallments }} installments are in and your bonus of
                 <span class="font-semibold">{{ currencyService.format(bonusAmount(acct)) }}</span> has been added.
-                <span class="font-semibold">{{ currencyService.format(redeemableValue(acct)) }}</span> is ready to redeem on any certified diamond or gold creation
+                <span class="font-semibold">{{ currencyService.format(redeemableValue(acct)) }}</span> is ready to redeem on any diamond or gold creation
                 <ng-container *ngIf="acct.redeemableBasis === 'GOLD'">(your {{ gramsLabel(acct.goldGramsAccrued) }} of gold at today's rate, which is worth more than the rupee balance)</ng-container>.
               </p>
               <p *ngIf="acct.redeemedAmount" class="text-xs text-[#6e6e73] mt-2">
@@ -341,7 +341,7 @@ type PayStage = 'idle' | 'creating' | 'paying' | 'confirming';
               </div>
 
               <div class="bg-white p-4 rounded-[12px] border border-[#e0e0e0] text-xs text-[#7a7a7a] space-y-2">
-                <p>&#10022; Redeemable on all certified diamonds and gold creations across our collections, straight from the checkout.</p>
+                <p>&#10022; Redeemable on all diamonds and gold creations across our collections, straight from the checkout.</p>
                 <p>&#10022; Gold rate protection: every installment is booked as 24K gold at that day's rate, and at maturity you redeem the higher of the rupee value or the grams at the rate of the day.</p>
               </div>
             </div>

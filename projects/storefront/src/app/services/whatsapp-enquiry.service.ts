@@ -4,6 +4,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { SettingService } from './setting.service';
+import { SeoService } from './seo.service';
 
 /**
  * What the shopper is looking at when they tap a WhatsApp button. The product
@@ -48,6 +49,7 @@ export class WhatsappEnquiryService {
   private settingService = inject(SettingService);
   private router = inject(Router);
   private platformId = inject(PLATFORM_ID);
+  private seo = inject(SeoService);
 
   /** Set by pages that know what the shopper is looking at; null means "generic page". */
   readonly pageContext = signal<WhatsappContext | null>(null);
@@ -136,7 +138,7 @@ export class WhatsappEnquiryService {
     if (isPlatformBrowser(this.platformId) && typeof window !== 'undefined' && window.location?.origin) {
       return `${window.location.origin}${path}`;
     }
-    return `https://www.caratloop.com${path}`;
+    return `${this.seo.siteOrigin()}${path}`;
   }
 
   /** The chat opener for a context, or for the current page when none is given. */

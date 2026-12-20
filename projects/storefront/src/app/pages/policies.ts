@@ -146,7 +146,7 @@ export class PoliciesComponent implements OnInit {
       title: 'Shipping, Returns & Cancellations | Caratloop',
       description:
         'Our shipping, returns, refund and cancellation terms, and how to reach our grievance officer.',
-      url: 'https://www.caratloop.com/returns',
+      url: `${this.seo.siteOrigin()}/returns`,
     });
 
     this.settingService.getSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((s) => this.settings.set(s || {}));

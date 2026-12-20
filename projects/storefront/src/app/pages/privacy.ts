@@ -170,7 +170,7 @@ export class PrivacyPolicyComponent implements OnInit {
       title: 'Privacy Notice | Caratloop',
       description:
         'How Caratloop collects, uses and protects your personal data under the Digital Personal Data Protection Act 2023.',
-      url: 'https://www.caratloop.com/privacy',
+      url: `${this.seo.siteOrigin()}/privacy`,
     });
 
     this.settingService.getSettings().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((s) => this.settings.set(s || {}));

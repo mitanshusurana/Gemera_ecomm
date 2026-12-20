@@ -264,8 +264,15 @@ public class RFQService {
     public void negotiate(UUID id, NegotiationRequestDTO request) {
         RFQ rfq = getRequest(id);
         rfq.setStatus("NEGOTIATING");
-        if (request != null && request.getNotes() != null && !request.getNotes().isBlank()) {
-            rfq.setAdditionalNotes(appendNote(rfq.getAdditionalNotes(), "Negotiation: " + request.getNotes().trim()));
+        if (request != null) {
+            // The price staff asked for used to be accepted and thrown away; it now goes into the note.
+            String notes = request.getNotes() == null ? "" : request.getNotes().trim();
+            String price = request.getRequestedPrice() == null ? ""
+                    : " at Rs " + request.getRequestedPrice().stripTrailingZeros().toPlainString();
+            if (!notes.isEmpty() || !price.isEmpty()) {
+                rfq.setAdditionalNotes(appendNote(rfq.getAdditionalNotes(),
+                        "Negotiation" + price + (notes.isEmpty() ? "" : ": " + notes)));
+            }
         }
         rfqRepository.save(rfq);
     }

@@ -89,7 +89,7 @@ import { GoldRateTickerComponent } from './gold-rate-ticker';
               <a routerLink="/products" [queryParams]="{category: 'rings'}" class="hover:text-[#D4AF37] transition-colors">Rings</a>
               <a routerLink="/products" [queryParams]="{category: 'necklaces'}" class="hover:text-[#D4AF37] transition-colors">Necklaces</a>
               <a routerLink="/products" [queryParams]="{category: 'earrings'}" class="hover:text-[#D4AF37] transition-colors">Earrings</a>
-              <a routerLink="/products" [queryParams]="{category: 'diamonds'}" class="hover:text-[#D4AF37] transition-colors">Certified Diamonds</a>
+              <a routerLink="/products" [queryParams]="{category: 'diamonds'}" class="hover:text-[#D4AF37] transition-colors">Diamonds</a>
             </div>
 
             <!-- Signature Gold Primary Action Pill -->

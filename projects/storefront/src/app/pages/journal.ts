@@ -52,13 +52,13 @@ import { CommonModule } from '@angular/common';
                   Caratloop is built on a foundation of multi-generational gemstone expertise originating from <strong class="text-[#1d1d1f]">Jaipur, India</strong>—the undisputed gemstone capital of the world. For decades, our family has been at the forefront of sourcing, cutting, and trading the finest precious stones, establishing a reputation for uncompromising quality and ethical practices.
                 </p>
                 <p>
-                  Today, we bridge this deep-rooted traditional knowledge with modern transparency. As a team combining certified gemstone expertise with backgrounds in CMA and Software Engineering, we ensure that every piece of Caratloop jewelry is not only a masterpiece of traditional craftsmanship but also a paragon of modern reliability and value.
+                  Today, we bridge this deep-rooted traditional knowledge with modern transparency. As a team combining gemstone expertise with backgrounds in CMA and Software Engineering, we ensure that every piece of Caratloop jewelry is not only a masterpiece of traditional craftsmanship but also a paragon of modern reliability and value.
                 </p>
                 <div class="pt-4 border-t border-[#e0e0e0]">
                   <h3 class="font-sans font-semibold text-[#1d1d1f] mb-2">Why Choose Caratloop?</h3>
                   <ul class="list-disc pl-5 space-y-2 text-sm">
                     <li><strong class="text-[#1d1d1f]">Direct from Source:</strong> Eliminating middlemen by sourcing directly from Jaipur's finest artisans.</li>
-                    <li><strong class="text-[#1d1d1f]">Certified Authenticity:</strong> Every gemstone undergoes rigorous lab testing and certification.</li>
+                    <li><strong class="text-[#1d1d1f]">Certification on request:</strong> We can arrange any lab certification you need.</li>
                     <li><strong class="text-[#1d1d1f]">Modern Transparency:</strong> Clear, upfront pricing with comprehensive breakdown of costs.</li>
                   </ul>
                 </div>

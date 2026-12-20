@@ -1,0 +1,382 @@
+# Caratloop: what the business does with this software
+
+This page is for the owner, shop staff, and a new developer or accountant. It says what the business sells,
+who uses the software, and how the main jobs run from start to finish. Every screen and file named here
+exists in the code. Where a job is not finished, a "Not finished" line says so.
+
+[modules.md](modules.md) lists each module with its screens, files and what must be set up first.
+
+## 1. What the business sells
+
+Caratloop is a gems and jewellery business in Jaipur, India. It is more than a gemstone dealer. The software
+covers these lines of business:
+
+- **Loose gemstones**, sold per piece or per carat, and gemstone lots (parcels of many stones sold together).
+- **Finished jewellery**, plain or studded (set with stones), priced either at a fixed price or from the day's
+  metal rate plus making charges (the labour cost added to the metal value).
+- **Carvings and idols**, rough stone, bead strands, components and sets. These are the item types the
+  catalogue knows: `JEWELLERY`, `LOOSE_GEMSTONE`, `GEMSTONE_LOT`, `ROUGH`, `IDOL_CARVING`, `STRAND_BEADS`,
+  `COMPONENT`, `SET`
+  ([ProductRulesService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ProductRulesService.java)).
+- **Made-to-order jewellery**: a customer picks a mounting and a stone in the builder, or sends a design idea.
+- **Gold savings plan** ("Treasure Chest"): the customer pays monthly and spends the balance on a purchase.
+- **Gift cards**, bought online or issued by staff.
+- **Old-gold exchange**: the shop buys a customer's old gold or silver and pays in store credit.
+- **Repairs and services**: resizing, polishing, stone resetting, plating, chain repair, engraving, cleaning.
+- **Appointments** at a store, at home, or by video call.
+- **Trade (B2B) quotes**: a buyer asks for a price on several pieces and pays the quoted total.
+
+Customers are retail buyers across India and trade buyers (jewellers, designers, wholesalers, exporters).
+The books, stock by weight and purity, and GST (Goods and Services Tax) are kept in the ERP (the accounting
+system).
+
+## 2. Channels the software supports
+
+| Channel | What the software does | Where |
+|---|---|---|
+| Storefront (website) | Catalogue, cart, checkout, account, and every service page in section 4 | [app.routes.ts](../../projects/storefront/src/app/app.routes.ts) |
+| WhatsApp enquiry | Every WhatsApp button opens a chat with a ready message that names the product, SKU (stock code), price and link, or the order number | [whatsapp-enquiry.service.ts](../../projects/storefront/src/app/services/whatsapp-enquiry.service.ts) |
+| B2B quotes | Request-for-quote form at `/rfq`; staff answer in Admin, the buyer accepts and pays | [rfq-request.ts](../../projects/storefront/src/app/pages/rfq-request.ts) |
+| In-store | Stores list, stock per store, transfers, stock takes, printed labels with a QR code, repair intake, old-gold assay, appointments, cash instalments for the savings plan | Admin, see [modules.md](modules.md) |
+| Shopping feeds | Google Merchant Center feed, Meta catalogue feed (Instagram, Facebook, WhatsApp catalogue), a plain CSV, and a sitemap | [FeedController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/FeedController.java) |
+| Social posts | A queue of Instagram, Facebook and WhatsApp status posts; approved Instagram and Facebook posts are published by the API | [SocialPostService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/social/SocialPostService.java) |
+
+Not finished: the Admin has no billing (point-of-sale) screen for a sale made at the counter. A counter sale
+is entered as a sales invoice in the ERP (Sales, New Invoice). The chat bubble on the storefront
+([chat-widget.ts](../../projects/storefront/src/app/components/chat-widget.ts)) offers fixed quick replies and
+a WhatsApp link; it is not a live chat with staff.
+
+## 3. The five parts
+
+| Part | Who uses it | Folder |
+|---|---|---|
+| Storefront | Customers | `projects/storefront` |
+| Admin (back office) | Shop staff and the owner | `projects/admin` |
+| Store API | Runs behind the storefront and the Admin | `projects/store-api` |
+| ERP API | Runs behind the ERP screens; keeps the books | `projects/erp-backend` |
+| ERP screens | Owner, accountant, store keeper, production manager, auditor | `projects/erp-frontend` |
+
+The shop side (storefront, Admin, store API) and the ERP have separate logins and separate databases. The
+store API sends finished sales to the ERP on its own (flow k).
+
+## 4. People who use the software
+
+### Customer
+
+A customer browses without an account. An account is needed for the cart on the server, wishlist, orders,
+returns, quote requests, the savings plan and loyalty points. Repairs, appointments, old-gold exchange,
+gift card purchase and custom-design enquiries work for guests too
+([SecurityConfig.java](../../projects/store-api/src/main/java/com/jewelry/backend/security/SecurityConfig.java)).
+
+### Shop staff (Admin)
+
+Roles and what each may do come from
+[StaffPermissions.java](../../projects/store-api/src/main/java/com/jewelry/backend/security/StaffPermissions.java);
+the Admin mirrors them in [permissions.ts](../../projects/admin/src/app/core/permissions.ts) to hide screens
+a role cannot use. The API makes the real check on every request.
+
+| Role | May do |
+|---|---|
+| `ADMIN` | The owner. Everything, including changing settings and managing staff accounts. |
+| `MANAGER` | Everything except changing settings and managing staff. |
+| `SALES` | Orders (view and move along), invoices, customers, quotes (RFQ), appointments, inquiries, repairs, old gold, savings plans, gift cards, labels, leads, social posts. Views products and stock. |
+| `INVENTORY` | Products, categories, stock, transfers, stock takes, labels, the daily metal rate. Views orders. |
+| `ACCOUNTS` | Invoices, coupons, gift cards, savings plans, old gold, the daily metal rate, "Sync to ERP", audit log. Views orders, customers and settings. |
+| `SUPPORT` | Appointments, inquiries, repairs. Views orders and customers. |
+
+Two points the role descriptions on screen do not make clear:
+
+- A refund needs two permissions together: `orders.write` (to change the order or settle the return) and
+  `orders.refund`. `ACCOUNTS` holds `orders.refund` but not `orders.write`, and `SALES` holds `orders.write`
+  but not `orders.refund`. As the code stands, only `ADMIN` and `MANAGER` can complete a refund.
+- `SALES` and `SUPPORT` hold a `reviews.write` permission, but no screen or API action uses it yet.
+
+The owner creates staff accounts in Admin, Staff (`/staff`). The software stops the owner from demoting or
+switching off the last active `ADMIN`
+([StaffService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/StaffService.java)).
+
+### Owner, accountant and others (ERP)
+
+The ERP has seven roles ([roles.py](../../projects/erp-backend/app/core/roles.py)):
+
+| Role | May do |
+|---|---|
+| `owner` | Everything. Only an owner can change another owner. |
+| `admin` | Everything an owner can, except creating an owner or changing an owner's account. |
+| `accountant` | Post and edit financial documents (invoices, bills, vouchers, expenses) and move stock. Cannot cancel or reverse a posted document, lock a year, or manage users. |
+| `production_manager` | Move stock (issue metal, receive finished pieces). Cannot post financial documents. |
+| `store_keeper` | Move stock. Cannot post financial documents. |
+| `auditor` | Read the books and the full audit trail. |
+| `read_only` | Read the books. Sees only their own actions in the audit trail. |
+
+Cancelling or reversing a posted document, rewriting opening balances, locking a year and managing users
+are for `owner` and `admin` only. The Users and Settings entries in the ERP menu show only for those two
+roles ([Sidebar.tsx](../../projects/erp-frontend/src/components/ui/Sidebar.tsx)).
+
+### Automated teams
+
+Scheduled Claude Code sessions do recurring work ([AUTOMATION.md](../AUTOMATION.md)). Four work on this
+repository and open pull requests: Engineering hygiene, Marketing and SEO, Sales funnel (CRO), and the Ops
+and business report. Three work inside the running shop through the store API:
+
+| Team | What it does in the shop |
+|---|---|
+| Catalogue from photos | Reads draft products, writes the name, description and tags, publishes a draft when nothing required is missing |
+| Post of the day | Picks one product and queues captions in Admin, Social |
+| Lead scout | Adds trade buyers to Admin, Leads, each with a first message |
+
+These three sign in with an automation key, not a staff account. The key has its own fixed role,
+`AUTOMATION`: it may read orders and the dashboard, read and edit products, read stock, and manage leads and
+the social queue. It cannot refund, change settings, read customer accounts, manage staff or delete a lead.
+The teams' prompts and schedules live in the Claude app, not in this repository.
+
+## 5. Main business flows
+
+Admin screens are written as "Admin, Name (`/route`)". ERP screens as "ERP, Name (`/route`)".
+
+### (a) From photo to published listing
+
+1. Staff open Admin, Quick add (`/products/quick`, titled "Quick capture"). They take or pick photos, choose
+   the category, and type price or unit price, the main weight, stock and an internal note. The piece is
+   saved as a draft. Customers cannot see a draft.
+2. The item type comes from the category. It decides the SKU prefix (`JW` jewellery, `ST` loose stone, `LT`
+   lot, `RG` rough, `ID` idol or carving, `SB` strand, `CP` component, `SE` set) and which fields are needed.
+3. The "Catalogue from photos" team, or a staff member in Admin, Products (`/products/edit/:id`), fills in
+   the name, description, purity, stones, certificate lab and report number, cost price and ERP material code.
+4. For a piece priced from the metal rate, staff set pricing mode `METAL_RATE` on the product form with net
+   weight, purity, wastage (extra metal charged for loss in making) and making charges (per gram, percent,
+   or fixed). The form shows a price preview.
+5. Each morning the rate of the day is locked in Admin, Metal rates (`/rates`), by a person or automatically
+   at the hour set there. Locking reprices every metal-rate product. Price = metal value + making + stone
+   value + other charges
+   ([PricingEngine.java](../../projects/store-api/src/main/java/com/jewelry/backend/pricing/PricingEngine.java)).
+6. Staff press Publish in Admin, Products (`/products`). The API refuses and lists what is missing if the
+   item type's required fields are not filled.
+7. A published piece is on the storefront at `/products` and `/products/:id`, in the sitemap, and in the
+   shopping feeds when it has a price, photo, name and SKU.
+
+Not finished: Quick add does not take purity or metal-rate pricing; those are entered on the full product
+form. The "Catalogue from photos" team is a scheduled session described in [AUTOMATION.md](../AUTOMATION.md);
+its instructions are not in this repository.
+
+### (b) Customer order: cart to payment, invoice, dispatch, delivery, return
+
+1. The customer adds pieces to the cart (`/cart`,
+   [cart.ts](../../projects/storefront/src/app/pages/cart.ts)) and may apply a coupon.
+2. At checkout (`/checkout`, [checkout.ts](../../projects/storefront/src/app/pages/checkout.ts)) they give
+   the address, and may apply a gift card, a matured savings plan and loyalty points. For an order of
+   Rs 2,00,000 or more a PAN (tax ID) is required and cash on delivery is not offered.
+3. They pay through Razorpay (the payment gateway) or choose cash on delivery (COD). A gift card or savings
+   plan that covers the whole total counts as the payment.
+4. The order becomes `PAID` (or `CONFIRMED` for COD). Stock is reduced. If the customer closes the tab, the
+   Razorpay webhook (a message from the gateway to the API) still completes the order.
+5. A GST tax invoice is issued at payment, or at dispatch for COD. The number series is `WEB/` by default
+   and is set in Admin, Settings. The customer downloads the PDF from `/order-confirmation` or `/account`.
+6. Staff open Admin, Orders (`/orders/:id`), move the order to `PROCESSING`, then press "Confirm shipped"
+   with the tracking number and courier name. The order becomes `SHIPPED`, then `DELIVERED`.
+7. The customer follows the order at `/track-order` (signed in) and in `/account`.
+8. Within the return window (setting `returnWindowDays`, 7 days by default) the customer raises a return at
+   `/returns/new/:orderId` for returnable pieces, per line and quantity, and sees it at `/returns/mine`.
+9. Staff handle it in Admin, Returns (`/returns`): approve (with an optional restocking fee) or reject, mark
+   the pieces received, then resolve as a refund through Razorpay, store credit (a gift card), or an exchange
+   (a gift card applied to a replacement order). Received pieces go back into stock.
+10. Messages go out by e-mail, and by WhatsApp and SMS when those are set up, at each step.
+
+Not finished: there is no courier link; staff type the tracking number by hand. The first estimated delivery
+date is always seven days after the order, and the "check delivery by pincode" box on the product page tells
+every valid six-digit pincode that delivery is available. A return is valued at the invoice price, not at
+today's metal rate.
+
+```mermaid
+flowchart TD
+    A[Cart and checkout] --> B{Payment}
+    B -->|Razorpay| C[Order PAID]
+    B -->|Cash on delivery| D[Order CONFIRMED]
+    C --> E[GST invoice issued]
+    C --> F[Processing then shipped]
+    D --> F
+    F -->|COD invoice at dispatch| E
+    F --> G[Delivered]
+    E --> H[Sale queued for ERP]
+    H --> I{ERP rechecks GST}
+    I -->|Agrees| J[Sales invoice and receipt in books]
+    I -->|Differs| K[Refused until fixed]
+    G --> L{Return or refund}
+    L -->|Yes| M[Credit note queued for ERP]
+    M --> N[Credit note in books]
+```
+
+### (c) Made-to-order and custom design
+
+There are three ways in.
+
+Builder:
+
+1. The customer opens `/builder` ([builder.ts](../../projects/storefront/src/app/pages/builder.ts)) and
+   picks the jewellery type, a mounting, a stone, then metal, size and engraving text.
+2. "Add to cart" puts the mounting and the stone in the cart as two catalogue products. The metal, size and
+   engraving travel as notes on the lines. The order then follows flow (b).
+
+Design enquiry:
+
+1. The customer sends name, contact, the idea and an optional picture at `/custom-design`
+   ([custom-design.ts](../../projects/storefront/src/app/pages/custom-design.ts)).
+2. It appears in Admin, Inquiries (`/inquiries`) with status Pending, Reviewed, Contacted or Closed, and is
+   also added to Admin, Leads (`/leads`) as a warm lead.
+3. Staff contact the customer and agree the design and price outside the software.
+
+Request for quote (RFQ):
+
+1. A signed-in buyer lists pieces, quantities and target prices at `/rfq`.
+2. Staff open Admin, Quotes (RFQ) (`/rfqs/:id`) and send a quoted total.
+3. The buyer presses "Accept and pay" on `/rfq`. The API creates an order for the quoted total, with tax and
+   shipping added by the usual rules, and opens Razorpay.
+4. After payment the order, invoice and ERP sale follow flow (b).
+
+```mermaid
+flowchart TD
+    A[Builder] --> B[Mounting and stone in cart]
+    B --> C[Checkout and payment]
+    D[Design enquiry form] --> E[Admin Inquiries and Leads]
+    E -. re-entered by hand .-> F[RFQ form]
+    F --> G[Staff send quote]
+    G --> H[Buyer accepts and pays]
+    H --> I[Order created]
+    C --> I
+    I --> J[Invoice and ERP sale]
+    J -. raised by hand .-> K[Karigar job work in ERP]
+```
+
+Not finished: the builder's review step shows fixed extra amounts for rose gold, platinum and engraving, but
+the cart charges only the two products' own prices, so those extras are not collected. The mounting list
+shows the whole catalogue when no product matches the chosen type. An inquiry cannot be turned into a quote
+or an order with a button; staff re-enter it. Nothing links a paid made-to-order order to the karigar
+(craftsman) job in the ERP; the challan is raised there by hand (ERP, Job Work, `/job-work`).
+
+### (d) Gold savings plan (Treasure Chest)
+
+1. A signed-in customer enrols at `/treasure`
+   ([treasure-chest.ts](../../projects/storefront/src/app/pages/treasure-chest.ts)) with a monthly amount
+   from Rs 1,000 to Rs 1,00,000. The plan runs 11 months. One plan per customer.
+2. Each month the customer pays an instalment through Razorpay on the same page. Staff can record a cash
+   instalment, or skip a month, in Admin, Treasure Plans (`/treasure`).
+3. Each paid instalment is also booked as grams of 24K gold at that day's rate, and sent to the ERP as an
+   advance (money received before a sale).
+4. A reminder goes out three days before an instalment is due.
+5. After the 11th instalment the shop adds one month's amount as a bonus and the plan is `MATURED`.
+6. At checkout the customer applies the matured plan. It is worth the rupee balance or the grams at today's
+   rate, whichever is higher. A part can be used and the rest kept.
+7. If that order is cancelled or refunded, the value returns to the plan.
+
+Not finished: closing a plan early only stops further payments. The Admin screen says to settle the balance
+with the customer outside the site; no refund is made and nothing is posted for it.
+
+### (e) Gift card
+
+1. Anyone buys a card at `/gift-card` ([gift-card.ts](../../projects/storefront/src/app/pages/gift-card.ts))
+   for Rs 500 to Rs 1,00,000 and pays through Razorpay.
+2. On payment the card becomes active, gets a code, and is valid for 12 months. The code is e-mailed.
+3. Staff can issue or disable a card in Admin, Gift Cards (`/gift-cards`).
+4. The holder checks the balance on `/gift-card` and applies the code at `/checkout`. The balance goes down;
+   at zero the card is used up. A cancelled order puts the amount back.
+5. Store credit from a return or an old-gold exchange is also a gift card.
+
+Not finished: the sale of a gift card is not sent to the ERP. Only the order later paid with it is.
+
+### (f) Old-gold exchange
+
+1. The customer gets a live quote at `/exchange`
+   ([exchange.ts](../../projects/storefront/src/app/pages/exchange.ts)) by metal, purity and weight, then
+   places a request. A PAN is asked for when the value is Rs 2,00,000 or more.
+2. The customer brings the metal to the shop. Staff open Admin, Old gold (`/exchange`) and mark it received.
+3. Staff record the assay (the tested weight and purity). The value uses today's rate less the deduction set
+   in Admin, Settings (`oldGoldDeductionPct`).
+4. Staff press Credit. The customer gets a gift card for the value, or staff reject the request.
+5. The purchase is sent to the ERP as a reverse-charge purchase (the shop, not the seller, pays the GST).
+6. When the customer later spends that gift card, the ERP sets the credit off against the sale.
+7. The customer tracks the request on `/exchange` by request number and phone, or in `/account`.
+
+### (g) Repair job
+
+1. The customer asks for a repair at `/repairs` ([repairs.ts](../../projects/storefront/src/app/pages/repairs.ts))
+   with the item, the service wanted and photos. They get a job number.
+2. Staff work in Admin, Repairs (`/repairs`): mark the piece received, enter the estimate, assign the job,
+   and print the job card (a PDF with a QR code).
+3. The customer approves the estimate and pays online at `/repairs/track`
+   ([repair-track.ts](../../projects/storefront/src/app/pages/repair-track.ts)) with job number and phone.
+   Staff can instead record cash, UPI or card.
+4. Staff move the job to in progress, ready, then delivered at pickup.
+5. A GST service invoice is issued when the job is delivered or fully paid, and is sent to the ERP as
+   service income.
+
+### (h) Appointment
+
+1. The customer books at `/appointments`
+   ([appointments.ts](../../projects/storefront/src/app/pages/appointments.ts)) or from a product page: a
+   store visit, try-at-home or video call, with a store and a time slot.
+2. Slots follow five settings in Admin, Settings (slot length, opening and closing hour, bookings per slot,
+   notice needed).
+3. Staff open Admin, Appointments (`/appointments`), confirm, assign a consultant, reschedule, or cancel with
+   a reason, then mark completed or no-show.
+4. The customer cancels or reschedules from `/account`; a guest does so by phone number.
+5. A reminder goes out the day before.
+
+### (i) Stock: stores, transfers, stock takes, labels
+
+1. The owner adds stores in Admin, Stores (`/stores`). Customers see them at `/stores`.
+2. The quantity on a product is the warehouse stock, the one web orders sell from. Each store has its own
+   count, shown in Admin, Stock (`/stock`).
+3. To move pieces, staff create a transfer (`/stock/transfers/new`), dispatch it, and the receiving store
+   marks it received (`/stock/transfers/:id`).
+4. To count a location, staff open a stock take (`/stock/takes`), scan labels with a barcode scanner or the
+   phone camera (`/stock/takes/:id`), review the differences, and close it. Closing corrects the quantities.
+5. Staff print labels at Admin, Products, Print labels (`/products/labels`). The QR code on a label opens the
+   storefront at `/p/:sku`, which leads to the product page.
+
+Not finished: the Admin's stock and the ERP's stock are two separate records. A web sale reduces ERP stock
+only for products that carry an ERP material code. Transfers and stock takes in the Admin are not sent to
+the ERP, which has its own locations and transfers (ERP, Locations & Transfers, `/locations`).
+
+### (j) Leads and social posts
+
+1. Leads arrive in Admin, Leads (`/leads`) from staff, from the custom-design form, and from the Lead scout
+   team. A lead whose phone, e-mail or other contact detail is already on file is not added twice.
+2. Staff press WhatsApp or E-mail on a lead. This opens their own WhatsApp or mail program with the message;
+   they send it themselves. The lead moves New, Contacted, Replied, Qualified, Quoted, Won or Lost. "Do not
+   contact" is permanent.
+3. Posts are queued in Admin, Social (`/social`) by staff or by the Post of the day team. A person approves
+   them unless the `socialAutoPublish` setting is `true`.
+4. Every five minutes the API publishes approved Instagram and Facebook posts. A WhatsApp status line is
+   copied and posted by hand, then marked published.
+
+Not finished: `socialAutoPublish` has no field on the Settings screen. Posting needs a Meta access token;
+without it approved posts wait.
+
+### (k) How a web sale reaches the books, and what the accountant does
+
+1. When an invoice is issued, the store API puts the sale in a queue
+   ([ErpSyncService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ErpSyncService.java)).
+   Every five minutes it sends the queue to the ERP. Four kinds of entry travel: a sale (order or repair
+   invoice), a credit note (refund or return), a savings-plan advance, and an old-gold purchase.
+2. The ERP records the sale under the shop's own invoice number
+   ([integrations.py](../../projects/erp-backend/app/api/v1/integrations.py)). It works out the GST again
+   from the lines. If its figure differs from the shop's, it refuses the entry and writes nothing.
+3. A paid sale also posts a receipt. A refund posts a credit note and the refund payment.
+4. A product with an ERP material code also reduces ERP stock and posts cost of goods sold.
+5. If an entry fails, staff with the `erp.sync` permission press "Sync to ERP" on the order in Admin, Orders
+   (`/orders/:id`) or on the request in Admin, Old gold.
+
+In the ERP the accountant then:
+
+1. Checks web invoices in ERP, Sales (`/sales`), and enters counter sales there.
+2. Enters supplier bills in ERP, Purchases (`/purchases`) and running costs in ERP, Expenses (`/expenses`).
+3. Records money in and out with ERP, Receipt (`/vouchers/receipt`) and Payment (`/vouchers/payment`).
+4. Imports the bank statement and matches it in ERP, Reconciliation (`/banking`).
+5. Prepares GST returns in ERP, GST (`/gst`) and GST & Compliance (`/gst/exports`): GSTR-1 (sales return),
+   GSTR-3B (monthly summary), and the GSTR-2B check of supplier bills against the portal.
+6. Reads the trial balance, profit and loss, balance sheet and other reports in ERP, Reports (`/reports`).
+7. At year end an owner or admin locks and closes the year in ERP, Fiscal Years (`/fiscal-years`).
+
+Not finished: the ERP does not file returns with the GST portal; it produces the files to upload. E-invoice
+and e-way bill are built but switched off until a provider's credentials are set. The link works only when
+both sides hold the same shared key; without it, entries stay in the queue.

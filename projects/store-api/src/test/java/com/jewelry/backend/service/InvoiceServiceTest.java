@@ -1,6 +1,7 @@
 package com.jewelry.backend.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jewelry.backend.entity.Category;
 import com.jewelry.backend.entity.GlobalSetting;
 import com.jewelry.backend.entity.Invoice;
 import com.jewelry.backend.entity.InvoiceLine;
@@ -9,6 +10,7 @@ import com.jewelry.backend.entity.Order;
 import com.jewelry.backend.entity.OrderItem;
 import com.jewelry.backend.entity.Product;
 import com.jewelry.backend.entity.RepairJob;
+import com.jewelry.backend.repository.CategoryRepository;
 import com.jewelry.backend.repository.GlobalSettingRepository;
 import com.jewelry.backend.repository.InvoiceRepository;
 import com.jewelry.backend.repository.InvoiceSequenceRepository;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,6 +50,7 @@ class InvoiceServiceTest {
     private InvoiceSequenceRepository sequenceRepository;
     private GlobalSettingRepository settings;
     private ErpSyncService erpSyncService;
+    private CategoryRepository categoryRepository;
 
     @BeforeEach
     void setUp() {
@@ -70,6 +74,10 @@ class InvoiceServiceTest {
         service.objectMapper = new ObjectMapper();
         service.erpSyncService = erpSyncService;
         service.pdfRenderer = mock(InvoicePdfRenderer.class);
+        categoryRepository = mock(CategoryRepository.class);
+        ProductRulesService rules = new ProductRulesService();
+        rules.categoryRepository = categoryRepository;
+        service.productRulesService = rules;
     }
 
     // ---- fixtures --------------------------------------------------------
@@ -256,6 +264,29 @@ class InvoiceServiceTest {
     }
 
     // ---- discounts and rates ---------------------------------------------
+
+    @Test
+    void aStoneInItsRealCategoryIsInvoicedAsAGemstone() {
+        Category rubies = new Category();
+        rubies.setName("precious-ruby");
+        rubies.setItemType(ProductRulesService.LOOSE_GEMSTONE);
+        when(categoryRepository.findByNameIgnoreCase("precious-ruby")).thenReturn(List.of(rubies));
+
+        Order order = paidOrder(RAJASTHAN_ADDRESS);
+        order.getItems().clear();
+        order.getItems().add(item(product("precious-ruby", "20000"), 1, "20000"));
+        order.setSubtotal(new BigDecimal("20000"));
+        order.setShipping(BigDecimal.ZERO);
+        order.setTax(new BigDecimal("50"));
+        order.setTotal(new BigDecimal("20050"));
+
+        InvoiceLine line = productLine(service.ensureInvoice(order), 0);
+
+        assertThat(line.getGstRate()).isEqualByComparingTo("0.25");
+        assertThat(line.getCgst()).isEqualByComparingTo("25.00");
+        assertThat(line.getSgst()).isEqualByComparingTo("25.00");
+        assertThat(line.getHsnCode()).isEqualTo("7103");
+    }
 
     @Test
     void discountIsSplitInProportionAndEachCategoryKeepsItsRate() {

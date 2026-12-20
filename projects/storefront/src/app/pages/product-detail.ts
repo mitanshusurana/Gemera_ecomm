@@ -936,7 +936,7 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                 <p *ngIf="unitRate(product()) as rate" class="text-sm text-[#7a7a7a] mt-1">
                   {{ rate | currencyConvert }} {{ unitLabel(product()) }}
                 </p>
-                <p class="text-xs text-[#7a7a7a] mt-1">Includes all applicable luxury duties, insured delivery & GIA report.</p>
+                <p class="text-xs text-[#7a7a7a] mt-1">We can arrange any lab certification you need.</p>
 
                 <!-- Metal-rate priced piece: the stored breakdown from the day's locked board -->
                 <ng-container *ngIf="metalRateBreakdown() as pb">
@@ -1004,7 +1004,7 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                     <span class="font-semibold text-[#1d1d1f]">{{ currentPriceBreakup()!.metal | currencyConvert }}</span>
                   </div>
                   <div class="flex justify-between text-[#7a7a7a]">
-                    <span>Certified Gemstones</span>
+                    <span>Gemstones</span>
                     <span class="font-semibold text-[#1d1d1f]">{{ currentPriceBreakup()!.gemstone | currencyConvert }}</span>
                   </div>
                   <div class="flex justify-between text-[#7a7a7a]">

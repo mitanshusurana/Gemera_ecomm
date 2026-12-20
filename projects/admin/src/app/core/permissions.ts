@@ -55,8 +55,8 @@ export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   ADMIN: 'Owner: everything, including settings and staff accounts.',
   MANAGER: 'Everything except changing settings and managing staff.',
   SALES: 'Orders, customers, leads, social posts, quotes, appointments, repairs, old gold, gift cards and labels.',
-  INVENTORY: 'Products, categories, stock, transfers, stock takes and labels; orders read-only.',
-  ACCOUNTS: 'Refunds, invoices, coupons, gift cards, ERP sync and audit logs; settings read-only.',
+  INVENTORY: 'Products, categories, stock, transfers, stock takes, labels and the daily metal rate; orders read-only.',
+  ACCOUNTS: 'Refunds, invoices, coupons, gift cards, the daily metal rate, ERP sync and audit logs; settings read-only.',
   SUPPORT: 'Appointments, inquiries, repairs and reviews; orders and customers read-only.',
 };
 

@@ -23,7 +23,7 @@ import { environment } from '../../environments/environment';
             Connect with Our Advisors.
           </h1>
           <p class="text-base text-[#7a7a7a] mt-4 max-w-xl mx-auto">
-            Whether inquiring about a bespoke creation, private showroom appointment, or GIA certificate, our team is at your service.
+            Whether inquiring about a bespoke creation, private showroom appointment, or a lab certificate, our team is at your service.
           </p>
         </div>
       </section>

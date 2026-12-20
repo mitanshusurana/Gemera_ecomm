@@ -54,7 +54,7 @@ Status: **Done**, **Partial** (usable, gaps listed), **Missing**, **N/A**.
 | Expenses | `/expenses`: expense ledger, paid through cash or bank, vendor, reference; reversal | Done (batch 2); no GST credit on an expense by design |
 | Recurring expenses | Recurring: posts itself on the due date, catches up missed periods | Done (batch 4) |
 | Purchase orders | Quotes & Orders: numbered PO/, becomes a purchase bill | Done (batch 3) |
-| Bills | Purchase register: weight and purity, RCM on old gold, ITC register, TDS sections, amendment by reverse and repost, bill scan | Done |
+| Bills | Purchase register: weight and purity, RCM on old gold, ITC register, TDS sections, amendment by reverse and repost | Done; the bill scan field records only a file name, the file itself is not stored |
 | Bills from GSTR-2B | Create a bill from a 2B row, prefilled | Done (beyond Zoho Books) |
 | Recurring bills | Recurring: the bill opens as a Repeat when due; "Repeat" on any bill | Done (batch 4) |
 | Payments made | Payment voucher, applied to a bill or on account | Done |
@@ -121,7 +121,7 @@ Zoho Books lists about 90. Those that matter here:
 
 | Zoho Books | ERP | Status |
 |---|---|---|
-| Documents inbox | A scan can be attached to a purchase bill | Partial |
+| Documents inbox | A purchase bill has a scan field, but only the file name is recorded | Not done |
 | Users and roles | Seven roles, user management | Done |
 | Invoice templates | One GST tax-invoice print layout | Partial |
 | Automation (workflow rules, schedules) | Recurring documents; reminders on demand | Partial: no general rule engine |

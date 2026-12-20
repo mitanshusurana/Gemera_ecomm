@@ -40,7 +40,7 @@ export const HOME_DEFAULTS: HomeContent = {
   heroPrimaryCtaLink: '/products',
   heroSecondaryCtaLabel: 'Custom Ring Studio',
   heroSecondaryCtaLink: '/builder',
-  trustBadges: ['100% BIS Hallmarked', 'GIA Certified Solitaires', 'Insured Delivery'],
+  trustBadges: ['100% BIS Hallmarked', 'Lab certification on request', 'Insured Delivery'],
   simulatorEnabled: true,
   simulatorBasePrice: 145000,
   featuredEyebrow: 'Haute Joaillerie',

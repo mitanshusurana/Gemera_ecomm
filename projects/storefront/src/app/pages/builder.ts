@@ -192,8 +192,8 @@ import { VirtualTryOnComponent } from '../components/virtual-try-on';
         <div *ngIf="builder.currentStep() === 3" class="animate-fadeIn">
           <div class="max-w-[800px] mx-auto text-center mb-12">
             <button (click)="builder.goToStep(2)" class="text-xs text-[#D4AF37] font-medium hover:underline mb-2 inline-block">← Change Mounting</button>
-            <h2 class="font-display font-semibold text-3xl md:text-4xl text-[#1d1d1f]">Choose Your Certified Gemstone.</h2>
-            <p class="text-sm text-[#7a7a7a] mt-2">Ethical diamonds, royal sapphires, and emeralds graded by GIA, IGI & GRS.</p>
+            <h2 class="font-display font-semibold text-3xl md:text-4xl text-[#1d1d1f]">Choose Your Gemstone.</h2>
+            <p class="text-sm text-[#7a7a7a] mt-2">Diamonds, sapphires and emeralds. We can arrange any lab certification you need.</p>
 
             <!-- Gem Category Filter Chips -->
             <div class="flex flex-wrap justify-center gap-2 mt-6">
@@ -226,7 +226,7 @@ import { VirtualTryOnComponent } from '../components/virtual-try-on';
               </div>
               <div>
                 <span class="text-xs text-[#D4AF37] uppercase font-mono tracking-wider block mb-1">
-                  {{ product.species || 'Certified Natural' }}
+                  {{ product.species || 'Natural' }}
                 </span>
                 <h3 class="font-sans font-semibold text-lg text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2">{{ product.name }}</h3>
                 
@@ -350,14 +350,15 @@ import { VirtualTryOnComponent } from '../components/virtual-try-on';
                 </div>
 
                 <div *ngIf="builder.customEngraving().trim()" class="flex justify-between items-center text-[#7a7a7a]">
-                  <span>Precision Laser Engraving</span>
-                  <span class="font-semibold text-[#1d1d1f]">{{ 1500 | currencyConvert }}</span>
+                  <span>Laser engraving</span>
+                  <span class="font-semibold text-[#1d1d1f]">Quoted before making</span>
                 </div>
 
                 <div class="flex justify-between items-center pt-4 border-t border-[#e0e0e0] text-base">
                   <span class="font-semibold text-[#1d1d1f]">Total Valuation</span>
                   <span class="font-sans font-semibold text-2xl text-[#1d1d1f]">{{ builder.totalPrice() | currencyConvert }}</span>
                 </div>
+                <p class="text-[11px] text-[#7a7a7a]">Your metal, size and engraving go to our workshop with the order. If they change the price, we confirm it with you before we start making.</p>
               </div>
 
               <button (click)="addToCart()" class="btn-apple-pill w-full !py-3.5 text-sm">
@@ -432,7 +433,7 @@ export class BuilderComponent implements OnInit {
 
   gemFamilies: { id: 'all' | 'diamonds' | 'sapphires' | 'emeralds' | 'rubies'; name: string }[] = [
     { id: 'all', name: 'All Gemstones' },
-    { id: 'diamonds', name: 'GIA Diamonds' },
+    { id: 'diamonds', name: 'Diamonds' },
     { id: 'sapphires', name: 'Ceylon Sapphires' },
     { id: 'emeralds', name: 'Zambian Emeralds' },
     { id: 'rubies', name: 'Burmese Rubies' }

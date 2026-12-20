@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from './components/header';
 import { FooterComponent } from './components/footer';
@@ -9,6 +9,8 @@ import { routeAnimations } from './app.animations';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { CookieConsentComponent } from './components/cookie-consent';
 import { WhatsappEnquiryService } from './services/whatsapp-enquiry.service';
+import { SeoService } from './services/seo.service';
+import { SettingService } from './services/setting.service';
 
 @Component({
   selector: 'app-root',
@@ -16,7 +18,7 @@ import { WhatsappEnquiryService } from './services/whatsapp-enquiry.service';
   imports: [RouterOutlet, HeaderComponent, FooterComponent, ToastContainerComponent, ChatWidgetComponent, WhatsappButtonComponent, CookieConsentComponent],
   animations: [routeAnimations],
   template: `
-    <div [innerHTML]="organizationSchema"></div>
+    <div [innerHTML]="organizationSchema()"></div>
     <div class="fixed top-4 left-4 z-[100] md:hidden">
        <!-- Skip Link (Hidden visually, accessible to screen readers) -->
        <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-surface p-4 border border-gold-500 z-[200]">Skip to content</a>
@@ -34,29 +36,37 @@ import { WhatsappEnquiryService } from './services/whatsapp-enquiry.service';
   `,
 })
 export class App {
-  organizationSchema: SafeHtml;
+  private sanitizer = inject(DomSanitizer);
+  private seo = inject(SeoService);
+  private settingService = inject(SettingService);
 
-  constructor(private sanitizer: DomSanitizer) {
-    // Remember utm_source / referrer of the first page so WhatsApp enquiries say where the shopper came from.
-    inject(WhatsappEnquiryService).rememberArrival();
+  /** Organization structured data; the address and social profiles follow the settings. */
+  organizationSchema = computed<SafeHtml>(() => {
+    const settings = this.settingService.settings();
+    const origin = this.seo.siteOrigin();
+    const profiles = [settings['companyInstagram'], settings['companyFacebook']]
+      .filter((url): url is string => typeof url === 'string' && /^https?:\/\//i.test(url.trim()))
+      .map((url) => url.trim());
     const schema = {
       "@context": "https://schema.org",
       "@type": "Organization",
       "name": "Caratloop",
-      "url": "https://www.caratloop.com",
-      "logo": "https://www.caratloop.com/assets/logo.png",
+      "url": origin,
+      "logo": `${origin}/logo.png`,
       "description": "Backed by a multi-generational gemstone legacy in Jaipur (the world's gemstone hub), Caratloop offers lightweight, premium designer jewelry crafted for the modern professional.",
       "foundingLocation": {
         "@type": "Place",
         "name": "Jaipur, India"
       },
-      "sameAs": [
-        "https://www.instagram.com/caratloopjewels",
-        "https://www.facebook.com/caratloop"
-      ]
+      ...(profiles.length ? { "sameAs": profiles } : {})
     };
-    this.organizationSchema = this.sanitizer.bypassSecurityTrustHtml(
+    return this.sanitizer.bypassSecurityTrustHtml(
       '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>'
     );
+  });
+
+  constructor() {
+    // Remember utm_source / referrer of the first page so WhatsApp enquiries say where the shopper came from.
+    inject(WhatsappEnquiryService).rememberArrival();
   }
 }

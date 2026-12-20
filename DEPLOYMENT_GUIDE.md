@@ -45,8 +45,8 @@ Each compose file reads the env files below; `deploy/bootstrap.sh` creates them 
 | `docker-compose.local.yml` | `.env.local` | `.env.local.example` |
 | `docker-compose.erp.yml` | `.env.erp` | `.env.erp.example` |
 
-The examples document every variable. The API has no defaults for the database, `JWT_SECRET`, admin credentials, SMTP,
-`GOLDAPI_KEY` and the R2 bucket, and refuses to start if one is missing. `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` may be
+The examples document every variable. The API has no defaults for the database, `JWT_SECRET`, admin credentials, SMTP
+and the R2 bucket, and refuses to start if one is missing. `GOLDAPI_KEY` may be left empty (see Metal rates below). `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` may be
 left empty: online card payment and gift-card purchase then answer 503 until keys are provided. The storefront's
 `RAZORPAY_KEY` must equal `RAZORPAY_KEY_ID`.
 

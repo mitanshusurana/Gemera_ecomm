@@ -51,9 +51,8 @@ import java.util.logging.Logger;
  * problem here can never undo a payment; the download endpoints issue
  * lazily as a fallback.
  *
- * ERP bridge: only order invoices are posted to the ERP (enqueueSale below).
- * Service invoices are not synced in this wave; the ERP has no service
- * sales endpoint yet, so they live in the store's books only.
+ * ERP bridge: order invoices are queued for the ERP by enqueueSale and
+ * service invoices by enqueueServiceInvoice; ErpSyncService sends the queue.
  */
 @Service
 public class InvoiceService {
@@ -100,6 +99,9 @@ public class InvoiceService {
 
     @Autowired
     PlatformTransactionManager transactionManager;
+
+    @Autowired
+    ProductRulesService productRulesService;
 
     // ------------------------------------------------------------------
     // Eligibility and lookup
@@ -435,11 +437,6 @@ public class InvoiceService {
         boolean interState = !placeOfSupply.equals(sellerState);
         invoice.setInterState(interState);
 
-        // Tax rates exactly as CartService reads them (fractions, e.g. 0.03).
-        BigDecimal rateJewelry = new BigDecimal(setting("taxRateJewelry", "0.03"));
-        BigDecimal rateGemstones = new BigDecimal(setting("taxRateGemstones", "0.0025"));
-        BigDecimal rateDefault = new BigDecimal(setting("taxRateDefault", "0.03"));
-
         List<OrderItem> items = order.getItems() == null ? List.of() : order.getItems();
         BigDecimal subtotal = BigDecimal.ZERO;
         for (OrderItem item : items) {
@@ -463,15 +460,10 @@ public class InvoiceService {
             BigDecimal lineDiscount = discount.multiply(proportion).setScale(2, RoundingMode.HALF_UP);
             BigDecimal lineTaxable = value.subtract(lineDiscount).max(BigDecimal.ZERO);
 
-            String category = product == null ? null : product.getCategory();
-            BigDecimal rate;
-            if ("Jewelry".equalsIgnoreCase(category)) {
-                rate = rateJewelry;
-            } else if ("Gemstones".equalsIgnoreCase(category)) {
-                rate = rateGemstones;
-            } else {
-                rate = rateDefault;
-            }
+            // The same class and setting CartService.taxRateFor reads, so the
+            // invoice taxes each line as the checkout did.
+            ProductRulesService.TaxClass taxClass = productRulesService.taxClass(product);
+            BigDecimal rate = new BigDecimal(setting(taxClass.settingKey, taxClass.fallbackRate));
 
             InvoiceLine line = new InvoiceLine();
             line.setInvoice(invoice);
@@ -479,7 +471,7 @@ public class InvoiceService {
             line.setDescription(describe(item));
             line.setSku(product == null ? null : blankToNull(product.getSku()));
             line.setErpMaterialCode(product == null ? null : blankToNull(product.getErpMaterialCode()));
-            line.setHsnCode(hsnFor(product));
+            line.setHsnCode(hsnFor(product, taxClass));
             line.setQuantity(item.getQuantity());
             line.setUnitPrice(money(item.getPrice() != null ? item.getPrice()
                     : (product == null ? null : product.getPrice())));
@@ -602,15 +594,12 @@ public class InvoiceService {
         return startYear + "-" + String.format("%02d", (startYear + 1) % 100);
     }
 
-    private static String hsnFor(Product product) {
+    /** The product's own HSN code when it has one, otherwise the default of its GST class. */
+    private static String hsnFor(Product product, ProductRulesService.TaxClass taxClass) {
         if (product != null && product.getHsnCode() != null && !product.getHsnCode().isBlank()) {
             return product.getHsnCode().trim();
         }
-        String category = product == null ? null : product.getCategory();
-        if ("Gemstones".equalsIgnoreCase(category)) {
-            return "7103";
-        }
-        return "7113";
+        return taxClass.defaultHsn;
     }
 
     private static String describe(OrderItem item) {

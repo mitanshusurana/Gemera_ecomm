@@ -112,12 +112,14 @@ default the JVM was swapped out in favour of page cache and the store API took 1
 
 | Service | Cap | Note |
 |---|---|---|
-| store API | 560 MB | `-Xmx300m`, Serial GC, one JIT tier |
-| PostgreSQL (each) | 160 MB | `shared_buffers=32MB`, 40 connections |
-| storefront SSR | 260 MB | Node heap 160 MB |
-| ERP API | 260 MB | one uvicorn worker (image default is four) |
-| ERP UI | 200 MB | Node heap 128 MB |
-| Caddy, admin | 96 / 48 MB | |
+| store API | 520 MB | `-Xmx300m`, Serial GC, one JIT tier |
+| PostgreSQL (each) | 128 MB | `shared_buffers=32MB`, 40 connections |
+| storefront SSR | 220 MB | Node heap 160 MB |
+| ERP API | 220 MB | one uvicorn worker (image default is four) |
+| ERP UI | 160 MB | Node heap 128 MB |
+| Caddy, admin | 64 / 32 MB | |
+
+These are the `mem_limit` values in the two compose files, which are what runs.
 
 Caps add up to more than the RAM; the swap file absorbs the difference and the caps only stop a leak
 from taking everything. Check with `free -m` and `sudo docker stats --no-stream`.

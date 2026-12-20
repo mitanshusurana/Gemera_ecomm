@@ -155,6 +155,56 @@ public class ProductRulesService {
     }
 
     // ------------------------------------------------------------------
+    // GST class
+    // ------------------------------------------------------------------
+
+    /** Which GST rate setting and default HSN code a product falls under. */
+    public enum TaxClass {
+        JEWELLERY("taxRateJewelry", "0.03", "7113"),
+        GEMSTONE("taxRateGemstones", "0.0025", "7103"),
+        OTHER("taxRateDefault", "0.03", "7113");
+
+        /** Key of the setting holding the rate as a fraction (0.03 is 3%). */
+        public final String settingKey;
+        /** Rate used while the setting is empty. */
+        public final String fallbackRate;
+        /** HSN code printed when the product carries none of its own. */
+        public final String defaultHsn;
+
+        TaxClass(String settingKey, String fallbackRate, String defaultHsn) {
+            this.settingKey = settingKey;
+            this.fallbackRate = fallbackRate;
+            this.defaultHsn = defaultHsn;
+        }
+    }
+
+    /**
+     * The GST class of a product, from its item type: loose stones, lots and
+     * rough are GEMSTONE, jewellery and sets are JEWELLERY, everything else is
+     * OTHER. A product whose category has no item type falls back to the two
+     * legacy category names, "Jewelry" and "Gemstones". The cart, the manual
+     * order and the invoice all ask here, so they cannot disagree.
+     */
+    public TaxClass taxClass(Product product) {
+        String itemType = resolveItemType(product);
+        if (itemType != null) {
+            return switch (itemType) {
+                case LOOSE_GEMSTONE, GEMSTONE_LOT, ROUGH -> TaxClass.GEMSTONE;
+                case JEWELLERY, SET -> TaxClass.JEWELLERY;
+                default -> TaxClass.OTHER;
+            };
+        }
+        String category = product == null ? null : product.getCategory();
+        if ("Jewelry".equalsIgnoreCase(category)) {
+            return TaxClass.JEWELLERY;
+        }
+        if ("Gemstones".equalsIgnoreCase(category)) {
+            return TaxClass.GEMSTONE;
+        }
+        return TaxClass.OTHER;
+    }
+
+    // ------------------------------------------------------------------
     // Static rule tables
     // ------------------------------------------------------------------
 
