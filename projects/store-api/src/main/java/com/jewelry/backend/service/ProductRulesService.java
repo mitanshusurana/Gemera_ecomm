@@ -155,6 +155,43 @@ public class ProductRulesService {
     }
 
     // ------------------------------------------------------------------
+    // Made to order
+    // ------------------------------------------------------------------
+
+    /** Making time, order to dispatch, quoted for a made-to-order piece that sets none of its own. */
+    public static final int DEFAULT_MAKING_DAYS = 15;
+    public static final int MAX_MAKING_DAYS = 180;
+
+    public static boolean isMadeToOrder(Product product) {
+        return product != null && Boolean.TRUE.equals(product.getMadeToOrder());
+    }
+
+    /** Days from order to dispatch: 0 for a stocked piece, the product's own figure or the default otherwise. */
+    public static int makingDays(Product product) {
+        if (!isMadeToOrder(product)) {
+            return 0;
+        }
+        Integer days = product.getLeadTimeDays();
+        return days != null && days > 0 ? days : DEFAULT_MAKING_DAYS;
+    }
+
+    /**
+     * A made-to-order piece has nothing on the shelf to count, so its stock is
+     * cleared: every stock check, low-stock alert and stock report already
+     * skips a product whose stock is null.
+     */
+    public static void applyMadeToOrder(Product product) {
+        if (!isMadeToOrder(product)) {
+            return;
+        }
+        Integer days = product.getLeadTimeDays();
+        if (days != null && (days < 1 || days > MAX_MAKING_DAYS)) {
+            throw new IllegalArgumentException("Making time must be between 1 and " + MAX_MAKING_DAYS + " days.");
+        }
+        product.setStock(null);
+    }
+
+    // ------------------------------------------------------------------
     // GST class
     // ------------------------------------------------------------------
 

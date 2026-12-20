@@ -7,6 +7,7 @@ import { CartService } from '../services/cart.service';
 import { Product } from '../core/models';
 import { ToastService } from '../services/toast.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
+import { availabilityLabel, soldOut } from '../core/product-display';
 
 @Component({
   selector: 'app-compare',
@@ -121,8 +122,8 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
                <tr [class.bg-amber-50]="isAttributeDifferent('stock')">
                    <td class="p-4 border-b border-[#f0f0f0] border-r border-r-[#e0e0e0] text-sm font-semibold text-[#1d1d1f] sticky left-0 bg-white z-10" [class.!bg-amber-50]="isAttributeDifferent('stock')">Availability</td>
                    <td *ngFor="let product of compareService.compareList()" class="p-4 border-b border-[#f0f0f0]">
-                       <span [class.text-red-600]="product.stock <= 0" [class.text-green-600]="product.stock > 0" class="text-sm font-medium">
-                           {{ product.stock > 0 ? 'In Stock' : 'Out of Stock' }}
+                       <span [class.text-red-600]="soldOut(product)" [class.text-green-600]="!soldOut(product)" class="text-sm font-medium">
+                           {{ availabilityLabel(product) }}
                        </span>
                    </td>
                </tr>
@@ -144,6 +145,8 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 })
 export class CompareComponent implements OnInit {
   compareService = inject(CompareService);
+  readonly soldOut = soldOut;
+  readonly availabilityLabel = availabilityLabel;
   cartService = inject(CartService);
   toastService = inject(ToastService);
   titleService = inject(Title);

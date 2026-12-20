@@ -518,7 +518,9 @@ export class ProductAddComponent implements OnInit {
       erpMaterialCode: [''], // Code in the ERP item master; stored trimmed upper-case
       isVerified: [false], // Admin verification step
       featured: [false], // Shown in the storefront home page "featured" section
-      returnable: [true], // Off for made-to-order and final-sale pieces (blocks a return request)
+      returnable: [true], // Off for final-sale pieces (blocks a return request); always off when made to order
+      madeToOrder: [false], // Manufactured after payment: no stock count, no cash on delivery, no returns
+      leadTimeDays: [null, [Validators.min(1), Validators.max(180)]], // Making time, order to dispatch; blank = 15
       videoUrl: [''],
 
       // Sale & pricing (contract §3)
@@ -994,6 +996,8 @@ export class ProductAddComponent implements OnInit {
       isVerified: product.isVerified || false,
       featured: product.featured === true,
       returnable: product.returnable !== false,
+      madeToOrder: product.madeToOrder === true,
+      leadTimeDays: product.madeToOrder === true ? (product.leadTimeDays ?? null) : null,
       videoUrl: product.videoUrl || '',
       inventoryOwnership: product.inventoryOwnership || 'Owned Stock',
       seoQualifiersStr: product.seoQualifiers ? product.seoQualifiers.join(', ') : '',

@@ -62,6 +62,10 @@ export interface Product {
   price: number;
   /** False blocks a return or exchange on this piece; absent means returnable. */
   returnable?: boolean;
+  /** Manufactured after payment: no stock figure, prepaid only, not returnable. */
+  madeToOrder?: boolean;
+  /** Making time in days, order to dispatch; set only on a made-to-order piece. */
+  leadTimeDays?: number | null;
   originalPrice?: number;
   rating?: number;
   reviewCount?: number;

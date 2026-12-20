@@ -166,8 +166,9 @@ public class ProductController {
 
     @GetMapping("/delivery-availability")
     @Operation(summary = "Check delivery availability")
-    public ResponseEntity<DeliveryAvailability> checkDelivery(@RequestParam String pincode) {
-        return ResponseEntity.ok(productService.checkDeliveryAvailability(pincode));
+    public ResponseEntity<DeliveryAvailability> checkDelivery(@RequestParam String pincode,
+                                                              @RequestParam(required = false) UUID productId) {
+        return ResponseEntity.ok(productService.checkDeliveryAvailability(pincode, productId));
     }
 
     @GetMapping("/{id}")

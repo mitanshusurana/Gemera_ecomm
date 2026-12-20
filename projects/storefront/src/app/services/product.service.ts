@@ -112,8 +112,10 @@ export class ProductService {
     return this.http.get<{ results: Product[] }>(`${this.baseUrl}/search`, { params });
   }
 
-  checkDeliveryAvailability(pincode: string): Observable<DeliveryAvailability> {
-    const params = new HttpParams().set('pincode', pincode);
+  /** `productId` lets the API add the making time of a made-to-order piece. */
+  checkDeliveryAvailability(pincode: string, productId?: string): Observable<DeliveryAvailability> {
+    let params = new HttpParams().set('pincode', pincode);
+    if (productId) params = params.set('productId', productId);
     return this.http.get<DeliveryAvailability>(`${this.baseUrl}/delivery-availability`, { params });
   }
 

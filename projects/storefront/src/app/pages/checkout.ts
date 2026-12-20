@@ -27,6 +27,7 @@ import { ToastService } from '../services/toast.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Address, Cart, CartItem, TreasureChestAccount, TreasureRedeemable } from '../core/models';
+import { DEFAULT_MAKING_DAYS } from '../core/product-display';
 import { CreateOrderRequest, GSTIN_PATTERN, PAN_PATTERN, PAN_REQUIRED_FROM_INR } from '../core/dtos';
 import { COUNTRIES } from '../core/countries';
 
@@ -586,7 +587,7 @@ import { COUNTRIES } from '../core/countries';
                           <p class="text-sm text-[#6e6e73]">
                             {{
                               codBlocked()
-                                ? 'Cash on delivery is not available above ₹2,00,000 (Section 269ST)'
+                                ? codBlockedReason()
                                 : 'Pay when your order is delivered'
                             }}
                           </p>
@@ -758,6 +759,7 @@ import { COUNTRIES } from '../core/countries';
               <h3 class="font-display font-semibold text-2xl text-[#1d1d1f] mb-6">
                 Order Summary
               </h3>
+              <p *ngIf="makingNote() as note" class="text-sm text-[#6e6e73] mb-4">{{ note }}</p>
 
               <div
                 class="space-y-3 mb-4 pb-4 border-b border-[#e0e0e0] max-h-64 overflow-y-auto"
@@ -943,8 +945,23 @@ export class CheckoutComponent implements OnInit {
   );
   /** PAN is mandatory from 2,00,000 INR (Income-tax Rule 114B). */
   panRequired = computed(() => this.payableTotal() >= PAN_REQUIRED_FROM_INR);
+  /** A made-to-order piece is manufactured only once it is paid for, so it cannot go cash on delivery. */
+  hasMadeToOrder = computed(() => this.cartItems().some((item) => item.product?.madeToOrder === true));
   /** Cash above 2,00,000 INR is barred by Section 269ST, so COD is blocked at the same level. */
-  codBlocked = this.panRequired;
+  codBlocked = computed(() => this.panRequired() || this.hasMadeToOrder());
+  /** "Ships in about N days" for the slowest made-to-order piece in the bag, else ''. */
+  makingNote = computed(() => {
+    const days = this.cartItems()
+      .filter((item) => item.product?.madeToOrder === true)
+      .map((item) => item.product?.leadTimeDays || DEFAULT_MAKING_DAYS);
+    return days.length ? `Your bag has a made-to-order piece. We make it after you pay; it ships in about ${Math.max(...days)} days.` : '';
+  });
+  /** Why cash on delivery is off, for the payment option and the place-order check. */
+  codBlockedReason = computed(() =>
+    this.hasMadeToOrder()
+      ? 'Cash on delivery is not available for made-to-order pieces'
+      : 'Cash on delivery is not available above ₹2,00,000 (Section 269ST)',
+  );
 
   buyerGstin = signal('');
   buyerPan = signal('');
@@ -1274,7 +1291,7 @@ export class CheckoutComponent implements OnInit {
       return false;
     }
     if (this.codBlocked() && this.selectedPaymentMethod === 'COD' && !this.isFullyCovered()) {
-      this.orderError.set('Cash on delivery is not available above ₹2,00,000 (Section 269ST). Please pay online.');
+      this.orderError.set(`${this.codBlockedReason()}. Please pay online.`);
       return false;
     }
     this.orderError.set(null);

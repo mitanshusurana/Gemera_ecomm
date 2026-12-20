@@ -76,4 +76,23 @@ class EntityMapperProductInternalFieldsTest {
         assertNull(dto.getCostPrice());
         assertNull(dto.getExcludeFromFeeds());
     }
+
+    @Test
+    void madeToOrderPieceIsNeverReturnableAndCarriesItsMakingTime() {
+        Product ring = productWithInternalData();
+        ring.setReturnable(true);
+        ring.setMadeToOrder(true);
+
+        ProductDTO dto = new EntityMapper().toProductDTO(ring);
+
+        assertEquals(Boolean.TRUE, dto.getMadeToOrder());
+        assertEquals(Boolean.FALSE, dto.getReturnable());
+        assertEquals(15, dto.getLeadTimeDays());
+
+        ring.setMadeToOrder(false);
+        ProductDTO stocked = new EntityMapper().toProductDTO(ring);
+        assertEquals(Boolean.FALSE, stocked.getMadeToOrder());
+        assertEquals(Boolean.TRUE, stocked.getReturnable());
+        assertNull(stocked.getLeadTimeDays());
+    }
 }

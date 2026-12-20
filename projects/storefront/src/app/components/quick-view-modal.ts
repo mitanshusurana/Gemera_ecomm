@@ -3,7 +3,7 @@ import { CommonModule, NgOptimizedImage } from "@angular/common";
 import { ProductDetail } from "../core/models";
 import { CategoryLabelService } from "../services/category-label.service";
 import { CurrencyConvertPipe } from "../pipes/currency-convert.pipe";
-import { unitLabel, unitRate, totalSuffix, secondaryLine, soldOut } from "../core/product-display";
+import { unitLabel, unitRate, totalSuffix, secondaryLine, soldOut, madeToOrder, makingLine } from "../core/product-display";
 
 @Component({
   selector: "app-quick-view-modal",
@@ -263,18 +263,21 @@ export class QuickViewModalComponent {
 
   getStockClass(): string {
     if (!this.product) return "bg-[#f5f5f7] text-[#6e6e73]";
-    if (this.product.stock > 10) return "bg-green-50 text-green-600";
-    if (this.product.stock > 0) return "bg-amber-50 text-amber-600";
-    return "bg-red-50 text-red-600";
+    if (madeToOrder(this.product)) return "bg-[#f5f5f7] text-[#1d1d1f]";
+    if (soldOut(this.product)) return "bg-red-50 text-red-600";
+    if (this.product.stock > 0 && this.product.stock <= 10) return "bg-amber-50 text-amber-600";
+    return "bg-green-50 text-green-600";
   }
 
   getStockMessage(): string {
     if (!this.product) return "Loading...";
+    if (madeToOrder(this.product)) return makingLine(this.product);
+    if (soldOut(this.product)) return "✗ Out of Stock";
     if (this.product.stock > 10)
       return `✓ In Stock (${this.product.stock} available)`;
     if (this.product.stock > 0)
       return `⚠ Only ${this.product.stock} left in stock`;
-    return "✗ Out of Stock";
+    return "✓ In Stock";
   }
 
   @HostListener('document:keydown.escape')

@@ -73,6 +73,8 @@ public class EntityMapper {
         if (dto.getReturnable() != null) {
             product.setReturnable(dto.getReturnable());
         }
+        product.setMadeToOrder(dto.getMadeToOrder());
+        product.setLeadTimeDays(dto.getLeadTimeDays());
         product.setInternalNotes(dto.getInternalNotes());
 
         product.setSeoTitle(dto.getSeoTitle());
@@ -316,7 +318,10 @@ public class EntityMapper {
         // "Additional Specifications". ProductController.withStaffFields adds
         // them for staff callers of the product endpoints.
         dto.setPublished(!Boolean.FALSE.equals(product.getPublished()));
-        dto.setReturnable(!Boolean.FALSE.equals(product.getReturnable()));
+        boolean madeToOrder = Boolean.TRUE.equals(product.getMadeToOrder());
+        dto.setMadeToOrder(madeToOrder);
+        dto.setLeadTimeDays(madeToOrder ? com.jewelry.backend.service.ProductRulesService.makingDays(product) : null);
+        dto.setReturnable(!Boolean.FALSE.equals(product.getReturnable()) && !madeToOrder);
 
         dto.setSeoTitle(product.getSeoTitle());
         dto.setSeoDescription(product.getSeoDescription());

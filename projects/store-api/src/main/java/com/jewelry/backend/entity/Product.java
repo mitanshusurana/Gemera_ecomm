@@ -48,6 +48,13 @@ public class Product extends BaseEntity {
     @Column(columnDefinition = "boolean default true")
     private Boolean returnable;
 
+    // Made to order: the piece is manufactured after the customer pays. It
+    // carries no stock (cleared on save), is prepaid only and not returnable.
+    private Boolean madeToOrder;
+    // Making time in days, order to dispatch, of a made-to-order piece; null
+    // means the shop default (ProductRulesService.DEFAULT_MAKING_DAYS).
+    private Integer leadTimeDays;
+
     // Counter notes from quick capture; admin-only, never on the public DTO.
     @Column(columnDefinition = "TEXT")
     private String internalNotes;

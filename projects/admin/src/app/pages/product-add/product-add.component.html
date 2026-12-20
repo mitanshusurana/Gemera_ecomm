@@ -152,7 +152,23 @@
           </div>
           <div class="ml-3 text-sm">
             <label for="returnable" class="font-medium text-ink">Returnable</label>
-            <p class="text-xs text-gray-500">Untick for made-to-order or final-sale pieces; customers then cannot raise a return or exchange on it.</p>
+            <p class="text-xs text-gray-500">Untick for final-sale pieces; customers then cannot raise a return or exchange on it. Made-to-order pieces are never returnable.</p>
+          </div>
+        </div>
+
+        <div class="sm:col-span-6 flex items-start">
+          <div class="flex items-center h-5">
+            <input id="madeToOrder" formControlName="madeToOrder" type="checkbox" class="focus:ring-emerald-500 h-4 w-4 text-emerald-500 border-gray-300 rounded">
+          </div>
+          <div class="ml-3 text-sm">
+            <label for="madeToOrder" class="font-medium text-ink">Made to order</label>
+            <p class="text-xs text-gray-500">The piece is manufactured after the customer pays. Stock is not counted, cash on delivery is refused and the piece cannot be returned.</p>
+            <div *ngIf="productForm.get('madeToOrder')?.value" class="mt-2 flex items-center gap-2">
+              <label for="leadTimeDays" class="text-xs text-ink">Making time, order to dispatch</label>
+              <input id="leadTimeDays" formControlName="leadTimeDays" type="number" min="1" max="180" placeholder="15" class="w-20 h-9 px-2 rounded-md border border-gray-300 text-sm">
+              <span class="text-xs text-gray-500">days (blank = 15)</span>
+            </div>
+            <p *ngIf="productForm.get('leadTimeDays')?.invalid" class="text-xs text-red-600 mt-1">Enter between 1 and 180 days.</p>
           </div>
         </div>
 

@@ -227,15 +227,25 @@ public class ProductService {
     }
 
     public DeliveryAvailability checkDeliveryAvailability(String pincode) {
+        return checkDeliveryAvailability(pincode, null);
+    }
+
+    /** {@code productId} is optional; a made-to-order piece adds its making time to the estimate. */
+    public DeliveryAvailability checkDeliveryAvailability(String pincode, UUID productId) {
         if (pincode == null || !pincode.matches("[1-9][0-9]{5}")) {
             return new DeliveryAvailability(false, null, "Enter a valid 6-digit pincode");
         }
         // There is no courier serviceability lookup yet: every valid pincode gets
         // the estimate an order placed today would be given.
-        java.time.LocalDate eta = java.time.LocalDate.now().plusDays(OrderService.STANDARD_DELIVERY_DAYS);
+        int makingDays = productId == null ? 0
+                : productRepository.findById(productId).map(ProductRulesService::makingDays).orElse(0);
+        java.time.LocalDate eta = java.time.LocalDate.now().plusDays(makingDays + OrderService.STANDARD_DELIVERY_DAYS);
+        String message = makingDays > 0
+                ? "Made to order: about " + makingDays + " days to make, then " + OrderService.STANDARD_DELIVERY_DAYS + " days to deliver"
+                : "Usually delivered within " + OrderService.STANDARD_DELIVERY_DAYS + " days";
         return new DeliveryAvailability(true,
                 eta.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)),
-                "Usually delivered within " + OrderService.STANDARD_DELIVERY_DAYS + " days");
+                message);
     }
 
     @Transactional(readOnly = true)
@@ -280,6 +290,7 @@ public class ProductService {
      * @return the resolved item type, or null when the category is unknown
      */
     private String priceAndCheck(Product product) {
+        ProductRulesService.applyMadeToOrder(product);
         if (isDraft(product)) {
             com.jewelry.backend.pricing.PriceBreakdown priced = null;
             try {

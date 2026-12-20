@@ -23,6 +23,18 @@ The list of everything for sale: loose stones, lots, jewellery, carvings and ido
 
 Not finished: no courier lookup sits behind the "check delivery by pincode" box on the product page; every valid six-digit pincode is told delivery is available.
 
+### Made-to-order pieces
+A catalogue piece that is manufactured after the customer pays, such as a ring designed around one of the shop's stones. Staff tick "Made to order" on the product and may enter its making time (order to dispatch; 15 days when left blank). Such a piece has no stock count and is never shown as sold out. It can only be paid online, cannot be returned, and its delivery estimate is the making time plus the standard seven days.
+
+| Row | Detail |
+|---|---|
+| Customer sees | "Made to order" badge and "ships in about N days" on `/products` and `/products/:id`; a note in the order summary and no cash on delivery at `/checkout` |
+| Staff use | The "Made to order" tick and making time on the product form, Admin `/products/new` and `/products/edit/:id` |
+| Runs on | `madeToOrder` and `leadTimeDays` on the product; rules in [ProductRulesService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ProductRulesService.java); the payment and delivery-date rule in [OrderService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/OrderService.java); the return rule in [ReturnService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ReturnService.java) |
+| Needs before it works | Nothing. A design drawing and the stone's photograph as the listing pictures. |
+
+Not finished: a paid made-to-order order does not raise the karigar (craftsman) job in the ERP; staff raise the challan there by hand (ERP `/job-work`).
+
 ### Pricing and metal rates
 A product has a fixed price, or is priced from the metal rate: rate per gram x net weight, plus wastage, making charges (the labour cost added to the metal value), stone value and other charges. Staff lock the rate of the day for each purity; locking reprices every metal-rate product. The public gold-rate page shows the board, a 30-day history and a calculator.
 

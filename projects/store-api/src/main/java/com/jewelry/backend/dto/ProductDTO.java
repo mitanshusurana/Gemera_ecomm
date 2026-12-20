@@ -37,7 +37,12 @@ public class ProductDTO {
     private Boolean published;
     private Boolean excludeFromFeeds;
     // Returns: false blocks an RMA on this product; null/true allows one.
+    // Always false on a made-to-order piece.
     private Boolean returnable;
+    // Made to order: manufactured after payment. leadTimeDays is the making
+    // time from order to dispatch; responses carry the effective figure.
+    private Boolean madeToOrder;
+    private Integer leadTimeDays;
 
     // Admin-only: the mapper never fills this, ProductController adds it for
     // ADMIN callers and the create/update paths read it. Hidden when null so
