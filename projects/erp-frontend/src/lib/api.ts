@@ -51,7 +51,6 @@ export const ledgerApi = {
   getPartyLedger: (partyId: string, params: any) => apiClient.get(`/ledger/party/${partyId}`, { params }),
   getReceivables: (params: any) => apiClient.get('/ledger/outstanding/receivables', { params }),
   getPayables: (params: any) => apiClient.get('/ledger/outstanding/payables', { params }),
-  getAgeWise: (params: any) => apiClient.get('/ledger/outstanding/age-wise', { params }),
 };
 
 // Voucher APIs
@@ -274,9 +273,6 @@ export const gstr2bApi = {
   summary: (period: string) => apiClient.get('/gst/gstr2b/summary', { params: { period } }),
   /** One 2B row with the party matched by GSTIN and the GST rate its amounts imply. */
   getEntry: (entryId: number) => apiClient.get(`/gst/gstr2b/entries/${entryId}`),
-  /** Post the purchase bill behind an "in 2B, not in books" row and pair the two. */
-  createBill: (entryId: number, data: { material_id: string; supplier_id?: string; description?: string }) =>
-    apiClient.post(`/gst/gstr2b/entries/${entryId}/create-bill`, data),
 };
 
 // Books APIs
@@ -298,7 +294,6 @@ export const gstExportApi = {
   gstr1Json: (period: string) => apiClient.get('/gst/export/gstr1-json', { params: { period }, responseType: 'blob' }),
   gstr3bJson: (period: string) => apiClient.get('/gst/export/gstr3b-json', { params: { period }, responseType: 'blob' }),
   gstr1Excel: (period: string) => apiClient.get('/gst/export/gstr1-excel', { params: { period }, responseType: 'blob' }),
-  hsnSummary: (period: string) => apiClient.get('/gst/export/hsn-summary', { params: { period } }),
 };
 
 // Inventory item search

@@ -2,11 +2,11 @@
 
 Read `README.md` first for the layout. This file records the conventions an agent or contributor must keep.
 
-## Storefront (`src/`)
+## Storefront (`projects/storefront/`)
 
 - Angular 20, standalone components, inline `template:` strings, signals for state, `ChangeDetectionStrategy.OnPush`
-  on presentational components. Routes are lazy `loadComponent` entries in `src/app/app.routes.ts`.
-- Tailwind CSS **v4**. `src/styles.css` imports Tailwind, loads `tailwind.config.js` via `@config`, and defines the
+  on presentational components. Routes are lazy `loadComponent` entries in `projects/storefront/src/app/app.routes.ts`.
+- Tailwind CSS **v4**. `projects/storefront/src/styles.css` imports Tailwind, loads `projects/storefront/tailwind.config.js` via `@config`, and defines the
   shared classes. There is no `@tailwind base/components/utilities` and no PostCSS `tailwindcss` plugin; the
   `.postcssrc.json` uses `@tailwindcss/postcss`.
 - Design language: `DESIGN.md` (Apple-style canvases, ink text, hairlines, pill buttons) with `#D4AF37` gold as the
@@ -17,9 +17,9 @@ Read `README.md` first for the layout. This file records the conventions an agen
   `<section>` roots and never add their own header offset.
 - Colours: use the hex tokens already in use (`#1d1d1f` ink, `#6e6e73`/`#7a7a7a` muted, `#e0e0e0` hairline,
   `#f5f5f7` parchment, `#fafafc` pearl, `#1c1c1e` dark tile). Legacy `gold-*` / `diamond-*` scales still resolve
-  (they map onto the same ramp) but new code should use the hex tokens or the named tokens in `tailwind.config.js`.
-- API base URL comes from `environment.apiUrl`; HTTP calls go through the services in `src/app/services` and the
-  interceptors in `src/app/interceptors`. Do not read `window`/`document` without a platform check: the app is SSR.
+  (they map onto the same ramp) but new code should use the hex tokens or the named tokens in `projects/storefront/tailwind.config.js`.
+- API base URL comes from `environment.apiUrl`; HTTP calls go through the services in `projects/storefront/src/app/services` and the
+  interceptors in `projects/storefront/src/app/interceptors`. Do not read `window`/`document` without a platform check: the app is SSR.
 - The repository is public. Never commit secrets; `.env*` files are ignored for that reason.
 
 ## ERP (`projects/erp-backend`, `projects/erp-frontend`)
@@ -38,8 +38,8 @@ Read `README.md` first for the layout. This file records the conventions an agen
 ## Checks before finishing
 
 ```bash
-npx tsc --noEmit -p tsconfig.app.json                      # storefront types
-npx ng build fusion-angular-tailwind-starter --configuration production
+npx tsc --noEmit -p projects/storefront/tsconfig.app.json  # storefront types
+npx ng build storefront --configuration production
 npx ng build admin --configuration production               # when the admin changed
 (cd projects/erp-backend && python -m pytest -q)            # when the ERP backend changed
 ```

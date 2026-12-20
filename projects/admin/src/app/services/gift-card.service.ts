@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { Page } from '../core/page';
 
 export type GiftCardStatus = 'PENDING_PAYMENT' | 'ACTIVE' | 'DEPLETED' | 'DISABLED';
 
@@ -22,15 +23,6 @@ export interface GiftCard {
   /** Present on admin-issued cards; not part of the public DTO. */
   purchaserEmail?: string | null;
   issuedBy?: string | null;
-}
-
-/** Spring `Page<T>` envelope, as returned by the admin list endpoint. */
-export interface Page<T> {
-  content: T[];
-  totalElements: number;
-  totalPages: number;
-  number: number;
-  size: number;
 }
 
 export interface IssueGiftCardRequest {

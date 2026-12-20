@@ -1,0 +1,168 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+@source "./app";
+@plugin "@tailwindcss/typography";
+
+/*
+ * Storefront design system (see DESIGN.md).
+ * Photography-first, one action colour (champagne gold), ink text on white and
+ * parchment canvases, hairline borders, pill buttons, no decorative shadows.
+ * Fonts are loaded once from index.html.
+ */
+
+/* ---------- Base ---------- */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  @apply bg-white text-ink font-sans antialiased;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+a,
+button {
+  @apply transition-colors duration-200;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  @apply font-display font-semibold text-ink;
+  letter-spacing: -0.02em;
+}
+
+h1 { @apply text-5xl md:text-6xl; }
+h2 { @apply text-4xl md:text-5xl; }
+h3 { @apply text-2xl md:text-3xl; }
+h4 { @apply text-xl md:text-2xl; }
+h5 { @apply text-lg md:text-xl; }
+h6 { @apply text-base md:text-lg; }
+
+p {
+  @apply leading-relaxed;
+}
+
+/* Keyboard focus ring: the single focus signal in the system */
+:focus-visible {
+  outline: 2px solid #D4AF37;
+  outline-offset: 2px;
+}
+
+/* ---------- Typography helpers ---------- */
+.label-caps {
+  @apply font-sans text-xs font-medium uppercase tracking-[0.15em] text-ink-muted-48;
+}
+
+/* ---------- Buttons ---------- */
+/* Primary action: gold pill (Apple button-primary grammar) */
+.btn-apple-pill {
+  @apply inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#D4AF37] hover:bg-[#B5952F] text-black font-sans font-medium text-[15px] rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+}
+
+/* Secondary action: gold ghost pill */
+.btn-apple-pill-secondary {
+  @apply inline-flex items-center justify-center gap-2 px-6 py-3 bg-transparent border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10 font-sans font-medium text-[15px] rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+}
+
+/* Quiet action: hairline pill */
+.btn-outline {
+  @apply inline-flex items-center justify-center gap-2 px-6 py-3 bg-white border border-hairline text-ink hover:border-ink font-sans font-medium text-[15px] rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+}
+
+/* Text action */
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2 text-[#D4AF37] hover:text-[#B5952F] font-sans font-medium text-[15px] rounded-full transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+/* Dark utility rect (Apple button-dark-utility grammar) */
+.btn-apple-dark {
+  @apply inline-flex items-center justify-center px-4 py-2 bg-[#1d1d1f] hover:bg-[#333336] text-white font-sans text-xs font-medium rounded-lg transition-all duration-200 active:scale-[0.95];
+}
+
+/* Press micro-interaction for icon buttons and chips */
+.active-press {
+  @apply transition-transform duration-150 active:scale-[0.95];
+}
+
+/* ---------- Inputs ---------- */
+.input-field {
+  @apply w-full px-4 py-3 bg-white border border-hairline rounded-[12px] text-ink text-[15px] focus:outline-none focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20 transition-all duration-200 disabled:bg-[#f5f5f7] disabled:text-ink-muted-48;
+}
+
+.input-field::placeholder {
+  @apply text-ink-muted-48;
+}
+
+/* ---------- Cards & surfaces ---------- */
+.card,
+.store-utility-card {
+  @apply bg-white border border-hairline rounded-[18px] p-6 transition-colors duration-300 relative;
+}
+
+.store-utility-card {
+  @apply flex flex-col justify-between hover:border-[#D4AF37]/40;
+}
+
+.card-hover {
+  @apply cursor-pointer hover:border-[#D4AF37]/40 transition-colors duration-300;
+}
+
+/* Frosted sub-nav strip */
+.sub-nav-frosted {
+  @apply bg-[#f5f5f7]/85 backdrop-blur-xl border-b border-[#e0e0e0]/60;
+}
+
+/* The one drop shadow in the system: product imagery resting on a surface */
+.product-surface-shadow {
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.22), 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- Badges ---------- */
+.badge {
+  @apply inline-flex items-center px-3 py-1 font-sans text-[11px] font-medium tracking-wide rounded-full bg-[#f5f5f7] border border-hairline text-ink-muted-80;
+}
+
+/* ---------- Loading ---------- */
+.skeleton {
+  @apply bg-[#f5f5f7] rounded-[12px];
+  background-image: linear-gradient(90deg, #f5f5f7 0%, #ffffff 50%, #f5f5f7 100%);
+  background-size: 1000px 100%;
+  animation: loading 2s infinite;
+}
+
+@keyframes loading {
+  0% { background-position: 1000px 0; }
+  100% { background-position: -1000px 0; }
+}
+
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+
+/* ---------- Scrollbars ---------- */
+::-webkit-scrollbar { @apply w-1.5 h-1.5; }
+::-webkit-scrollbar-track { @apply bg-transparent; }
+::-webkit-scrollbar-thumb { @apply bg-hairline rounded-full hover:bg-ink-muted-48; }
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #e0e0e0 transparent;
+}
+
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- Motion preferences ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  html { scroll-behavior: auto; }
+}

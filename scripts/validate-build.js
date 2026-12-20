@@ -3,7 +3,7 @@ const path = require('path');
 
 console.log('🔍 Validating Angular SSR build output...\n');
 
-const buildPath = path.join(__dirname, '../dist/fusion-angular-tailwind-starter');
+const buildPath = path.join(__dirname, '../dist/storefront');
 const serverPath = path.join(buildPath, 'server');
 const browserPath = path.join(buildPath, 'browser');
 
@@ -74,7 +74,7 @@ if (hasErrors) {
   console.error('\nPossible solutions:');
   console.error('1. Ensure "@angular/build:application" builder is used in angular.json');
   console.error('2. Check that "ssr" configuration is present in angular.json build options');
-  console.error('3. Verify that src/server.ts exists');
+  console.error('3. Verify that projects/storefront/src/server.ts exists');
   console.error('4. Check for build errors in the Angular CLI output above');
   process.exit(1);
 } else {

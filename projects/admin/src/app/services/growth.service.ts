@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { Page } from '../core/page';
 
 export const LEAD_STAGES = ['NEW', 'CONTACTED', 'REPLIED', 'QUALIFIED', 'QUOTED', 'WON', 'LOST', 'DO_NOT_CONTACT'] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number];
@@ -84,11 +85,6 @@ export interface SocialQueueStatus {
   counts: Record<SocialStatus, number>;
 }
 
-interface Page<T> {
-  content: T[];
-  totalElements: number;
-}
-
 /** Leads and the social queue (AdminLeadController, AdminSocialController). */
 @Injectable({ providedIn: 'root' })
 export class GrowthService {
@@ -117,10 +113,6 @@ export class GrowthService {
 
   moveLead(id: string, stage: LeadStage, note?: string, nextFollowUpAt?: string | null): Observable<Lead> {
     return this.http.post<Lead>(`${this.leadsUrl}/${id}/stage`, { stage, note, nextFollowUpAt });
-  }
-
-  deleteLead(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.leadsUrl}/${id}`);
   }
 
   posts(status: SocialStatus | '', channel: SocialChannel | '', page = 0): Observable<Page<SocialPost>> {

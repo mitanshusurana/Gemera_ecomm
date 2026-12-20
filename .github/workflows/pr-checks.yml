@@ -38,7 +38,7 @@ jobs:
           - name: storefront
             dir: .
             install: npm ci --legacy-peer-deps
-            cmd: npx tsc --noEmit -p tsconfig.app.json
+            cmd: npx tsc --noEmit -p projects/storefront/tsconfig.app.json
           - name: admin
             dir: .
             install: npm ci --legacy-peer-deps
@@ -69,8 +69,8 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
-          context: ./backend
-          file: ./backend/Dockerfile
+          context: ./projects/store-api
+          file: ./projects/store-api/Dockerfile
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max

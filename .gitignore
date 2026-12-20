@@ -42,13 +42,13 @@ testem.log
 Thumbs.db
 
 # Backend
-backend/.gradle/
-backend/build/
-backend/out/
-backend/bin/
-backend/.settings/
-backend/.classpath
-backend/.project
+projects/store-api/.gradle/
+projects/store-api/build/
+projects/store-api/out/
+projects/store-api/bin/
+projects/store-api/.settings/
+projects/store-api/.classpath
+projects/store-api/.project
 # Environment / secrets - ignore ALL variants, keep only examples
 .env
 .env.*
@@ -61,7 +61,7 @@ backend_logs.txt
 test_bcrypt.js
 test_login.js
 *.log
-backend/backend_server.log
+projects/store-api/backend_server.log
 *.log
 
 # Local Claude Code session files

@@ -14,8 +14,7 @@ dist
 .git
 .github
 *.log
-backend/build
-backend/.gradle
+projects/store-api
 
 # The ERP has its own build contexts (projects/erp-*/Dockerfile); its node_modules,
 # .next and .venv were being shipped into the storefront/admin build context (~800MB).

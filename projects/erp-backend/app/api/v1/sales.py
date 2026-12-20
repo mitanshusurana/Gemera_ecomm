@@ -1507,13 +1507,8 @@ async def delete_sales_invoice(
 
 # ─── GSTR-1 Table 6A feed ────────────────────────────────────────────────────
 #
-# TODO(gst.py owner): wire ``export_invoices_for_period`` into
-# ``export_gstr1_json`` in app/api/v1/gst.py as the ``exp`` section of the
-# GSTR-1 JSON (and an "Exports (Table 6A)" sheet in the Excel export). This
-# module may not edit gst.py; the helper returns the section ready to drop in:
-#
-#     from app.api.v1.sales import export_invoices_for_period
-#     gstr1["exp"] = await export_invoices_for_period(db, company_id, period)
+# ``export_gstr1_json`` in app/api/v1/gst.py uses this as the ``exp`` section
+# of the GSTR-1 JSON.
 #
 async def export_invoices_for_period(db: AsyncSession, company_id, period: str) -> list[dict]:
     """GSTR-1 ``exp`` section (Table 6A) for one return period, GSTN JSON shape.
