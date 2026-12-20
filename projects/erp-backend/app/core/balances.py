@@ -40,9 +40,6 @@ FAIL = "fail"
 # (an on-account balance, a count of opening journals).
 INFO = "info"
 
-# SQL fragment every cumulative reader appends to its journal filter.
-POSTED_NOT_OPENING = "je.status = 'Posted' AND je.entry_type <> 'Opening'"
-
 
 def signed_opening(row: Mapping[str, Any]) -> Decimal:
     """accounts.opening_balance as a signed (debit-positive) Decimal.

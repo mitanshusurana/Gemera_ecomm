@@ -1,26 +1,15 @@
 {
-  "name": "fusion-angular-tailwind-starter",
+  "name": "storefront",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "build:prod": "ng build --configuration production",
-    "build:prod:ssr": "ng build --configuration production && npm run build:validate",
+    "start": "ng serve storefront",
+    "build": "ng build storefront",
+    "build:prod": "ng build storefront --configuration production",
+    "build:prod:ssr": "ng build storefront --configuration production && npm run build:validate",
     "build:validate": "node scripts/validate-build.js",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "serve:ssr:fusion-angular-tailwind-starter": "node dist/fusion-angular-tailwind-starter/server/server.mjs"
-  },
-  "prettier": {
-    "overrides": [
-      {
-        "files": "*.html",
-        "options": {
-          "parser": "angular"
-        }
-      }
-    ]
+    "watch": "ng build storefront --watch --configuration development",
+    "serve:ssr:storefront": "node dist/storefront/server/server.mjs"
   },
   "private": true,
   "dependencies": {
@@ -48,15 +37,8 @@
     "@tailwindcss/postcss": "^4.2.0",
     "@tailwindcss/typography": "^0.5.16",
     "@types/express": "^5.0.1",
-    "@types/jasmine": "^6.0.0",
     "@types/node": "^20.17.19",
     "autoprefixer": "^10.4.24",
-    "jasmine-core": "^6.1.0",
-    "karma": "^6.4.4",
-    "karma-chrome-launcher": "^3.2.0",
-    "karma-coverage": "^2.2.1",
-    "karma-jasmine": "^5.1.0",
-    "karma-jasmine-html-reporter": "^2.2.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.2.0",
     "typescript": "~5.8.2"

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { Page } from '../core/page';
 
 /**
  * Client for /api/v1/admin/stock (per-store stock, transfers, stock takes) and
@@ -9,14 +10,6 @@ import { environment } from '../../environments/environment';
  * anywhere means the warehouse, i.e. `Product.stock`, the quantity the
  * storefront sells from.
  */
-
-export interface SpringPage<T> {
-  content: T[];
-  totalElements: number;
-  totalPages: number;
-  number: number;
-  size: number;
-}
 
 export interface StoreQuantity {
   storeId: string;
@@ -210,19 +203,19 @@ export class StockService {
   }
 
   /** Rows at a location: `storeId` null for the warehouse. */
-  getRows(storeId: string | null, search = '', page = 0, size = 50): Observable<SpringPage<StockRow>> {
+  getRows(storeId: string | null, search = '', page = 0, size = 50): Observable<Page<StockRow>> {
     let params = new HttpParams().set('page', String(page)).set('size', String(size));
     if (search) params = params.set('search', search);
     const url = storeId ? `${this.base}/stores/${storeId}` : `${this.base}/warehouse`;
-    return this.http.get<SpringPage<StockRow>>(url, { params });
+    return this.http.get<Page<StockRow>>(url, { params });
   }
 
   // ----- Transfers -----
 
-  listTransfers(status = '', page = 0, size = 20): Observable<SpringPage<StockTransfer>> {
+  listTransfers(status = '', page = 0, size = 20): Observable<Page<StockTransfer>> {
     let params = new HttpParams().set('page', String(page)).set('size', String(size));
     if (status) params = params.set('status', status);
-    return this.http.get<SpringPage<StockTransfer>>(`${this.base}/transfers`, { params });
+    return this.http.get<Page<StockTransfer>>(`${this.base}/transfers`, { params });
   }
 
   getTransfer(id: string): Observable<StockTransfer> {
@@ -247,10 +240,10 @@ export class StockService {
 
   // ----- Stock takes -----
 
-  listTakes(status = '', page = 0, size = 20): Observable<SpringPage<StockTake>> {
+  listTakes(status = '', page = 0, size = 20): Observable<Page<StockTake>> {
     let params = new HttpParams().set('page', String(page)).set('size', String(size));
     if (status) params = params.set('status', status);
-    return this.http.get<SpringPage<StockTake>>(`${this.base}/takes`, { params });
+    return this.http.get<Page<StockTake>>(`${this.base}/takes`, { params });
   }
 
   getTake(id: string): Observable<StockTake> {

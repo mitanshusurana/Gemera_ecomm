@@ -182,7 +182,7 @@ Request: `GET /api/v1/admin/repairs/29a8b5c6-bde7-4f8e-8416-e653c9303826/invoice
  "detail":"Error generating invoice PDF","instance":"/api/v1/admin/repairs/.../invoice.pdf"}
 ```
 
-Believed cause: `backend/src/main/java/com/jewelry/backend/controller/AdminRepairController.java:139-151`
+Believed cause: `projects/store-api/src/main/java/com/jewelry/backend/controller/AdminRepairController.java:139-151`
 and `RepairController.java:109-122` call `invoiceService.ensureServiceInvoice(job)` (its own
 `@Transactional`, `InvoiceService.java:242`) and then `invoiceService.renderPdf(invoice)` **outside any
 transaction**. The invoice already exists by then (it is issued after commit of the DELIVERED / paid
@@ -205,7 +205,7 @@ HTTP 422: {"detail":[{"type":"string_too_long","loc":["body","external_ref"],
  "msg":"String should have at most 40 characters","input":"TRS-dc172b7a-fec5-44d4-b3d7-a3a8a71b6a7e-4","ctx":{"max_length":40}}]}
 ```
 
-Cause: `backend/src/main/java/com/jewelry/backend/service/ErpSyncService.java:689` builds
+Cause: `projects/store-api/src/main/java/com/jewelry/backend/service/ErpSyncService.java:689` builds
 `external_ref = "TRS-" + accountId (36-char UUID) + "-" + installmentNumber` (42+ characters), while
 `projects/erp-backend/app/api/v1/integrations.py:191` declares `BridgeAdvance.external_ref` with
 `max_length=40`. There is no admin push for ADVANCE events (`syncNow` only handles SALE and

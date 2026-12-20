@@ -26,7 +26,7 @@ services:
 
   backend:
     build:
-      context: ./backend
+      context: ./projects/store-api
       dockerfile: Dockerfile
     container_name: jewelry-backend-local
     restart: unless-stopped

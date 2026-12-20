@@ -445,14 +445,6 @@ export class ProductAddComponent implements OnInit {
     return isIdolBranch(this.selectedCategoryChain);
   }
 
-  get showJewelryFields(): boolean {
-    return this.visibleSections.has('JEWELLERY_DETAILS');
-  }
-
-  get showGemstoneFields(): boolean {
-    return this.visibleSections.has('LOOSE_GEMSTONE_DETAILS');
-  }
-
   has(section: FormSection): boolean {
     return this.visibleSections.has(section);
   }

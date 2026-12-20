@@ -1,8 +1,7 @@
 #!/bin/sh
 
-# Replace placeholders in the Angular SSR browser distribution files
-# This script is optional if environment variables are handled at build time
-# Uncomment the sections below if you need runtime environment substitution
+# Replace the PLACEHOLDER_* values in the built storefront with this container's
+# environment variables. The image runs it on every start.
 
 # TARGET_DIR is the path to the distribution
 # We use the parent dist folder so it applies to both browser and server builds for SSR

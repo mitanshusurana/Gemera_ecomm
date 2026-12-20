@@ -3,45 +3,45 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "fusion-angular-tailwind-starter": {
+    "storefront": {
       "projectType": "application",
       "schematics": {},
-      "root": "",
-      "sourceRoot": "src",
+      "root": "projects/storefront",
+      "sourceRoot": "projects/storefront/src",
       "prefix": "app",
       "architect": {
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "outputPath": "dist/fusion-angular-tailwind-starter",
-            "index": "src/index.html",
-            "browser": "src/main.ts",
+            "outputPath": "dist/storefront",
+            "index": "projects/storefront/src/index.html",
+            "browser": "projects/storefront/src/main.ts",
             "polyfills": [
               "zone.js"
             ],
-            "tsConfig": "tsconfig.app.json",
+            "tsConfig": "projects/storefront/tsconfig.app.json",
             "assets": [
               {
                 "glob": "**/*",
-                "input": "public"
+                "input": "projects/storefront/public"
               }
             ],
             "styles": [
-              "src/styles.css"
+              "projects/storefront/src/styles.css"
             ],
             "scripts": [],
-            "server": "src/main.server.ts",
+            "server": "projects/storefront/src/main.server.ts",
             "prerender": false,
             "ssr": {
-              "entry": "src/server.ts"
+              "entry": "projects/storefront/src/server.ts"
             }
           },
           "configurations": {
             "production": {
               "fileReplacements": [
                 {
-                  "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.prod.ts"
+                  "replace": "projects/storefront/src/environments/environment.ts",
+                  "with": "projects/storefront/src/environments/environment.prod.ts"
                 }
               ],
               "budgets": [
@@ -75,36 +75,13 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "fusion-angular-tailwind-starter:build:production"
+              "buildTarget": "storefront:build:production"
             },
             "development": {
-              "buildTarget": "fusion-angular-tailwind-starter:build:development"
+              "buildTarget": "storefront:build:development"
             }
           },
           "defaultConfiguration": "development"
-        },
-        "extract-i18n": {
-          "builder": "@angular/build:extract-i18n"
-        },
-        "test": {
-          "builder": "@angular/build:karma",
-          "options": {
-            "polyfills": [
-              "zone.js",
-              "zone.js/testing"
-            ],
-            "tsConfig": "tsconfig.spec.json",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "public"
-              }
-            ],
-            "styles": [
-              "src/styles.css"
-            ],
-            "scripts": []
-          }
         }
       }
     },
@@ -185,29 +162,6 @@
             }
           },
           "defaultConfiguration": "development"
-        },
-        "extract-i18n": {
-          "builder": "@angular/build:extract-i18n"
-        },
-        "test": {
-          "builder": "@angular/build:karma",
-          "options": {
-            "polyfills": [
-              "zone.js",
-              "zone.js/testing"
-            ],
-            "tsConfig": "projects/admin/tsconfig.spec.json",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "projects/admin/public"
-              }
-            ],
-            "styles": [
-              "projects/admin/src/styles.css"
-            ],
-            "scripts": []
-          }
         }
       }
     }

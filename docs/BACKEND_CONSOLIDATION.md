@@ -54,7 +54,7 @@ Each phase ships behind the existing API contract, so the storefront and admin d
    invoices, returns → loyalty, Treasure, gift cards → appointments, repairs, RFQ, exchange → notifications →
    analytics and admin. The Java tests for each module are rewritten as pytest contract tests first, run against the
    Java service to prove they describe it, and then against the Python port.
-4. **Retire the JVM.** Remove `backend/`, its image and its CI job; reclaim ~520 MB on the core VM.
+4. **Retire the JVM.** Remove `projects/store-api/`, its image and its CI job; reclaim ~520 MB on the core VM.
 
 Estimate: phase 1 about a week, phase 2 a few days, phase 3 is the bulk (roughly one module a week, with the
 checkout/payments module done last of the risky ones and with a real Razorpay test), phase 4 a day.

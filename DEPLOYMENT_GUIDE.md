@@ -107,7 +107,7 @@ credit note and the refund payment. Configuration:
 
 | Where | Variable | Value |
 |---|---|---|
-| `.env.backend` | `ERP_BASE_URL` | The ERP API origin as seen from the Core VM, e.g. `http://127.0.0.1:8010` |
+| `.env.backend` | `ERP_BASE_URL` | The ERP's public address on the Edge VM, `https://<ERP_HOST>` (use `http://127.0.0.1:8010` only when both run on one host) |
 | `.env.backend` | `ERP_API_KEY` | A long random secret |
 | `.env.erp` | `ECOMMERCE_API_KEY` | The same secret |
 | `.env.erp` | `ECOMMERCE_SETTLEMENT_ACCOUNT_CODE` | Ledger code of the bank account Razorpay settles into (default `BNK-001`) |
@@ -153,7 +153,7 @@ docker compose -f docker-compose.erp.yml --env-file .env.erp pull && docker comp
 
 ## 5. Local development
 
-Without Docker: `npm start` (storefront on 4200), `npx ng serve admin` (admin), and the API from `backend/` with Gradle
+Without Docker: `npm start` (storefront on 4200), `npx ng serve admin` (admin), and the API from `projects/store-api/` with Gradle
 (`./gradlew bootRun`) pointing at a local PostgreSQL through the same environment variables.
 
 With Docker: `cp .env.local.example .env.local`, then `docker compose -f docker-compose.local.yml up --build`.
