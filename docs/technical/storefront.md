@@ -187,6 +187,11 @@ Session state: `AuthService` stores the access token under `authToken` and the r
 - It sets the engine's `allowedHosts` from `NG_ALLOWED_HOSTS` before Angular is imported. `localhost` and
   `127.0.0.1` are always allowed for the container health check. A request for any other host is not
   server-rendered.
+- The engine is created with `trustProxyHeaders` naming `x-forwarded-for`, `x-forwarded-host` and
+  `x-forwarded-proto`, the three headers the reverse proxy adds. Angular SSR answers a request that carries any
+  other `X-Forwarded-*` header with the empty client-side shell, so a proxy that adds more headers needs them
+  listed here. To check a deployment: `curl -s https://<host>/ | wc -c` should be well over 100 KB; about 15 KB
+  means the shell was served.
 - [app.routes.server.ts](../../projects/storefront/src/app/app.routes.server.ts) renders every route on the
   server (`RenderMode.Server`); nothing is prerendered at build time.
 - Code that touches `window`, `document` or `localStorage` must check the platform first
