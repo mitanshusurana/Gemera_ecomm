@@ -19,7 +19,7 @@ import { SeoService } from '../services/seo.service';
             Crafting Legacy in Fine Jewelry.
           </h1>
           <p class="text-lg text-[#7a7a7a] mt-4 max-w-2xl mx-auto font-sans">
-            Dedicated to master craftsmanship, certified natural gems, and timeless design since 1985.
+            Dedicated to master craftsmanship, natural gems, and timeless design since 1985.
           </p>
         </div>
       </section>
@@ -35,7 +35,7 @@ import { SeoService } from '../services/seo.service';
               Founded in 1985, Caratloop was established with a singular directive: to acquire the world's most exceptional conflict-free gemstones and transform them into heirloom solitaires.
             </p>
             <p class="text-sm text-[#7a7a7a] leading-relaxed">
-              Every ring, pendant, and bracelet is crafted in solid 18K Gold or Platinum and accompanied by independent GIA laboratory certifications.
+              Every ring, pendant, and bracelet is crafted in solid 18K Gold or Platinum, and we can arrange any lab certification you need.
             </p>
           </div>
 
@@ -67,8 +67,8 @@ import { SeoService } from '../services/seo.service';
             <div class="w-12 h-12 mx-auto text-[#D4AF37] mb-4">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-full h-full"><path stroke-linecap="round" stroke-linejoin="round" d="M6 3h12l4 6-10 12L2 9l4-6zM2 9h20M12 21L7.5 9 12 3l4.5 6L12 21z" /></svg>
             </div>
-            <h3 class="font-sans font-semibold text-lg text-[#1d1d1f] mb-2">GIA / IGI Certified</h3>
-            <p class="text-xs text-[#7a7a7a] leading-relaxed">Individually hallmarked and accompanied by world-recognized gemological reports.</p>
+            <h3 class="font-sans font-semibold text-lg text-[#1d1d1f] mb-2">Certification on request</h3>
+            <p class="text-xs text-[#7a7a7a] leading-relaxed">Tell us which laboratory you trust and we will arrange its report for your stone.</p>
           </article>
 
           <article class="store-utility-card text-center p-8">
@@ -105,8 +105,8 @@ export class AboutComponent implements OnInit {
       "@context": "https://schema.org",
       "@type": "Organization",
       "name": "Caratloop",
-      "url": "https://www.caratloop.com",
-      "logo": "https://www.caratloop.com/logo.svg",
+      "url": this.seoService.siteOrigin(),
+      "logo": `${this.seoService.siteOrigin()}/logo.png`,
       "description": "Crafting eternal beauty with ethically sourced gemstones and master artisanship.",
       "foundingDate": "1985"
     };

@@ -55,7 +55,7 @@ const EMPTY_FACETS: ProductFacets = {
             Fine Jewels & Gemstones.
           </h1>
           <p class="font-sans text-base md:text-lg text-[#7a7a7a] font-normal max-w-xl mx-auto">
-            Certified ethical diamonds, 18K solid gold, and hand-selected natural gems.
+            Diamonds, 18K solid gold, and hand-selected natural gems.
           </p>
         </div>
       </section>
@@ -542,6 +542,11 @@ const EMPTY_FACETS: ProductFacets = {
         </div>
       </div>
 
+      <!-- Compare tray: shown once a product has been added, so the compare page can be opened -->
+      <a *ngIf="compareService.compareList().length > 0" routerLink="/compare"
+         class="btn-apple-pill fixed bottom-4 left-4 md:bottom-6 md:left-6 z-40 text-xs !py-2.5 !px-5">
+        Compare ({{ compareService.compareList().length }})
+      </a>
     </div>
   `,
 })
@@ -550,7 +555,7 @@ export class ProductsComponent implements OnInit {
   private cartService = inject(CartService);
   private authService = inject(AuthService);
   private activatedRoute = inject(ActivatedRoute);
-  private compareService = inject(CompareService);
+  readonly compareService = inject(CompareService);
   private toastService = inject(ToastService);
   private seoService = inject(SeoService);
   private destroyRef = inject(DestroyRef);
@@ -875,7 +880,6 @@ export class ProductsComponent implements OnInit {
       event.preventDefault();
       event.stopPropagation();
       this.compareService.addToCompare(product);
-      this.toastService.show('Added to comparison', 'info');
   }
 
   goToPage(page: number): void {

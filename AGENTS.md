@@ -47,6 +47,15 @@ npx ng build admin --configuration production               # when the admin cha
 The storefront build prints one Beasties warning ("1 rules skipped due to selector errors"); it is a critical-CSS
 inlining notice, not a build failure.
 
+## Documentation
+
+`docs/README.md` indexes the business, technical and database documents. When a change adds or removes a route,
+endpoint, permission, setting or feature, update the matching table under `docs/technical` or `docs/business` in the
+same pull request. The database documents are generated: after changing a JPA entity run
+`python scripts/docs/store_db.py`, after adding an ERP migration run `python scripts/docs/erp_db.py`, and commit the
+result. Customer-facing text never says a stone is certified unless that product carries a certificate; the house
+line is "We can arrange any lab certification you need."
+
 ## Git hygiene
 
 This working tree often carries unrelated in-progress changes (backend Gradle files, compose files). Stage files

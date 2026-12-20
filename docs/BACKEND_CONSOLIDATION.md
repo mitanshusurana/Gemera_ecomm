@@ -4,7 +4,7 @@ Status: **proposal**, written 2026-12-19. Nothing here is implemented yet; each 
 
 ## Where we are
 
-| | Store API (`backend/`) | ERP API (`projects/erp-backend/`) |
+| | Store API (`projects/store-api/`) | ERP API (`projects/erp-backend/`) |
 |---|---|---|
 | Stack | Spring Boot (Java), JPA/Hibernate | FastAPI, async SQLAlchemy, raw SQL |
 | Size | ~31.7k lines, 41 controllers, ~240 endpoints, 8 scheduled jobs | ~26.8k lines, ~187 endpoints |

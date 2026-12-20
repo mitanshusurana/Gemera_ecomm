@@ -2,10 +2,12 @@ package com.jewelry.backend.service;
 
 import com.jewelry.backend.entity.Cart;
 import com.jewelry.backend.entity.CartItem;
+import com.jewelry.backend.entity.Category;
 import com.jewelry.backend.entity.Coupon;
 import com.jewelry.backend.entity.Product;
 import com.jewelry.backend.entity.User;
 import com.jewelry.backend.repository.CartRepository;
+import com.jewelry.backend.repository.CategoryRepository;
 import com.jewelry.backend.repository.CouponRepository;
 import com.jewelry.backend.repository.GlobalSettingRepository;
 import com.jewelry.backend.repository.UserRepository;
@@ -16,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,6 +41,7 @@ class CartServiceTest {
 
     private CartService service;
     private CouponRepository couponRepository;
+    private CategoryRepository categoryRepository;
     private Cart cart;
 
     @BeforeEach
@@ -68,6 +72,10 @@ class CartServiceTest {
         service.globalSettingRepository = settings;
         service.couponRepository = couponRepository;
         service.giftCardService = mock(GiftCardService.class);
+        categoryRepository = mock(CategoryRepository.class);
+        ProductRulesService rules = new ProductRulesService();
+        rules.categoryRepository = categoryRepository;
+        service.productRulesService = rules;
         ReflectionTestUtils.setField(service, "shippingThreshold", new BigDecimal("1000"));
         ReflectionTestUtils.setField(service, "standardShippingFee", new BigDecimal("50"));
         ReflectionTestUtils.setField(service, "giftWrapFee", new BigDecimal("5"));
@@ -117,6 +125,19 @@ class CartServiceTest {
         assertThat(result.getShipping()).isEqualByComparingTo("50");
         assertThat(result.getTax()).isEqualByComparingTo("18.00");
         assertThat(result.getTotal()).isEqualByComparingTo("673.00"); // 600 + 18 + 50 + 5
+    }
+
+    @Test
+    void aStoneInItsRealCategoryIsTaxedAtTheGemstoneRate() {
+        Category rubies = new Category();
+        rubies.setName("precious-ruby");
+        rubies.setItemType(ProductRulesService.LOOSE_GEMSTONE);
+        when(categoryRepository.findByNameIgnoreCase("precious-ruby")).thenReturn(List.of(rubies));
+
+        item("precious-ruby", "20000", 1);
+        Cart result = service.updateCartOptions(EMAIL, false);
+
+        assertThat(result.getTax()).as("0.25%, not the 3% default").isEqualByComparingTo("50.00");
     }
 
     // ---- coupon rules ----------------------------------------------------------

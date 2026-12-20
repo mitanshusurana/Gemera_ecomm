@@ -314,9 +314,9 @@ interface SimulatorShape {
             <!-- Step 2 -->
             <div class="bg-[#2c2c2e] p-8 rounded-[20px] border border-white/10 relative">
               <span class="font-mono text-3xl text-[#D4AF37] font-semibold block mb-4">02</span>
-              <h3 class="font-display font-semibold text-xl text-white mb-2">Certified Gemstone</h3>
+              <h3 class="font-display font-semibold text-xl text-white mb-2">Your Gemstone</h3>
               <p class="text-xs text-[#a1a1a6] leading-relaxed">
-                Hand-select ethical diamonds and natural gemstones graded by GIA, IGI, and GRS gemological laboratories.
+                Hand-select a diamond or natural gemstone. We can arrange any lab certification you need.
               </p>
             </div>
 
@@ -433,8 +433,8 @@ export class HomeComponent implements OnInit {
   ngOnInit() {
     this.seoService.updateTags({
       title: 'Caratloop | Fine Jewelry & Solitaire Atelier',
-      description: 'Handcrafted fine jewelry, certified conflict-free solitaires, and 18K solid gold creations. Explore curated collections.',
-      url: 'https://www.caratloop.com'
+      description: 'Handcrafted fine jewelry, natural gemstones, solitaires, and 18K solid gold creations. Explore curated collections.',
+      url: this.seoService.siteOrigin()
     });
 
     // Admin-flagged featured products; fall back to the newest arrivals when

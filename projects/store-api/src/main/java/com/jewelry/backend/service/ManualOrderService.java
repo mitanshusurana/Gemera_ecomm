@@ -93,8 +93,7 @@ public class ManualOrderService {
             }
             BigDecimal value = money(line.unitPrice()).multiply(BigDecimal.valueOf(line.quantity()));
             subtotal = subtotal.add(value);
-            String category = line.product() == null ? null : line.product().getCategory();
-            tax = tax.add(value.multiply(cartService.taxRateFor(category)));
+            tax = tax.add(value.multiply(cartService.taxRateFor(line.product())));
         }
         subtotal = money(subtotal);
         tax = money(tax);

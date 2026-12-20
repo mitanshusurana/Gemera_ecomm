@@ -51,7 +51,7 @@ import { environment } from "../../environments/environment";
           <div class="col-span-2 md:col-span-4 lg:col-span-1">
             <img ngSrc="/logo-with-name.png" alt="Caratloop" class="h-8 w-auto object-contain mb-4" width="65" height="32" />
             <p class="text-xs text-[#7a7a7a] leading-relaxed max-w-xs">
-              Reverent craftsmanship meets modern luxury. Certified ethical diamonds and 18K solid gold.
+              Reverent craftsmanship meets modern luxury. Natural gemstones, diamonds and 18K solid gold.
             </p>
           </div>
 
@@ -63,7 +63,7 @@ import { environment } from "../../environments/environment";
               <li><a routerLink="/products" [queryParams]="{category: 'necklaces'}" class="hover:text-[#D4AF37] transition-colors">Necklaces</a></li>
               <li><a routerLink="/products" [queryParams]="{category: 'earrings'}" class="hover:text-[#D4AF37] transition-colors">Earrings</a></li>
               <li><a routerLink="/products" [queryParams]="{category: 'bracelets'}" class="hover:text-[#D4AF37] transition-colors">Bracelets</a></li>
-              <li><a routerLink="/products" [queryParams]="{category: 'diamonds'}" class="hover:text-[#D4AF37] transition-colors">Certified Diamonds</a></li>
+              <li><a routerLink="/products" [queryParams]="{category: 'diamonds'}" class="hover:text-[#D4AF37] transition-colors">Diamonds</a></li>
             </ul>
           </div>
 
@@ -84,10 +84,12 @@ import { environment } from "../../environments/environment";
           <div>
             <h4 class="font-semibold text-xs text-[#1d1d1f] uppercase tracking-wider mb-4">Customer Care</h4>
             <ul class="space-y-1 text-sm text-[#333333] leading-[2.2]">
+              <li><a routerLink="/about" class="hover:text-[#D4AF37] transition-colors">About Caratloop</a></li>
               <li><a routerLink="/contact" class="hover:text-[#D4AF37] transition-colors">Contact Concierge</a></li>
               <li><a routerLink="/appointments" class="hover:text-[#D4AF37] transition-colors">Book an Appointment</a></li>
               <li><a routerLink="/returns" class="hover:text-[#D4AF37] transition-colors">Shipping &amp; Returns</a></li>
               <li><a routerLink="/track-order" class="hover:text-[#D4AF37] transition-colors">Track Your Order</a></li>
+              <li><a routerLink="/wishlist" class="hover:text-[#D4AF37] transition-colors">Your Wishlist</a></li>
               <li><a routerLink="/verify-certificate" class="hover:text-[#D4AF37] transition-colors">Verify Gem Certificate</a></li>
               <li><a routerLink="/gold-rate" class="hover:text-[#D4AF37] transition-colors">Today's Gold Rate</a></li>
             </ul>

@@ -106,4 +106,25 @@ class RFQServiceTest {
         service.negotiate(id, negotiation);
         assertThat(rfq.getAdditionalNotes()).isEqualTo("Rejection Reason: too expensive\nNegotiation: can you do 4000?");
     }
+
+    @Test
+    void negotiatingKeepsTheRequestedPrice() {
+        RFQ rfq = rfq();
+        UUID id = UUID.randomUUID();
+        RFQRepository rfqs = mock(RFQRepository.class);
+        when(rfqs.findById(id)).thenReturn(Optional.of(rfq));
+        service.rfqRepository = rfqs;
+
+        NegotiationRequestDTO priceOnly = new NegotiationRequestDTO();
+        priceOnly.setRequestedPrice(new BigDecimal("4000.00"));
+        service.negotiate(id, priceOnly);
+        assertThat(rfq.getAdditionalNotes()).isEqualTo("Negotiation at Rs 4000");
+
+        NegotiationRequestDTO both = new NegotiationRequestDTO();
+        both.setRequestedPrice(new BigDecimal("3850.50"));
+        both.setNotes("final offer");
+        service.negotiate(id, both);
+        assertThat(rfq.getAdditionalNotes()).isEqualTo("Negotiation at Rs 4000\nNegotiation at Rs 3850.5: final offer");
+        assertThat(rfq.getStatus()).isEqualTo("NEGOTIATING");
+    }
 }

@@ -23,6 +23,9 @@ async function initServer() {
       process.exit(1);
     }
 
+    // Hosts this server answers for; filled from NG_ALLOWED_HOSTS below.
+    let allowedHosts: string[] = [];
+
     // Load manifests first, then Angular imports
     try {
       // @ts-ignore
@@ -39,7 +42,7 @@ async function initServer() {
       // client-side. The list comes from NG_ALLOWED_HOSTS (comma separated,
       // no scheme or port; "*.example.com" wildcards allowed); localhost is
       // always included for the container health probe.
-      const allowedHosts = Array.from(new Set([
+      allowedHosts = Array.from(new Set([
         'localhost',
         '127.0.0.1',
         ...(process.env['NG_ALLOWED_HOSTS'] ?? '')
@@ -86,6 +89,52 @@ async function initServer() {
       console.error('Details:', error.message);
       process.exit(1);
     }
+
+    /**
+     * robots.txt and sitemap.xml. Both are answered here so that crawlers find
+     * the sitemap on the host they are crawling: the sitemap is built by the
+     * store API, which lives on another host, and a static robots.txt cannot
+     * know either address.
+     */
+    const apiUrl = (process.env['SSR_API_URL'] || process.env['API_URL'] || '').replace(/\/+$/, '');
+
+    app.get('/robots.txt', (req: any, res: any) => {
+      const host = String(req.headers.host ?? '').toLowerCase();
+      const hostName = host.split(':')[0];
+      const lines = [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /account/',
+        'Disallow: /cart/',
+        'Disallow: /checkout/',
+        'Disallow: /admin/',
+      ];
+      // Only name the sitemap for a host this server is configured to serve,
+      // so a forged Host header cannot plant a foreign address in the file.
+      if (apiUrl && allowedHosts.includes(hostName)) {
+        const local = hostName === 'localhost' || hostName === '127.0.0.1';
+        lines.push('', `Sitemap: ${local ? 'http' : 'https'}://${host}/sitemap.xml`);
+      }
+      res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(lines.join('\n') + '\n');
+    });
+
+    app.get('/sitemap.xml', async (_req: any, res: any) => {
+      if (!apiUrl) {
+        res.status(404).type('text/plain').send('Not found\n');
+        return;
+      }
+      try {
+        const upstream = await fetch(`${apiUrl}/sitemap.xml`, { signal: AbortSignal.timeout(10000) });
+        if (!upstream.ok) {
+          res.status(502).type('text/plain').send('Sitemap unavailable\n');
+          return;
+        }
+        res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(await upstream.text());
+      } catch (error: any) {
+        console.error('Sitemap fetch failed:', error?.message ?? error);
+        res.status(502).type('text/plain').send('Sitemap unavailable\n');
+      }
+    });
 
     /**
      * Serve static files from /browser

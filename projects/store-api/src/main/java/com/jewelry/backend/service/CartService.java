@@ -63,6 +63,9 @@ public class CartService {
     @Autowired
     LoyaltyService loyaltyService;
 
+    @Autowired
+    ProductRulesService productRulesService;
+
     @Transactional(rollbackFor = Exception.class)
     public Cart getCart(String userEmail) {
         User user = userRepository.findByEmail(userEmail).orElseThrow();
@@ -332,25 +335,15 @@ public class CartService {
         return loyaltyService.pointValue();
     }
 
-    /** GST rate (a fraction, e.g. 0.03) for a product category, as the cart and the invoice apply it. */
-    public BigDecimal taxRateFor(String category) {
-        String key;
-        String fallback;
-        if ("Jewelry".equalsIgnoreCase(category)) {
-            key = "taxRateJewelry";
-            fallback = "0.03";
-        } else if ("Gemstones".equalsIgnoreCase(category)) {
-            key = "taxRateGemstones";
-            fallback = "0.0025";
-        } else {
-            key = "taxRateDefault";
-            fallback = "0.03";
-        }
+    /** GST rate (a fraction, e.g. 0.03) for a product, as the cart, the manual order and the invoice apply it. */
+    public BigDecimal taxRateFor(Product product) {
+        ProductRulesService.TaxClass taxClass = productRulesService.taxClass(product);
         try {
-            return new BigDecimal(globalSettingRepository.findBySettingKey(key).map(s -> s.getSettingValue())
-                    .filter(v -> v != null && !v.isBlank()).orElse(fallback));
+            return new BigDecimal(globalSettingRepository.findBySettingKey(taxClass.settingKey)
+                    .map(s -> s.getSettingValue())
+                    .filter(v -> v != null && !v.isBlank()).orElse(taxClass.fallbackRate));
         } catch (NumberFormatException e) {
-            return new BigDecimal(fallback);
+            return new BigDecimal(taxClass.fallbackRate);
         }
     }
 
@@ -414,11 +407,6 @@ public class CartService {
         discount = discount.add(loyaltyDiscount);
         cart.setDiscount(discount);
 
-        // Fetch tax rates
-        BigDecimal taxRateJewelry = new BigDecimal(globalSettingRepository.findBySettingKey("taxRateJewelry").map(s -> s.getSettingValue()).orElse("0.03"));
-        BigDecimal taxRateGemstones = new BigDecimal(globalSettingRepository.findBySettingKey("taxRateGemstones").map(s -> s.getSettingValue()).orElse("0.0025"));
-        BigDecimal taxRateDefault = new BigDecimal(globalSettingRepository.findBySettingKey("taxRateDefault").map(s -> s.getSettingValue()).orElse("0.03"));
-
         BigDecimal totalTax = BigDecimal.ZERO;
 
         if (subtotal.compareTo(BigDecimal.ZERO) > 0) {
@@ -431,17 +419,7 @@ public class CartService {
 
                 if (taxableAmount.compareTo(BigDecimal.ZERO) < 0) taxableAmount = BigDecimal.ZERO;
 
-                String category = item.getProduct().getCategory();
-                BigDecimal applicableTaxRate;
-                if ("Jewelry".equalsIgnoreCase(category)) {
-                    applicableTaxRate = taxRateJewelry;
-                } else if ("Gemstones".equalsIgnoreCase(category)) {
-                    applicableTaxRate = taxRateGemstones;
-                } else {
-                    applicableTaxRate = taxRateDefault;
-                }
-
-                totalTax = totalTax.add(taxableAmount.multiply(applicableTaxRate));
+                totalTax = totalTax.add(taxableAmount.multiply(taxRateFor(item.getProduct())));
             }
         }
 

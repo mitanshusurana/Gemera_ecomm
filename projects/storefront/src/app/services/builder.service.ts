@@ -35,13 +35,11 @@ export class BuilderService {
   ];
 
   totalPrice = computed(() => {
+    // Exactly what the cart charges: the two catalogue products. Metal, size
+    // and engraving travel as notes on the lines and are quoted by the shop.
     const settingPrice = this.selectedSetting()?.price || 0;
     const stonePrice = this.selectedStone()?.price || 0;
-    let metalModifier = 0;
-    if (this.selectedMetal() === '18k-rose') metalModifier = 3500;
-    if (this.selectedMetal() === 'platinum') metalModifier = 12000;
-    const engravingPrice = this.customEngraving().trim() ? 1500 : 0;
-    return settingPrice + stonePrice + metalModifier + engravingPrice;
+    return settingPrice + stonePrice;
   });
 
   setCategory(category: JewelryCategoryType) {

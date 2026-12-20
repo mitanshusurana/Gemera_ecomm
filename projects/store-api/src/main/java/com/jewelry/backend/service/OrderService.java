@@ -33,6 +33,9 @@ import java.util.logging.Logger;
 @Service
 public class OrderService {
 
+    /** Days from order to doorstep that the shop quotes until a courier lookup exists. */
+    public static final int STANDARD_DELIVERY_DAYS = 7;
+
     private static final Logger LOGGER = Logger.getLogger(OrderService.class.getName());
 
     @Autowired
@@ -187,7 +190,7 @@ public class OrderService {
 
         order.setPaymentMethod(request.getPaymentMethod());
         order.setShippingMethod(request.getShippingMethod());
-        order.setEstimatedDelivery(LocalDate.now().plusDays(7)); // Mock estimated delivery
+        order.setEstimatedDelivery(LocalDate.now().plusDays(STANDARD_DELIVERY_DAYS));
 
         if (request.getPaymentDetails() != null) {
             order.setRazorpayOrderId(request.getPaymentDetails().getRazorpay_order_id());
@@ -390,7 +393,6 @@ public class OrderService {
         tracking.setStatus(order.getStatus());
         tracking.setEstimatedDelivery(order.getEstimatedDelivery());
         tracking.setTrackingNumber(order.getTrackingNumber());
-        tracking.setHistory(List.of("Order Placed", "Payment Confirmed", "Processing")); // Mock history
         return tracking;
     }
 

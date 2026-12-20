@@ -43,7 +43,8 @@ The admin has its own `projects/admin/tailwind.config.js`.
 ## Backend
 
 See `projects/store-api/` (Gradle). Required environment variables are listed in `.env.backend.example`; the
-service refuses to start without `JWT_SECRET`, admin credentials and Razorpay keys.
+service refuses to start without `JWT_SECRET` and admin credentials. Without Razorpay keys it starts, and the
+payment endpoints answer 503 until the keys are set.
 
 ## ERP
 
@@ -70,6 +71,11 @@ per-VM stacks in `deploy/core` and `deploy/edge`, and `docker-compose.local.yml`
 ERP backend, ERP frontend) on every push to `main`.
 
 This repository is public: never commit `.env*` files with real values.
+
+## Documentation
+
+`docs/README.md` is the index: business overview and modules, technical guides for each app, and the design of
+both databases (generated from the code by `scripts/docs/`).
 
 ## Automation and plans
 

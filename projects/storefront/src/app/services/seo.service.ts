@@ -1,11 +1,11 @@
-import { Injectable, inject, RendererFactory2 } from '@angular/core';
+import { Injectable, PLATFORM_ID, REQUEST, inject, RendererFactory2 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { NavigationStart, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { SettingService } from './setting.service';
 
-/** Used when the `site.baseUrl` setting is absent (the storefront's historical hardcoded origin). */
+/** Last resort only: used when neither a setting, the browser nor the server request gives an address. */
 export const DEFAULT_SITE_ORIGIN = 'https://www.caratloop.com';
 
 /** Meta tags that only make sense on a product page; removed on every navigation. */
@@ -22,6 +22,8 @@ export class SeoService {
   private renderer = this.rendererFactory.createRenderer(null, null);
   private settingService = inject(SettingService);
   private router = inject(Router);
+  private platformId = inject(PLATFORM_ID);
+  private request = inject(REQUEST, { optional: true });
 
   constructor() {
     // Page-scoped structured data used to persist onto every page visited
@@ -37,14 +39,29 @@ export class SeoService {
   }
 
   /**
-   * Canonical site origin without a trailing slash: the `site.baseUrl` setting
-   * when the admin has set one, else the default. Absolute URLs in structured
-   * data and Open Graph tags are built from it.
+   * Site origin without a trailing slash: the address the shop is being served
+   * from. In the browser that is the page's own origin; during server rendering
+   * it is the origin of the incoming request (the server only renders for the
+   * hosts in NG_ALLOWED_HOSTS). A `site.baseUrl` setting overrides both.
+   * Canonical links, Open Graph tags and structured data are built from it, so
+   * they follow the shop to whatever domain it is on.
    */
   siteOrigin(): string {
     const raw = this.settingService.settings()['site.baseUrl'];
     const trimmed = typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '';
-    return /^https?:\/\/[^\s/]+$/i.test(trimmed) ? trimmed : DEFAULT_SITE_ORIGIN;
+    if (/^https?:\/\/[^\s/]+$/i.test(trimmed)) return trimmed;
+    if (isPlatformBrowser(this.platformId) && typeof window !== 'undefined' && window.location?.origin) {
+      return window.location.origin;
+    }
+    const requestUrl = this.request?.url;
+    if (requestUrl) {
+      try {
+        return new URL(requestUrl).origin;
+      } catch {
+        // fall through to the default
+      }
+    }
+    return DEFAULT_SITE_ORIGIN;
   }
 
   /** `/products/1` or `assets/x.jpg` -> `https://origin/...`; already-absolute URLs are returned untouched. */

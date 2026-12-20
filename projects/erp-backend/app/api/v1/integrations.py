@@ -1,7 +1,7 @@
 """
 Caratloop ERP — E-commerce bridge
 
-The storefront API (Spring Boot, repository root ``backend/``) is the system
+The storefront API (Spring Boot, ``projects/store-api/``) is the system
 that sells; this service is the book of record. Until now every web order had
 to be re-keyed here by hand, so the sales register, the GST output register
 and the receivables lagged the shop by however long that took.

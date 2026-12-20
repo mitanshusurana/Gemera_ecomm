@@ -47,9 +47,10 @@ and update this table to match.
 
 The only manual step is the photograph.
 
-1. **Capture.** Staff open Admin → Products → Quick capture, take the photo, pick the category and type the facts
-   only a person can know: price (or metal-rate pricing), weight, purity, carat. The piece is saved as a draft,
-   invisible to customers.
+1. **Capture.** Staff open Admin → Products → Quick add (the page is titled "Quick capture"), take the photo, pick
+   the category and type the facts only a person can know: price or unit price, the main weight, stock and an
+   internal note. Purity and metal-rate pricing are entered later on the full product form. The piece is saved as
+   a draft, invisible to customers.
 2. **List.** *Catalogue from photos* reads each draft through the API, looks at the photo, and writes the name,
    description, SEO text, colours, style and occasion tags. It never invents weight, purity, carat, certification or
    price. When nothing required is missing it publishes; otherwise it leaves a note on the draft naming what is missing.

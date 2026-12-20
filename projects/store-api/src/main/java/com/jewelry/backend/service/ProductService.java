@@ -227,12 +227,15 @@ public class ProductService {
     }
 
     public DeliveryAvailability checkDeliveryAvailability(String pincode) {
-        // Simple logic: allow if pincode is not null/empty
-        if (pincode == null || pincode.length() < 6) {
-             return new DeliveryAvailability(false, null, "Invalid Pincode");
+        if (pincode == null || !pincode.matches("[1-9][0-9]{5}")) {
+            return new DeliveryAvailability(false, null, "Enter a valid 6-digit pincode");
         }
-        // Mock availability
-        return new DeliveryAvailability(true, "2023-12-31", "Delivery available in 3-5 days");
+        // There is no courier serviceability lookup yet: every valid pincode gets
+        // the estimate an order placed today would be given.
+        java.time.LocalDate eta = java.time.LocalDate.now().plusDays(OrderService.STANDARD_DELIVERY_DAYS);
+        return new DeliveryAvailability(true,
+                eta.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)),
+                "Usually delivered within " + OrderService.STANDARD_DELIVERY_DAYS + " days");
     }
 
     @Transactional(readOnly = true)
