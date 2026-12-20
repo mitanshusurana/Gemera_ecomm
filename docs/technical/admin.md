@@ -53,7 +53,8 @@ Sources: [app.routes.ts](../../projects/admin/src/app/app.routes.ts) and
 | `/analytics` | `pages/analytics/analytics.component.ts` | `dashboard.read` | Analytics: KPIs, series, breakdowns, top products, stock, CSV export |
 | `/appointments` | `pages/appointments/appointment-list.component.ts` | `appointments.write` | Appointments desk: day view per store, status, assignment, rescheduling |
 | `/repairs` | `pages/repairs/repair-list.component.ts` | `repairs.write` | Repair jobs: status, estimate, assignment, payment, job card and invoice PDFs |
-| `/inquiries` | `pages/inquiries/inquiry-list.component.ts` | `inquiries.write` | Custom design inquiries and their status |
+| `/inquiries` | `pages/inquiries/inquiry-list.component.ts` | `inquiries.write` | Custom design inquiries and builder quote requests, and their status |
+| `/reviews` | `pages/reviews/review-list.component.ts` | `reviews.write` | Review moderation: filter by status, approve, reject with a staff note, delete |
 | `/leads` | `pages/leads/lead-list.component.ts` | `leads.read` | Leads pipeline with stages and ready first messages |
 | `/social` | `pages/social/social-queue.component.ts` | `social.write` | Social post queue: approve, cancel, mark published |
 | `/customers` | `pages/customers/customer-list.component.ts` | `customers.read` | Customer list with loyalty ledger and adjustments |
@@ -71,12 +72,13 @@ Sources: [app.routes.ts](../../projects/admin/src/app/app.routes.ts) and
 | `/stock/transfers/:id` | `pages/stock/stock-transfer-detail.component.ts` | `stock.read` (inherited) | Transfer detail: dispatch, receive, cancel |
 | `/stock/takes` | `pages/stock/stock-take-list.component.ts` | `stock.read` (inherited) | Stock takes: past and open counts, open a new one |
 | `/stock/takes/:id` | `pages/stock/stock-take-count.component.ts` | `stock.read` (inherited) | Counting screen with SKU box and camera scanner |
-| `/orders` | `pages/order-list/order-list.component.ts` | `orders.read` | Order list with status chips |
-| `/orders/:id` | `pages/order-detail/order-detail.component.ts` | `orders.read` | Order detail: status changes, shipping, notes, invoice, refund, ERP sync |
+| `/orders` | `pages/order-list/order-list.component.ts` | `orders.read` | Order list with status chips; a "Counter" mark on counter sales and "To make, due" with the date on a made-to-order order that is `PAID` or `PROCESSING` |
+| `/orders/counter` | `pages/counter-sale/counter-sale.component.ts` | `orders.write` | Counter sale: scan or search pieces, price and discount, customer, payment mode; saves an order and offers its invoice |
+| `/orders/:id` | `pages/order-detail/order-detail.component.ts` | `orders.read` | Order detail: status changes, shipping, notes, invoice, refund, ERP sync; payment reference, "Sold at the counter", the workshop due date and the making days per line |
 | `/returns` | `pages/returns/return-list.component.ts` | `orders.write` | Returns desk (RMA): approve, reject, receive, resolve |
 | `/rfqs` | `pages/rfq-list/rfq-list.component.ts` | `rfq.write` | Quote requests |
 | `/rfqs/:id` | `pages/rfq-detail/rfq-detail.component.ts` | `rfq.write` | Quote request detail: quote, negotiate, accept, reject, cancel |
-| `/treasure` | `pages/treasure-plans/treasure-plan-list.component.ts` | `treasure.write` | Treasure plan accounts: record cash, skip a month, close |
+| `/treasure` | `pages/treasure-plans/treasure-plan-list.component.ts` | `treasure.write` | Treasure plan accounts: record cash, skip a month, close with the amount paid back; shows the recorded settlement of a closed plan |
 | `/stores` | `pages/stores/store-list.component.ts` | `stores.write` | Store locations |
 | `/gift-cards` | `pages/gift-cards/gift-card-list.component.ts` | `giftcards.write` | Gift cards: list, issue, disable |
 | `/exchange` | `pages/exchange/exchange-list.component.ts` | `exchange.write` | Old gold exchange desk: receive, assay, credit, reject |
@@ -89,7 +91,8 @@ Sources: [app.routes.ts](../../projects/admin/src/app/app.routes.ts) and
 | (empty path under the shell) | (redirect) |  | Redirects to `dashboard` |
 | `/**` | (redirect) |  | Any unknown path redirects to `login` |
 
-35 entries in `app.routes.ts` (31 with a permission key) and 6 in `stock.routes.ts`.
+37 entries in `app.routes.ts` (33 with a permission key) and 6 in `stock.routes.ts`. `orders/counter` is
+declared before `orders/:id`, so the word "counter" is never read as an order id.
 
 How the guards work:
 
@@ -122,6 +125,7 @@ endpoint table of [store-api.md](store-api.md).
 | `analytics.service.ts` | `GET /admin/analytics/overview`, `GET /admin/analytics/series`, `GET /admin/analytics/breakdown`, `GET /admin/analytics/products/top`, `GET /admin/analytics/stock`, `GET /admin/analytics/export` |
 | `appointment.service.ts` | `GET /appointments`, `GET /appointments/slots`, `PUT /appointments/{id}/status`, `PUT /appointments/{id}/assign`, `PUT /appointments/{id}/reschedule` |
 | `auth.service.ts` | `POST /auth/login`, `GET /auth/me/permissions` |
+| `counter-sale.service.ts` | `POST /admin/counter-sales/quote`, `POST /admin/counter-sales` |
 | `coupon.service.ts` | `GET /admin/coupons`, `POST /admin/coupons`, `PUT /admin/coupons/{id}`, `DELETE /admin/coupons/{id}` |
 | `customer.service.ts` | `GET /admin/users`, `GET /admin/customers/{id}/loyalty`, `POST /admin/customers/{id}/loyalty/adjust` |
 | `exchange.service.ts` | `GET /admin/exchange`, `GET /admin/exchange/{id}`, `POST /admin/exchange/{id}/receive`, `POST /admin/exchange/{id}/assay`, `POST /admin/exchange/{id}/credit`, `POST /admin/exchange/{id}/reject`, `POST /admin/exchange/{id}/cancel`, `POST /admin/exchange/{id}/erp-sync`, `GET /exchange/quote` |
@@ -133,14 +137,20 @@ endpoint table of [store-api.md](store-api.md).
 | `product.service.ts` | `GET /products`, `POST /products/quick`, `POST /products/{id}/publish`, `POST /products/{id}/unpublish`, `GET /admin/feeds/status`, `GET /products/{id}`, `GET /products/sku/{sku}`, `GET /admin/inventory/low-stock`, `GET /admin/inventory/incomplete`, `PUT /admin/inventory/cost-prices`, `POST /products`, `PUT /products/{id}`, `DELETE /products/{id}`, `POST /products/upload-image`, `POST /products/upload-video` |
 | `repair.service.ts` | `GET /admin/repairs`, `GET /admin/repairs/stats`, `GET /admin/repairs/{id}`, `PUT /admin/repairs/{id}/status`, `PUT /admin/repairs/{id}/estimate`, `PUT /admin/repairs/{id}/assign`, `PUT /admin/repairs/{id}/payment`, `PUT /admin/repairs/{id}/notes`, `GET /admin/repairs/{id}/job-card.pdf`, `GET /admin/repairs/{id}/invoice.pdf` |
 | `return.service.ts` | `GET /admin/returns`, `GET /admin/returns/stats`, `GET /admin/returns/{id}`, `PUT /admin/returns/{id}/approve`, `PUT /admin/returns/{id}/reject`, `PUT /admin/returns/{id}/receive`, `PUT /admin/returns/{id}/resolve` |
+| `review.service.ts` | `GET /admin/reviews`, `POST /admin/reviews/{id}/approve`, `POST /admin/reviews/{id}/reject`, `DELETE /admin/reviews/{id}` |
 | `rfq.service.ts` | `GET /rfq/requests`, `GET /rfq/requests/{id}`, `POST /rfq/requests/{id}/quote`, `POST /rfq/requests/{id}/negotiate`, `POST /rfq/requests/{id}/accept`, `POST /rfq/requests/{id}/reject`, `POST /rfq/requests/{id}/cancel` |
 | `setting.service.ts` | `GET /admin/settings`, `PUT /admin/settings` |
 | `staff.service.ts` | `GET /admin/staff`, `GET /admin/staff/roles`, `POST /admin/staff`, `PUT /admin/staff/{id}/role`, `PUT /admin/staff/{id}/active`, `POST /admin/staff/{id}/reset-password` |
 | `stock.service.ts` | `GET /admin/stock/summary`, `GET /admin/stock/products/{productId}`, `GET /admin/stock/warehouse`, `GET /admin/stock/stores/{storeId}`, `GET /admin/stock/transfers`, `GET /admin/stock/transfers/{id}`, `POST /admin/stock/transfers`, `POST /admin/stock/transfers/{id}/dispatch`, `POST /admin/stock/transfers/{id}/receive`, `POST /admin/stock/transfers/{id}/cancel`, `GET /admin/stock/takes`, `GET /admin/stock/takes/{id}`, `POST /admin/stock/takes`, `POST /admin/stock/takes/{takeId}/count`, `GET /admin/stock/takes/{takeId}/variance`, `POST /admin/stock/takes/{takeId}/close`, `POST /admin/stock/takes/{takeId}/cancel`, `PUT /admin/inventory/erp-codes` |
 | `store.service.ts` | `GET /admin/stores`, `POST /admin/stores`, `PUT /admin/stores/{id}`, `DELETE /admin/stores/{id}` |
-| `treasure.service.ts` | `GET /treasure/accounts`, `POST /treasure/accounts/{id}/payment`, `POST /treasure/accounts/{id}/skip`, `POST /treasure/accounts/{id}/close` |
+| `treasure.service.ts` | `GET /treasure/accounts`, `POST /treasure/accounts/{id}/payment`, `POST /treasure/accounts/{id}/skip`, `POST /treasure/accounts/{id}/close` (body: the amount paid back, how, the reference and a note) |
 
-21 service files; 138 distinct calls.
+23 service files; 144 distinct calls.
+
+The counter sale page also uses `product.service.ts` (`GET /products/sku/{sku}` for a scanned label, then
+`GET /products` for a name search) and `order.service.ts` (`GET /orders/{id}/invoice`). Its totals come from
+`POST /admin/counter-sales/quote`, called again, after a short pause, each time a line or the discount
+changes; the page does no tax arithmetic of its own.
 
 Pages that call `HttpClient` directly, without a service:
 
@@ -241,9 +251,15 @@ full form finishes and publishes it. Drafts and publishing are described in [sto
 
 - The role descriptions exist twice: `ROLE_DESCRIPTIONS` in `permissions.ts` and `StaffPermissions.describe()`
   on the server (returned by `GET /admin/staff/roles`). Nothing checks that the two texts stay the same.
-- `landingPage()` in `permission.guard.ts` has no entry for `/leads`, `/social`, `/returns`, `/notifications`,
-  `/staff` or `/system-maintenance`. A user who holds only those keys is sent to `/login`. No current role is
-  in that position, because every staff role holds `dashboard.read`.
+- `landingPage()` in `permission.guard.ts` has no entry for `/leads`, `/social`, `/reviews`, `/returns`,
+  `/orders/counter`, `/notifications`, `/staff` or `/system-maintenance`. A user who holds only those keys is
+  sent to `/login`. No current role is in that position, because every staff role holds `dashboard.read`.
+- The counter sale page has no store picker. The API takes the pieces from the warehouse quantity on the
+  product (`Product.stock`), and the page checks the quantity against that figure.
+- The order pages read `channel`, `paymentReference` and `dispatchBy` with index access (`order['channel']`).
+  `AdminOrder` in `order.service.ts` does not name them; they pass through its index signature.
+- The Treasure closure form records a payment that staff made outside the software. It sends no payment
+  date, so the API books the refund on the day the form is saved.
 - Comments in several files (for example `item-types.ts`, `product-labels.component.ts`,
   `rfq-detail.component.ts` and `product-quick.component.ts`) cite `INVENTORY-CONTRACT.md`,
   `OPERATIONS-CONTRACT.md` and `GROWTH-CONTRACT.md`. Those files are not in the repository.

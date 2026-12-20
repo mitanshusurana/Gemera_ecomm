@@ -13,8 +13,8 @@ Code lives in `src/main/java/com/jewelry/backend`. File counts are for the curre
 | Package | Files | What it holds |
 |---|---|---|
 | (root) | 1 | `BackendApplication`: enables scheduling, caching and JPA auditing |
-| `controller` | 41 | REST endpoints. `Admin*` controllers and `AnalyticsController` live under `/api/v1/admin`. Some controllers (`OrderController`, `ProductController`, `RFQController`, `AppointmentController`, `ReturnController`, `TreasurePlanController`, `LoyaltyController`, `FeedController`) mix customer and staff methods |
-| `service` | 43 | Business logic, one class per area (see the table below) |
+| `controller` | 43 | REST endpoints. `Admin*` controllers and `AnalyticsController` live under `/api/v1/admin`. Some controllers (`OrderController`, `ProductController`, `RFQController`, `AppointmentController`, `ReturnController`, `TreasurePlanController`, `LoyaltyController`, `FeedController`) mix customer and staff methods |
+| `service` | 44 | Business logic, one class per area (see the table below) |
 | `service/notification` | 13 | `NotificationService` fans one event out to e-mail, WhatsApp and SMS; provider interfaces and implementations; two reminder jobs |
 | `service/social` | 3 | The social post queue, the Meta publisher and its job |
 | `service/growth` | 1 | `LeadService`: lead capture, de-duplication and the stage pipeline |
@@ -25,7 +25,7 @@ Code lives in `src/main/java/com/jewelry/backend`. File counts are for the curre
 | `repository` | 51 | Spring Data JPA repositories; `AnalyticsRepository` holds the aggregate queries |
 | `specification` | 1 | `ProductSpecifications`: the criteria filters for `GET /products`, including the `Visibility` enum |
 | `search` | 1 | `SearchSynonyms`: static synonym groups for product search (Hindi and trade names) |
-| `dto` | 87 | Request and response shapes |
+| `dto` | 90 | Request and response shapes |
 | `mapper` | 1 | `EntityMapper`: entity to DTO mapping. It leaves staff-only product fields null |
 | `exception` | 1 | `GlobalExceptionHandler` (section 5) |
 | `util` | 7 | `AmountInWords`, `IndianMoney`, `GstStateCodes`, `PhoneNumbers`, `ClientIp`, `EmailText`, `CustomMultipartFile` |
@@ -35,10 +35,10 @@ Main services:
 | Class | Area |
 |---|---|
 | `AuthService`, `RefreshTokenService`, `UserDetailsServiceImpl`, `UserService`, `StaffService` | Sign-in, tokens, customer profile, staff accounts |
-| `ProductService`, `ProductRulesService`, `StoreService`, `ReviewService`, `CertificateService` | Catalogue, item-type rules, stores, reviews, certificates |
+| `ProductService`, `ProductRulesService`, `StoreService`, `ReviewService`, `CertificateService` | Catalogue, item-type rules, stores, reviews and their moderation, certificates |
 | `MetalRateService`, `MetalRateBoardService`, `MetalRateAutoLockJob` | Metal feeds, the daily rate board, the auto-lock job |
 | `CartService`, `CouponService`, `GiftCardService`, `LoyaltyService`, `TreasurePlanService` | Cart totals and the things that reduce or pay them |
-| `OrderService`, `ManualOrderService`, `OrderCompletionService`, `PaymentService`, `PaymentWebhookService` | Orders, Razorpay orders, verification, refunds, the webhook |
+| `OrderService`, `ManualOrderService`, `CounterSaleService`, `OrderCompletionService`, `PaymentService`, `PaymentWebhookService` | Orders, counter sales, Razorpay orders, verification, refunds, the webhook |
 | `InvoiceService`, `InvoicePdfRenderer` | GST tax invoices (order and repair service) and their PDF |
 | `ReturnService`, `ExchangeService`, `RepairJobService`, `RepairJobCardRenderer`, `RFQService`, `AppointmentService`, `CustomInquiryService` | Returns, old gold exchange, repairs, quotes, appointments, inquiries |
 | `StockService`, `InventoryAlertService` | Per-store stock, transfers, stock takes, low-stock and back-in-stock alerts |
@@ -88,6 +88,13 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 | GET | `/api/v1/admin/logs` | staff: `logs.read` |  | `getLogs` | Get Audit Logs |
 | GET | `/api/v1/admin/health` | staff: `maintenance.write` |  | `getSystemHealth` | Get System Health |
 | POST | `/api/v1/admin/backup` | staff: `maintenance.write` |  | `triggerBackup` | Trigger Database Backup |
+
+#### [AdminCounterSaleController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminCounterSaleController.java)
+
+| Method | Path | Access | Auto | Handler | Summary |
+|---|---|---|---|---|---|
+| POST | `/api/v1/admin/counter-sales/quote` | staff: `orders.write` |  | `quote` | Totals of a counter sale (subtotal, discount, GST, total) without saving anything |
+| POST | `/api/v1/admin/counter-sales` | staff: `orders.write` |  | `create` | Record a counter sale; returns the order it created |
 
 #### [AdminCouponController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminCouponController.java)
 
@@ -179,6 +186,15 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 | PUT | `/api/v1/admin/repairs/{id}/notes` | staff: `repairs.write` |  | `notes` | Replace the internal notes (never shown to the customer) |
 | GET | `/api/v1/admin/repairs/{id}/job-card.pdf` | staff: `repairs.write` |  | `jobCard` | A5 job card PDF with a tear-off customer receipt stub |
 | GET | `/api/v1/admin/repairs/{id}/invoice.pdf` | staff: `invoices.read` |  | `invoice` | Service tax invoice PDF (issued on first request once delivered or fully paid) |
+
+#### [AdminReviewController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminReviewController.java)
+
+| Method | Path | Access | Auto | Handler | Summary |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/reviews` | staff: `reviews.write` |  | `list` | List reviews, newest first, optionally filtered by status (PENDING, APPROVED, REJECTED) |
+| POST | `/api/v1/admin/reviews/{id}/approve` | staff: `reviews.write` |  | `approve` | Approve a review so it shows on the product page |
+| POST | `/api/v1/admin/reviews/{id}/reject` | staff: `reviews.write` |  | `reject` | Reject a review (hidden from the storefront); optional body {note} |
+| DELETE | `/api/v1/admin/reviews/{id}` | staff: `reviews.write` |  | `delete` | Delete a review permanently |
 
 #### [AdminSocialController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminSocialController.java)
 
@@ -518,7 +534,7 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 | POST | `/api/v1/users/wishlist` | signed in |  | `addToWishlist` | Add item to wishlist |
 | DELETE | `/api/v1/users/wishlist/{productId}` | signed in |  | `removeFromWishlist` | Remove item from wishlist |
 
-Totals: 245 endpoints in 41 controllers. 48 public, 60 signed in, 136 with a staff permission key, 1 with another expression. 47 are open to the automation role.
+Totals: 251 endpoints in 43 controllers. 48 public, 60 signed in, 142 with a staff permission key, 1 with another expression. 47 are open to the automation role.
 
 ### Endpoints that branch on the caller
 
@@ -535,6 +551,8 @@ The table shows the declared rule. These methods apply a further rule in code:
 | `GET /api/v1/rfq/requests/{id}` and the other customer RFQ methods | Owner, or `rfq.write` |
 | `GET /api/v1/orders/{orderId}/returns/eligibility`, `POST .../returns` | Owner, or `orders.read` |
 | `GET /api/v1/treasure/accounts/{id}/redeemable` | Owner, or `treasure.write` |
+| `POST /api/v1/reviews` | The caller needs a `DELIVERED` order that holds the product, and no earlier review of it in any status |
+| `GET /api/v1/reviews/product/{productId}` | Returns approved reviews only; a review with no status counts as approved |
 | `POST /api/v1/email/unsubscribe` | Own address, or `emails.write` |
 | `POST /api/v1/payments/webhook` | No JWT; the `X-Razorpay-Signature` HMAC is verified with `RAZORPAY_WEBHOOK_SECRET` |
 | Guest endpoints for repairs, exchange tracking and appointments | The job, request or booking number plus the phone number it was placed with |
@@ -544,6 +562,85 @@ carries `@PreAuthorize("isAuthenticated()")`, so it needs a signed-in caller.
 
 Other HTTP surfaces: `GET /actuator/health` is public and shows no component detail; other `/actuator/**`
 paths and the Swagger UI (`/swagger-ui/**`, `/v3/api-docs/**`) need the `ADMIN` role.
+
+### Counter sales
+
+[CounterSaleService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CounterSaleService.java)
+turns a sale made in the shop into an ordinary order, so the invoice, the ERP sale, returns and reports work
+as they do for a web order.
+
+- Body ([CounterSaleRequest.java](../../projects/store-api/src/main/java/com/jewelry/backend/dto/CounterSaleRequest.java)):
+  `customerName` and `customerPhone` (both required; the phone must be a 10-digit Indian mobile number),
+  optional `customerEmail`, `state`, `buyerPan`, `buyerGstin` and `note`; `lines` of
+  `{productId, quantity, unitPrice}` (the product's price when `unitPrice` is absent); `discount` in rupees
+  off the whole bill before tax; `paymentMode` (`CASH`, `UPI`, `CARD` or `BANK_TRANSFER`) and
+  `paymentReference`.
+- `POST /admin/counter-sales/quote` reads only the lines and the discount. It returns `subtotal`, `discount`,
+  `tax`, `total`, `panRequired` and `cashAllowed`, and saves nothing.
+- Tax is worked out as in the cart: the discount is spread over the lines by value and each line is taxed at
+  the rate of its own class (`CartService.taxRateFor`).
+- For a total of Rs 2,00,000 or more a PAN is required and `CASH` is refused.
+- The order gets `channel = COUNTER`, the payment mode as `paymentMethod`, the `paymentReference`, zero
+  shipping, and an address that holds only the name, phone, state and country. `user` is set only when
+  `customerEmail` matches an existing account; no account is created.
+- Each product row is locked and `Product.stock` (the warehouse quantity) is reduced. A line that asks for
+  more than the stock is refused. A product with no stock figure is not checked.
+- The status is `DELIVERED`, with `deliveredAt` set. When a line is made to order the status is `PAID` and
+  `dispatchBy` is today plus the longest making time.
+- After the commit the tax invoice is issued in the same number series as web orders
+  (`InvoiceService.issueAfterCommit`), which queues the ERP `SALE`. Loyalty points are earned when the order
+  has a user. An audit log row of type `COUNTER_SALE` is written.
+- The order is then read, moved along, returned and refunded through the ordinary order and return
+  endpoints. A refund finds no Razorpay payment on it, so it sends no money back and the credit note goes to
+  the ERP with `refund_paid` 0.
+
+### Review moderation
+
+- `Review.status` is `PENDING`, `APPROVED` or `REJECTED`. A row with no status was written before moderation
+  existed and counts as approved (`ReviewService.effectiveStatus`).
+- `POST /reviews` stores the review as `PENDING`. `GET /reviews/product/{productId}` reads through
+  `ReviewRepository.findPublicByProductId`, the only product query for customers.
+- `GET /admin/reviews` takes `status` (`PENDING`, `APPROVED`, `REJECTED`, `ALL` or blank), `page` and `size`
+  (at most 100). The answer ([AdminReviewDTO.java](../../projects/store-api/src/main/java/com/jewelry/backend/dto/AdminReviewDTO.java))
+  carries the reviewer's display name only: no e-mail, phone or user id.
+- Approve sets `moderatedAt` and clears the note. Reject takes an optional `note` of at most 255 characters,
+  kept in `moderationNote` and never shown to customers. Delete removes the row.
+- Each of the three writes an audit log row (`REVIEW_APPROVE`, `REVIEW_REJECT`, `REVIEW_DELETE`) that names
+  the review, its rating and the product, not the customer.
+
+### Made-to-order tracking
+
+- `OrderItem.makingDays` is the product's making time when the piece was made to order at the time of
+  purchase, otherwise null. `OrderService` (checkout), `ManualOrderService` and `CounterSaleService` set it.
+- `Order.dispatchBy` is the day the order should leave the workshop: the order date plus the longest making
+  time of its lines, null when every line is a stocked piece. `OrderService` and `CounterSaleService` set it.
+- Both travel on `OrderDTO` (`dispatchBy`, and `makingDays` on each item) with `channel` and
+  `paymentReference`. Nothing acts on the date: there is no reminder job and no status change.
+
+### Treasure plan closure
+
+- `POST /treasure/accounts/{id}/close` takes an optional body
+  ([TreasureCloseRequest.java](../../projects/store-api/src/main/java/com/jewelry/backend/dto/TreasureCloseRequest.java)):
+  `refundAmount`, `refundMode` (`BANK_TRANSFER`, `UPI` or `CASH`), `refundReference`, `refundDate` and `note`.
+  Without a body, or with a zero amount, the plan is closed with nothing recorded as paid back.
+- A plan that is already closed is refused. So is a negative amount, an amount above
+  `TreasurePlanService.refundableAmount` (installment amount times installments paid, less what was spent on
+  orders; the bonus is excluded), and a positive amount without a valid mode.
+- The plan becomes `CLOSED` and stores `closedAt`, `settlementAmount`, `settlementMode`,
+  `settlementReference` and `settlementNote`. `nextDueDate` is cleared. The plan DTO returns these fields and
+  `refundableAmount`.
+- A positive amount queues an `ADVANCE_REFUND` event for the ERP with reference `TRS-<account id>-CLOSE`,
+  dated `refundDate` or today (see [architecture.md](architecture.md), section 4). The API does not pay the
+  customer; it records a payment staff made by bank transfer, UPI or cash.
+
+### Gift cards and the ERP
+
+- When a card bought on the storefront is paid, `GiftCardService` calls `ErpSyncService.enqueueGiftCardSale`
+  in the same transaction. It queues an `ADVANCE` event with reference `GC-<card code>`. Cards issued by
+  staff, for old gold or for a return are not queued.
+- An order paid with a gift card no longer reports a "Gift card" payment to the ERP. The sale payload carries
+  `gift_card_applied` for a bought card or return store credit and `exchange_credit` for an old-gold card.
+  The table in [architecture.md](architecture.md), section 4, lists each block and its posting.
 
 ## 3. Pricing engine
 
@@ -633,6 +730,13 @@ the feeds on each request from the live catalogue; there is no export step.
 | `GET /api/v1/admin/feeds/status` | JSON | The admin: counts and every excluded product with its reason |
 | `GET /api/v1/sitemap.xml` | XML | Search engines, through the storefront's `/sitemap.xml` route ([SitemapController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/SitemapController.java)) |
 
+The sitemap lists a fixed set of storefront pages and then the product pages. The fixed set is the home
+page, `/products`, `/about`, `/contact`, `/login`, the service pages (`/builder`, `/custom-design`,
+`/gold-rate`, `/gift-card`, `/treasure`, `/exchange`, `/repairs`, `/appointments`, `/stores`), `/journal`
+and the six journal guides. The journal slugs are typed into `SitemapController` and repeat the storefront's
+[journal-articles.ts](../../projects/storefront/src/app/core/journal-articles.ts); a guide added there must be
+added here too.
+
 A product is in the feeds when `FeedService.exclusionReason()` returns null: it is published, not flagged
 `excludeFromFeeds`, and has a name, a SKU, a price above zero and at least one `https` photo. Product links
 in the Google feed and the sitemap use `FRONTEND_URL`. The Meta feed builds its JPEG image links from the
@@ -682,6 +786,7 @@ There is no migration tool for the store database.
   `LONG_TEXT`.
 - To add a column: add the field to the entity. Give it a default or make it nullable, because existing rows
   will hold `NULL`. `Product.published` shows the pattern: `null` is treated as the old behaviour.
+  `Review.status` follows it: `null` counts as approved, because those reviews were already public.
 - A rename, a type change other than varchar to text, or a new constraint on existing data needs manual SQL
   on the database.
 - Reference data is seeded at start-up by `DataInitializer` (admin user, category tree) and
@@ -691,7 +796,7 @@ There is no migration tool for the store database.
 
 ## 7. Tests
 
-- Tests are in `src/test/java/com/jewelry/backend`, 37 classes: unit tests for pricing, rules, services and
+- Tests are in `src/test/java/com/jewelry/backend`, 39 classes: unit tests for pricing, rules, services and
   utilities, a `@WebMvcTest` for admin authorisation, and two `@SpringBootTest` classes.
 - They need no database and no network. The `test` profile
   ([application-test.yml](../../projects/store-api/src/test/resources/application-test.yml)) uses in-memory
@@ -706,8 +811,24 @@ There is no migration tool for the store database.
 ## Known gaps
 
 - No migration tool; see section 6.
-- The permission keys `reviews.write` and `labels.print` are defined in `StaffPermissions` but no endpoint
-  checks them. `labels.print` is used only by the admin route guard.
+- The permission key `labels.print` is defined in `StaffPermissions` but no endpoint checks it. It is used
+  only by the admin route guard.
+- A customer whose review was rejected cannot write another for that product: the one-review rule
+  (`ReviewRepository.existsByUserIdAndProductId`) counts a rejected review. Staff must delete it first.
+- A counter sale reduces `Product.stock`, the warehouse quantity, not the per-store quantity of the shop
+  where the piece was sold (`StockService`).
+- Refunding a counter sale queues the ERP credit note but moves no money; the cash handed back is entered in
+  the ERP by hand.
+- `ManualOrderService` (orders made from an accepted quote or as the replacement for a return) stores
+  `makingDays` on the lines but does not set `Order.dispatchBy`, so the admin order list does not mark such
+  an order "To make".
+- Closing a Treasure plan records the money paid back; it does not pay it.
+- A gift card issued by staff sends no set-off to the ERP, so the part of the invoice it paid stays open
+  there. A card that was spent, restored by a cancelled order and then spent by a different customer needs a
+  manual transfer between the parties in the ERP.
+- `custom_inquiries.concept` is a `varchar(255)` and is not in `SchemaPatches.LONG_TEXT`. The builder fits
+  its text to that length; the free-text form at `/custom-design` can exceed it, and the insert then fails.
+- The journal slugs in `SitemapController` are a hand-kept copy of the storefront's list.
 - `TreasurePlanService.sendMaturedEmail` has a `TODO(notifications)`: the plan-matured message goes out by
   e-mail only, not through `NotificationService`.
 - `POST /api/v1/admin/backup` records an audit log entry and returns a message; it does not dump the database.

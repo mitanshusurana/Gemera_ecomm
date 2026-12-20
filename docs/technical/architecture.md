@@ -246,12 +246,14 @@ The store API never calls the ERP inside an order transaction. It writes an outb
 
 | Event type (`ErpSyncEvent`) | Queued by | Trigger | ERP endpoint |
 |---|---|---|---|
-| `SALE` (order) | `InvoiceService` via `ErpSyncService.enqueueSale` | Tax invoice issued for a paid order, or a dispatched cash-on-delivery order | `POST /api/v1/integrations/ecommerce/sales` |
+| `SALE` (order) | `InvoiceService` via `ErpSyncService.enqueueSale` | Tax invoice issued for a paid order (a web order or a counter sale), or a dispatched cash-on-delivery order | `POST /api/v1/integrations/ecommerce/sales` |
 | `SALE` (repair service invoice) | `InvoiceService` via `enqueueServiceInvoice` | Service invoice issued for a repair job | `POST /api/v1/integrations/ecommerce/sales` |
 | `CREDIT_NOTE` (order refund) | `OrderService` via `enqueueCreditNote` | Refund of an invoiced order | `POST /api/v1/integrations/ecommerce/credit-notes` |
 | `CREDIT_NOTE` (return) | `ReturnService` via `enqueueReturnCreditNote` | A return (RMA) is resolved | `POST /api/v1/integrations/ecommerce/credit-notes` |
 | `OLD_GOLD_PURCHASE` | `ExchangeService` via `enqueueOldGoldPurchase` | An old gold exchange request is credited | `POST /api/v1/integrations/ecommerce/old-gold-purchases` |
-| `ADVANCE` | `TreasurePlanService` via `enqueueAdvance` | A Treasure plan installment is paid | `POST /api/v1/integrations/ecommerce/advances` |
+| `ADVANCE` (installment) | `TreasurePlanService` via `enqueueAdvance` | A Treasure plan installment is paid | `POST /api/v1/integrations/ecommerce/advances` |
+| `ADVANCE` (gift card sale) | `GiftCardService` via `enqueueGiftCardSale` | A gift card bought on the storefront is paid. Cards issued by staff, for old gold or for a return are not queued | `POST /api/v1/integrations/ecommerce/advances` |
+| `ADVANCE_REFUND` | `TreasurePlanService` via `enqueueAdvanceRefund` | Staff close a Treasure plan and record an amount paid back | `POST /api/v1/integrations/ecommerce/advance-refunds` |
 
 Files: [ErpSyncService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ErpSyncService.java),
 [ErpSyncEvent.java](../../projects/store-api/src/main/java/com/jewelry/backend/entity/ErpSyncEvent.java),
@@ -274,14 +276,34 @@ Delivery and retries:
 Idempotency:
 
 - Store side: one row per (order, exchange request, installment, invoice, event type), enforced by a unique
-  constraint, and every `enqueue*` method returns the existing row. A return's credit note is keyed on the RMA
-  number in `reference`, so one order can carry several.
+  constraint, and every `enqueue*` method returns the existing row. Events that can repeat per order, or that
+  have no order, are keyed on `reference` and looked up there first: the RMA number for a return's credit
+  note (so one order can carry several), `GC-<card code>` for the sale of a gift card, and
+  `TRS-<account id>-CLOSE` for the refund of a closed Treasure plan.
 - ERP side: each handler looks for the shop's document number first and answers `already_recorded: true`
-  instead of posting twice. Sales match on `invoice_no`; credit notes and advances on the journal
-  `reference_no`; old gold purchases on `vendor_inv_no`. A replayed sale also posts a receipt that was still
-  missing.
+  instead of posting twice. Sales match on `invoice_no`; credit notes, advances and advance refunds on the
+  journal `reference_no`; old gold purchases on `vendor_inv_no`. A replayed sale also posts a receipt or a
+  set-off that was still missing.
 - Sales are recorded under the shop's own invoice number through `external_invoice_no`; the bridge never
   allocates an ERP series number.
+
+What the sale payload says about payment (`ErpSyncService.salePayload`), and what the ERP does with it:
+
+| Block in the payload | Sent when | ERP posting |
+|---|---|---|
+| `payment` | Money was taken for this sale: through Razorpay, or at the counter (`mode` is `Cash`, `UPI`, `Card` or `Bank transfer`, with the order's `paymentReference`). The amount is the invoice total less every set-off below | A receipt: Dr the money account, Cr the customer |
+| `exchange_credit` | The order used a gift card issued for old gold | A zero-sum set-off against the old-gold purchase credit on the customer |
+| `advance_applied` | The order used a matured Treasure plan (reference `TRS-<account id>`) | A zero-sum set-off against the advance receipts on the customer |
+| `gift_card_applied` | The order used a gift card bought on the storefront (with the card's buyer as `holder`) or store credit issued for a return (no `holder`); reference `GC-<card code>` | `_apply_gift_card`: when the holder is a different party, a journal first moves the credit from the holder to the buyer of the sale; then a zero-sum set-off settles the invoice |
+
+- A gift card is never reported as a payment. A card issued by staff sends no block at all, so that part of
+  the invoice stays open in the ERP for the accountant.
+- The money account follows the mode (`is_cash_mode` and `_money_account_id` in `integrations.py`): mode
+  `Cash` goes to the company's cash ledger (the first active account of type Cash by code); every other mode,
+  and cash when no cash ledger exists, goes to the settlement account (`ECOMMERCE_SETTLEMENT_ACCOUNT_CODE`,
+  else the default bank account). The same rule applies to receipts, advances and advance refunds. The refund
+  payment of a credit note always uses the settlement account.
+- An advance is Dr money account, Cr customer. An advance refund is the reverse: Dr customer, Cr bank or cash.
 
 ## 5. Background jobs
 
@@ -382,6 +404,18 @@ The step-by-step commands are in [DEPLOYMENT_GUIDE.md](../../DEPLOYMENT_GUIDE.md
   `SchemaPatches` (see [store-api.md](store-api.md)).
 - `POST /api/v1/admin/backup` only writes an audit log row. Database dumps are taken by the host cron job in
   [deploy/backup.sh](../../deploy/backup.sh).
-- The ERP declares `R2_*` settings in `config.py`, but no other ERP module reads them.
+- The ERP declares `R2_*` settings in `config.py`, but no other ERP module reads them. Bill scans are kept in
+  the ERP database, not in object storage (see [erp.md](erp.md)).
+- Bridge events that have no order or exchange request (Treasure installments, gift card sales, Treasure
+  closure refunds) have no manual resend endpoint. After 30 failed attempts they stay `FAILED` until the row
+  is changed in the database.
+- The refund of a counter sale queues the credit note with `refund_paid` 0, because no gateway refund was
+  made. The cash handed back to the customer is entered in the ERP by hand.
+- The Treasure closure refund is a record only: the store API does not move the money.
+- A gift card that was spent, restored by a cancelled order and then spent by a different customer: the ERP
+  moves the credit from the card's buyer a second time, although the cancellation left it on the first
+  customer. That case needs a manual transfer between the parties in the ERP.
+- A counter sale reduces `Product.stock` (the warehouse quantity), not the per-store quantity of the shop it
+  was sold in.
 - The memory caps in the "Memory budget" table of `deploy/README.md` differ from the `mem_limit` values in the
   two compose files. The compose files are what runs.
