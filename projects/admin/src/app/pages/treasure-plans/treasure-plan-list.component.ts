@@ -35,6 +35,11 @@ export class TreasurePlanListComponent implements OnInit {
   acting = false;
   actionError = '';
   confirmClose = false;
+  /** Closure form: what was paid back to the customer, if anything. */
+  refundAmount: number | null = null;
+  refundMode: 'BANK_TRANSFER' | 'UPI' | 'CASH' = 'BANK_TRANSFER';
+  refundReference = '';
+  closeNote = '';
 
   ngOnInit() {
     this.load();
@@ -159,11 +164,26 @@ export class TreasurePlanListComponent implements OnInit {
     if (!this.selected || this.acting) return;
     if (!this.confirmClose) {
       this.confirmClose = true;
+      this.refundAmount = null;
+      this.refundMode = 'BANK_TRANSFER';
+      this.refundReference = '';
+      this.closeNote = '';
+      return;
+    }
+    const amount = Number(this.refundAmount) || 0;
+    const max = Number(this.selected.refundableAmount) || 0;
+    if (amount < 0 || amount > max) {
+      this.actionError = `The amount paid back must be between 0 and ${max}.`;
       return;
     }
     this.acting = true;
     this.actionError = '';
-    this.treasureService.closePlan(this.selected.id).subscribe({
+    this.treasureService.closePlan(this.selected.id, {
+      refundAmount: amount > 0 ? amount : null,
+      refundMode: amount > 0 ? this.refundMode : null,
+      refundReference: this.refundReference.trim() || null,
+      note: this.closeNote.trim() || null,
+    }).subscribe({
       next: (acct) => this.applyResult(acct),
       error: (err) => this.fail(err, 'Could not close the plan.')
     });

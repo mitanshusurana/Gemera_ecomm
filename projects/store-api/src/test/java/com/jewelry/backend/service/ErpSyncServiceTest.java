@@ -226,22 +226,115 @@ class ErpSyncServiceTest {
     }
 
     @Test
-    void purchasedGiftCardIsAPaymentNotExchangeCredit() throws Exception {
+    void purchasedGiftCardIsSetOffAgainstItsBuyerNotBankedAgain() throws Exception {
         Order order = order();
         order.setRazorpayPaymentId(null);
-        order.setAppliedGiftCard("GC-PURCHASED");
+        order.setAppliedGiftCard("CLAAAABBBBCCCC");
         order.setGiftCardAmount(new BigDecimal("10350"));
         GiftCard card = new GiftCard();
-        card.setCode("GC-PURCHASED");
+        card.setCode("CLAAAABBBBCCCC");
         card.setSource(GiftCard.SOURCE_PURCHASE);
-        when(giftCardRepository.findByCodeIgnoreCase("GC-PURCHASED")).thenReturn(Optional.of(card));
+        card.setPurchaserEmail("Giver@Example.test");
+        when(giftCardRepository.findByCodeIgnoreCase("CLAAAABBBBCCCC")).thenReturn(Optional.of(card));
 
         JsonNode body = salePayload(order, invoice(order, "0", "10350"));
         assertThat(body.has("exchange_credit")).isFalse();
-        JsonNode payment = body.get("payment");
-        assertThat(payment.get("mode").asText()).isEqualTo("Gift card");
-        assertThat(payment.get("reference").asText()).isEqualTo("GC-PURCHASED");
-        assertThat(payment.get("amount").decimalValue()).isEqualByComparingTo("10350.00");
+        assertThat(body.has("payment")).as("the money came in when the card was sold").isFalse();
+        JsonNode applied = body.get("gift_card_applied");
+        assertThat(applied.get("amount").decimalValue()).isEqualByComparingTo("10350.00");
+        assertThat(applied.get("reference").asText()).isEqualTo("GC-CLAAAABBBBCCCC");
+        assertThat(applied.get("holder").get("email").asText()).isEqualTo("giver@example.test");
+    }
+
+    @Test
+    void giftCardPlusGatewaySplitsThePayment() throws Exception {
+        Order order = order();
+        order.setAppliedGiftCard("CLAAAABBBBCCCC");
+        order.setGiftCardAmount(new BigDecimal("3000"));
+        GiftCard card = new GiftCard();
+        card.setCode("CLAAAABBBBCCCC");
+        card.setSource(GiftCard.SOURCE_PURCHASE);
+        card.setPurchaserEmail("giver@example.test");
+        when(giftCardRepository.findByCodeIgnoreCase("CLAAAABBBBCCCC")).thenReturn(Optional.of(card));
+
+        JsonNode body = salePayload(order, invoice(order, "0", "10350"));
+        assertThat(body.get("payment").get("mode").asText()).isEqualTo("Razorpay");
+        assertThat(body.get("payment").get("amount").decimalValue()).as("grand total minus the card").isEqualByComparingTo("7350.00");
+        assertThat(body.get("gift_card_applied").get("amount").decimalValue()).isEqualByComparingTo("3000.00");
+    }
+
+    @Test
+    void storeCreditForAReturnIsSetOffOnTheBuyerWithoutAHolder() throws Exception {
+        Order order = order();
+        order.setRazorpayPaymentId(null);
+        order.setAppliedGiftCard("CLRETURN000001");
+        order.setGiftCardAmount(new BigDecimal("10350"));
+        GiftCard card = new GiftCard();
+        card.setCode("CLRETURN000001");
+        card.setSource(GiftCard.SOURCE_RETURN);
+        when(giftCardRepository.findByCodeIgnoreCase("CLRETURN000001")).thenReturn(Optional.of(card));
+
+        JsonNode applied = salePayload(order, invoice(order, "0", "10350")).get("gift_card_applied");
+        assertThat(applied.get("reference").asText()).isEqualTo("GC-CLRETURN000001");
+        assertThat(applied.has("holder")).isFalse();
+    }
+
+    @Test
+    void staffIssuedGiftCardLeavesThatPartOfTheInvoiceOpen() throws Exception {
+        Order order = order();
+        order.setAppliedGiftCard("CLSTAFF0000001");
+        order.setGiftCardAmount(new BigDecimal("1000"));
+        GiftCard card = new GiftCard();
+        card.setCode("CLSTAFF0000001");
+        card.setSource(GiftCard.SOURCE_ADMIN);
+        when(giftCardRepository.findByCodeIgnoreCase("CLSTAFF0000001")).thenReturn(Optional.of(card));
+
+        JsonNode body = salePayload(order, invoice(order, "0", "10350"));
+        assertThat(body.has("gift_card_applied")).isFalse();
+        assertThat(body.get("payment").get("amount").decimalValue()).as("only the money the gateway took").isEqualByComparingTo("9350.00");
+    }
+
+    @Test
+    void counterSaleReportsItsPaymentModeAndReference() throws Exception {
+        Order order = order();
+        order.setRazorpayPaymentId(null);
+        order.setPaymentMethod("CASH");
+        JsonNode cash = salePayload(order, invoice(order, "0", "10350")).get("payment");
+        assertThat(cash.get("mode").asText()).isEqualTo("Cash");
+        assertThat(cash.get("amount").decimalValue()).isEqualByComparingTo("10350.00");
+
+        order.setPaymentMethod("UPI");
+        order.setPaymentReference(" 412345678901 ");
+        JsonNode upi = salePayload(order, invoice(order, "0", "10350")).get("payment");
+        assertThat(upi.get("mode").asText()).isEqualTo("UPI");
+        assertThat(upi.get("reference").asText()).isEqualTo("412345678901");
+    }
+
+    @Test
+    void sellingAGiftCardQueuesOneAdvanceKeyedOnItsCode() throws Exception {
+        GiftCard card = new GiftCard();
+        card.setCode("CLAAAABBBBCCCC");
+        card.setSource(GiftCard.SOURCE_PURCHASE);
+        card.setInitialAmount(new BigDecimal("3000"));
+        card.setPurchaserEmail("giver@example.test");
+        card.setRazorpayPaymentId("pay_gc1");
+        when(eventRepository.findByReferenceAndEventType("GC-CLAAAABBBBCCCC", ErpSyncEvent.TYPE_ADVANCE))
+                .thenReturn(Optional.empty());
+        when(eventRepository.save(any(ErpSyncEvent.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ErpSyncEvent event = service.enqueueGiftCardSale(card).orElseThrow();
+
+        assertThat(event.getEventType()).isEqualTo(ErpSyncEvent.TYPE_ADVANCE);
+        assertThat(event.getReference()).isEqualTo("GC-CLAAAABBBBCCCC");
+        JsonNode body = json.readTree(event.getPayload());
+        assertThat(body.get("external_ref").asText()).isEqualTo("GC-CLAAAABBBBCCCC");
+        assertThat(body.get("amount").decimalValue()).isEqualByComparingTo("3000.00");
+        assertThat(body.get("mode").asText()).isEqualTo("Razorpay");
+        assertThat(body.get("customer").get("email").asText()).isEqualTo("giver@example.test");
+
+        // Cards that carry no money the ERP should bank are not queued.
+        card.setSource(GiftCard.SOURCE_ADMIN);
+        assertThat(service.enqueueGiftCardSale(card)).isEmpty();
     }
 
     @Test

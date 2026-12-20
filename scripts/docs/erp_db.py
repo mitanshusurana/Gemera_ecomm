@@ -34,7 +34,7 @@ DOMAINS = [
      ["order_documents", "order_document_lines", "sales_invoices", "sales_invoice_lines", "credit_notes",
       "approval_memos", "approval_memo_lines", "recurring_profiles"]),
     ("Purchases and expenses", "Supplier bills, debit notes and expenses.",
-     ["purchase_invoices", "purchase_invoice_lines", "debit_notes", "expenses"]),
+     ["purchase_invoices", "purchase_invoice_lines", "debit_notes", "expenses", "document_attachments"]),
     ("Payments and banking", "Money received and paid, imported bank statements and their reconciliation.",
      ["payment_receipts", "payment_allocations", "bank_statement_lines", "bank_rules", "reconciliation_matches"]),
     ("Job work and manufacturing", "Metal and stones sent to karigars, pieces received back, and production runs.",

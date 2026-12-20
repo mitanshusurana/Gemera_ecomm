@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.attachments import stored_attachment_url
 from app.core.config import settings
 from app.core.company import seller_state_code as company_seller_state
 from app.core.database import get_db, set_audit_context
@@ -106,6 +107,16 @@ class CreatePurchaseInvoiceRequest(BaseModel):
     # call, as they depend on the payer's status and the year's total.
     tds_override: Optional["TdsOverride"] = None
     reason: str = "Purchase invoice creation"
+
+    @field_validator("attachment_url", mode="before")
+    @classmethod
+    def _only_a_stored_scan(cls, v):
+        # The bill keeps the URL of a file held by /attachments and nothing
+        # else. The screen used to send an invented '/uploads/...' path with
+        # no file behind it; that, and an empty string, are stored as NULL so
+        # the register never shows a scan that does not exist. Amending an
+        # old bill that carries such a path therefore drops it.
+        return stored_attachment_url(v) if isinstance(v, str) else None
 
 
 class TdsOverride(BaseModel):

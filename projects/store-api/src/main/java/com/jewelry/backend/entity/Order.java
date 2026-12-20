@@ -57,6 +57,16 @@ public class Order extends BaseEntity {
     private String paymentMethod;
     private String shippingMethod;
 
+    // Where the sale was made: null or WEB for the storefront, COUNTER for a
+    // sale entered by staff in the shop (CounterSaleService).
+    private String channel;
+    // Slip or UPI reference of a payment taken at the counter.
+    private String paymentReference;
+    // Latest day the order should leave the workshop: the order date plus the
+    // longest making time of its made-to-order lines. Null when every line is
+    // a stocked piece.
+    private LocalDate dispatchBy;
+
     // Payment details reference
     private String razorpayOrderId;
     private String razorpayPaymentId;

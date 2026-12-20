@@ -36,6 +36,8 @@ public class ErpSyncEvent extends BaseEntity {
     public static final String TYPE_OLD_GOLD_PURCHASE = "OLD_GOLD_PURCHASE";
     /** A paid Treasure plan installment: money received in advance of a sale. */
     public static final String TYPE_ADVANCE = "ADVANCE";
+    /** Advance money paid back without a sale: a Treasure plan closed early. Keyed on {@code reference}. */
+    public static final String TYPE_ADVANCE_REFUND = "ADVANCE_REFUND";
 
     public static final String STATUS_PENDING = "PENDING";
     public static final String STATUS_SENT = "SENT";
@@ -61,8 +63,10 @@ public class ErpSyncEvent extends BaseEntity {
     @JoinColumn(name = "invoice_id")
     private Invoice invoice;
 
-    // Business key for events that may repeat per order: the RMA number of a
-    // return's credit note. Null on the one-per-order rows.
+    // Business key for events that may repeat per order or have no order at
+    // all: the RMA number of a return's credit note, "GC-<code>" for the sale
+    // of a gift card (an ADVANCE), "TRS-<account>-CLOSE" for the refund of a
+    // closed Treasure plan. Null on the one-per-order rows.
     @Column(length = 64)
     private String reference;
 

@@ -14,4 +14,6 @@ public class OrderItemDTO {
     private int quantity;
     private BigDecimal price;
     private Map<String, Object> options;
+    /** Making time in days when the piece was bought made to order; null for a stocked piece. */
+    private Integer makingDays;
 }

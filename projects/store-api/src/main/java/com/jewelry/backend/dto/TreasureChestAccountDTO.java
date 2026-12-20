@@ -19,6 +19,15 @@ public class TreasureChestAccountDTO {
     private BigDecimal bonusAmount; // installmentAmount x bonus months, added on maturity
     private BigDecimal maturityAmount; // installmentAmount x totalInstallments + bonusAmount
 
+    // Early closure: what the shop paid back, recorded by staff (null on an open plan).
+    private java.time.LocalDateTime closedAt;
+    private BigDecimal settlementAmount;
+    private String settlementMode;
+    private String settlementReference;
+    private String settlementNote;
+    /** Staff views only: the most that can be recorded as paid back (paid in, less what was spent). */
+    private BigDecimal refundableAmount;
+
     // Gram accrual and gold rate protection (TreasurePlanService.enrich).
     private BigDecimal goldGramsAccrued; // 24K grams bought by the paid installments
     private BigDecimal ratePerGram; // today's 24K rate, INR per gram

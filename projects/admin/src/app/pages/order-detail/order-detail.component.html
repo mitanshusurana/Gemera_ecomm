@@ -236,7 +236,9 @@
           <div class="bg-surface px-4 py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
             <dt class="text-sm font-medium text-ink">Payment</dt>
             <dd class="mt-1 text-sm text-ink sm:mt-0 sm:col-span-2">
-              <p>{{ order.paymentMethod || '—' }}</p>
+              <p>{{ order.paymentMethod || '—' }}<span *ngIf="order['paymentReference']"> &middot; {{ order['paymentReference'] }}</span></p>
+              <p *ngIf="order['channel'] === 'COUNTER'" class="text-xs text-ink/70">Sold at the counter</p>
+              <p *ngIf="order['dispatchBy']" class="text-xs font-medium text-amber-900">Made to order: due from the workshop by {{ order['dispatchBy'] | date:'d MMM y' }}</p>
               <p *ngIf="order.razorpayOrderId" class="text-xs text-ink/60 font-mono">Razorpay {{ order.razorpayOrderId }}</p>
               <p *ngIf="order.appliedCoupon" class="text-xs text-ink/70">Coupon: {{ order.appliedCoupon }}</p>
               <div *ngIf="hasRefund" class="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
@@ -258,7 +260,7 @@
                         <span class="truncate font-medium">{{ item.product?.name || 'Product' }}</span>
                         <span class="text-ink text-xs mt-1 font-mono" *ngIf="item.product?.sku">{{ item.product.sku }}</span>
                         <span class="text-ink text-xs mt-1">
-                          Qty: {{ item.quantity }} | {{ item.price | currency }}
+                          Qty: {{ item.quantity }} | {{ item.price | currency }}<span *ngIf="item.makingDays" class="ml-2 inline-flex rounded-full bg-amber-100 px-2 text-[11px] font-semibold text-amber-900">Made to order &middot; {{ item.makingDays }} days</span>
                         </span>
                         <span class="text-ink text-xs mt-1" *ngIf="item.options">
                           <ng-container *ngIf="item.options.metal">Metal: {{ item.options.metal.name }} </ng-container>

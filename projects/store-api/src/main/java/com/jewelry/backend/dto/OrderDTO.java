@@ -36,6 +36,11 @@ public class OrderDTO {
     private String paymentMethod;
     private String shippingMethod;
     private String razorpayOrderId;
+    /** Null or WEB for the storefront, COUNTER for a sale entered in the shop. */
+    private String channel;
+    private String paymentReference;
+    /** Set when the order holds a made-to-order piece: the day it should leave the workshop. */
+    private LocalDate dispatchBy;
 
     // Buyer tax identifiers captured at checkout (GST invoice, Rule 114B).
     private String buyerGstin;

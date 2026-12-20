@@ -1999,12 +1999,12 @@ export class ProductDetailComponent
     };
     
     this.reviewService.submitReview(newReview).subscribe({
-       next: (res) => {
-           this.reviews.update(curr => [res, ...curr]);
+       next: () => {
+           // Not added to the list: a review is shown only after staff approve it.
            this.showReviewModal.set(false);
            this.reviewComment.set('');
            this.reviewRating.set(5);
-           this.toastService.show('Review submitted successfully!', 'success');
+           this.toastService.show('Thank you. Your review will appear once it has been approved.', 'success');
            this.submittingReview.set(false);
        },
        error: (err) => {

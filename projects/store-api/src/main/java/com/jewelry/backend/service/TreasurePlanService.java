@@ -185,12 +185,77 @@ public class TreasurePlanService {
         return treasureChestAccountRepository.save(account);
     }
 
+    public static final java.util.Set<String> REFUND_MODES = java.util.Set.of("BANK_TRANSFER", "UPI", "CASH");
+
+    /**
+     * The most the shop can record as paid back when it closes a plan: what
+     * the customer paid in, less what was already spent on orders. The bonus
+     * is never paid out in money.
+     */
+    public static BigDecimal refundableAmount(TreasureChestAccount account) {
+        if (account == null) return BigDecimal.ZERO.setScale(2);
+        BigDecimal paidIn = money(account.getInstallmentAmount())
+                .multiply(BigDecimal.valueOf(Math.max(account.getInstallmentsPaid(), 0)));
+        BigDecimal spent = account.getRedeemedBalance() == null ? BigDecimal.ZERO : account.getRedeemedBalance();
+        return money(paidIn.subtract(spent).max(BigDecimal.ZERO));
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public TreasureChestAccount closePlan(UUID id) {
+        return closePlan(id, null);
+    }
+
+    /**
+     * Closes a plan: no further payments, nothing left to redeem. When staff
+     * paid money back to the customer they record it here (amount, how and the
+     * reference); it is kept on the plan and sent to the ERP as the refund of
+     * the plan's advances. The transfer itself happens outside the software.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public TreasureChestAccount closePlan(UUID id, com.jewelry.backend.dto.TreasureCloseRequest request) {
         TreasureChestAccount account = treasureChestAccountRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Account not found"));
+        if (STATUS_CLOSED.equals(account.getStatus())) {
+            throw new IllegalArgumentException("This plan is already closed.");
+        }
+        BigDecimal refund = request == null || request.getRefundAmount() == null
+                ? BigDecimal.ZERO : money(request.getRefundAmount());
+        if (refund.signum() < 0) {
+            throw new IllegalArgumentException("The amount paid back cannot be negative.");
+        }
+        String mode = null;
+        if (refund.signum() > 0) {
+            BigDecimal max = refundableAmount(account);
+            if (refund.compareTo(max) > 0) {
+                throw new IllegalArgumentException("The amount paid back cannot be more than Rs " + max.toPlainString()
+                        + ", what the customer paid in and has not spent.");
+            }
+            mode = request.getRefundMode() == null ? "" : request.getRefundMode().trim().toUpperCase();
+            if (!REFUND_MODES.contains(mode)) {
+                throw new IllegalArgumentException("Say how the money was paid back: BANK_TRANSFER, UPI or CASH.");
+            }
+        }
         account.setStatus(STATUS_CLOSED);
-        return treasureChestAccountRepository.save(account);
+        account.setClosedAt(LocalDateTime.now());
+        account.setNextDueDate(null);
+        account.setSettlementAmount(refund);
+        account.setSettlementMode(mode);
+        account.setSettlementReference(request == null ? null : trimToNull(request.getRefundReference()));
+        account.setSettlementNote(request == null ? null : trimToNull(request.getNote()));
+        TreasureChestAccount saved = treasureChestAccountRepository.save(account);
+        if (refund.signum() > 0) {
+            String erpMode = "CASH".equals(mode) ? "Cash" : "UPI".equals(mode) ? "UPI" : "Bank transfer";
+            erpSyncService.enqueueAdvanceRefund(saved, refund, erpMode, saved.getSettlementReference(),
+                    request.getRefundDate());
+        }
+        return saved;
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) return null;
+        return trimmed.length() > 500 ? trimmed.substring(0, 500) : trimmed;
     }
 
     // ------------------------------------------------------------------
@@ -630,6 +695,7 @@ public class TreasurePlanService {
                 ? value.getRedeemableValue() : null);
         dto.setRedeemableBasis(value.getBasis());
         dto.setRedeemedAmount(account.getRedeemedAmount());
+        dto.setRefundableAmount(refundableAmount(account));
         dto.setRedeemedOrderId(account.getRedeemedOrderId());
         if (account.getRedeemedOrderId() != null) {
             dto.setRedeemedOrderNumber(orderRepository.findById(account.getRedeemedOrderId())

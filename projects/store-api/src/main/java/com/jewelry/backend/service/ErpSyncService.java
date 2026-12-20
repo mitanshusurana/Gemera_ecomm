@@ -67,6 +67,7 @@ public class ErpSyncService {
     static final String CREDIT_NOTES_PATH = "/api/v1/integrations/ecommerce/credit-notes";
     static final String OLD_GOLD_PATH = "/api/v1/integrations/ecommerce/old-gold-purchases";
     static final String ADVANCES_PATH = "/api/v1/integrations/ecommerce/advances";
+    static final String ADVANCE_REFUNDS_PATH = "/api/v1/integrations/ecommerce/advance-refunds";
     // lastError prefix that marks a totals mismatch (HTTP 409); flush() skips these.
     private static final String CONFLICT_PREFIX = "HTTP 409";
 
@@ -188,6 +189,62 @@ public class ErpSyncService {
         ErpSyncEvent event = newEvent(null, ErpSyncEvent.TYPE_ADVANCE, advancePayload(installment));
         event.setTreasureInstallment(installment);
         return eventRepository.save(event);
+    }
+
+    /** The ERP reference of a gift card's value: "GC-" and the card code. */
+    public static String giftCardReference(String code) {
+        return "GC-" + (code == null ? "" : code.trim().toUpperCase());
+    }
+
+    /**
+     * Records the sale of a gift card bought on the storefront as an advance
+     * receipt: money taken before any sale exists. Only PURCHASE cards carry
+     * money; cards issued by staff, for old gold or for a return are not
+     * queued. Idempotent per card.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Optional<ErpSyncEvent> enqueueGiftCardSale(GiftCard card) {
+        if (card == null || !GiftCard.SOURCE_PURCHASE.equals(card.getSource()) || !notBlank(card.getCode())
+                || card.getInitialAmount() == null || card.getInitialAmount().signum() <= 0) {
+            return Optional.empty();
+        }
+        String reference = giftCardReference(card.getCode());
+        Optional<ErpSyncEvent> existing = eventRepository.findByReferenceAndEventType(reference, ErpSyncEvent.TYPE_ADVANCE);
+        if (existing.isPresent()) {
+            return existing;
+        }
+        ErpSyncEvent event = newEvent(null, ErpSyncEvent.TYPE_ADVANCE, giftCardSalePayload(card, reference));
+        event.setReference(reference);
+        return Optional.of(eventRepository.save(event));
+    }
+
+    /**
+     * Records money paid back to the customer when a Treasure plan is closed
+     * early: the reverse of the plan's advance receipts. Nothing is queued
+     * for a zero amount. Idempotent per plan.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Optional<ErpSyncEvent> enqueueAdvanceRefund(TreasureChestAccount account, BigDecimal amount,
+                                                       String mode, String paymentReference, LocalDate paidOn) {
+        if (account == null || account.getId() == null || amount == null || amount.signum() <= 0) {
+            return Optional.empty();
+        }
+        String reference = "TRS-" + account.getId() + "-CLOSE";
+        Optional<ErpSyncEvent> existing = eventRepository.findByReferenceAndEventType(reference, ErpSyncEvent.TYPE_ADVANCE_REFUND);
+        if (existing.isPresent()) {
+            return existing;
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("external_ref", reference);
+        body.put("customer", customerBlock(account.getUser()));
+        body.put("amount", money(amount));
+        body.put("date", (paidOn == null ? LocalDate.now(InvoiceService.INDIA) : paidOn).toString());
+        body.put("mode", notBlank(mode) ? mode.trim() : "Bank transfer");
+        body.put("reference", notBlank(paymentReference) ? paymentReference.trim() : null);
+        body.put("scheme", "Treasure plan " + account.getId());
+        ErpSyncEvent event = newEvent(null, ErpSyncEvent.TYPE_ADVANCE_REFUND, toJson(body));
+        event.setReference(reference);
+        return Optional.of(eventRepository.save(event));
     }
 
     /**
@@ -352,6 +409,7 @@ public class ErpSyncService {
         String path = ErpSyncEvent.TYPE_SALE.equals(type) ? SALES_PATH
                 : oldGold ? OLD_GOLD_PATH
                 : advance ? ADVANCES_PATH
+                : ErpSyncEvent.TYPE_ADVANCE_REFUND.equals(type) ? ADVANCE_REFUNDS_PATH
                 : CREDIT_NOTES_PATH;
         String referenceKey = ErpSyncEvent.TYPE_SALE.equals(type) ? "invoice_id"
                 : oldGold ? "purchase_invoice_no"
@@ -408,6 +466,9 @@ public class ErpSyncService {
         }
         if (event.getInvoice() != null) {
             return "service invoice " + event.getInvoice().getInvoiceNumber();
+        }
+        if (event.getReference() != null) {
+            return event.getReference();
         }
         return "?";
     }
@@ -516,14 +577,26 @@ public class ErpSyncService {
             advanceApplied.put("reference", "TRS-" + order.getAppliedTreasureAccountId());
         }
 
+        // Any other gift card is not new money either. A card bought online
+        // reached the ERP as an advance from its buyer, and store credit for
+        // a return sits on the customer as a credit: both are set off from
+        // the gift_card_applied block. A card issued by staff carries no
+        // money the ERP knows of, so that part of the invoice stays open for
+        // the accountant (counter receipt or discount).
+        BigDecimal cardAmount = exchangeCredit != null || order.getGiftCardAmount() == null
+                ? BigDecimal.ZERO : money(order.getGiftCardAmount()).max(BigDecimal.ZERO);
+        Map<String, Object> giftCardApplied = cardAmount.signum() > 0 ? giftCardApplied(order, cardAmount) : null;
+
         Map<String, Object> payment = null;
         if (!InvoiceService.isCashOnDelivery(order)) {
-            BigDecimal paid = money(invoice.getGrandTotal()).subtract(creditAmount).subtract(treasureAmount);
-            if (paid.signum() > 0) {
+            BigDecimal paid = money(invoice.getGrandTotal()).subtract(creditAmount).subtract(treasureAmount)
+                    .subtract(cardAmount);
+            String mode = notBlank(order.getRazorpayPaymentId()) ? "Razorpay" : counterPaymentMode(order.getPaymentMethod());
+            if (paid.signum() > 0 && mode != null) {
                 payment = new LinkedHashMap<>();
-                boolean gateway = notBlank(order.getRazorpayPaymentId());
-                payment.put("mode", gateway ? "Razorpay" : "Gift card");
-                payment.put("reference", gateway ? order.getRazorpayPaymentId().trim() : order.getAppliedGiftCard());
+                payment.put("mode", mode);
+                payment.put("reference", notBlank(order.getRazorpayPaymentId()) ? order.getRazorpayPaymentId().trim()
+                        : (notBlank(order.getPaymentReference()) ? order.getPaymentReference().trim() : null));
                 payment.put("amount", paid);
                 payment.put("date", invoice.getInvoiceDate() == null ? LocalDate.now(InvoiceService.INDIA).toString()
                         : invoice.getInvoiceDate().toString());
@@ -546,8 +619,8 @@ public class ErpSyncService {
                 .add(roundOff.signum() > 0 ? roundOff : BigDecimal.ZERO);
         body.put("other_charges", money(otherCharges));
         body.put("totals", totals);
-        if (exchangeCredit != null || advanceApplied != null) {
-            // Settled wholly by exchange credit / advance: no payment block at all.
+        if (exchangeCredit != null || advanceApplied != null || giftCardApplied != null) {
+            // Settled wholly by exchange credit / advance / gift card: no payment block at all.
             if (payment != null) {
                 body.put("payment", payment);
             }
@@ -556,6 +629,9 @@ public class ErpSyncService {
             }
             if (advanceApplied != null) {
                 body.put("advance_applied", advanceApplied);
+            }
+            if (giftCardApplied != null) {
+                body.put("gift_card_applied", giftCardApplied);
             }
         } else {
             body.put("payment", payment);
@@ -709,6 +785,102 @@ public class ErpSyncService {
         credit.put("reference", request == null ? order.getAppliedGiftCard() : request.getRequestNumber());
         credit.put("purchase_ref", request == null ? null : request.getErpPurchaseRef());
         return credit;
+    }
+
+    /**
+     * {amount, reference, holder} when the order was (partly) paid with a gift
+     * card bought online or issued as store credit for a return; null for a
+     * card issued by staff, an unknown card, or an old-gold card (which
+     * travels as exchange credit). The holder of a bought card is its buyer;
+     * store credit has no holder block, so the ERP sets it off on the
+     * customer of this sale.
+     */
+    private Map<String, Object> giftCardApplied(Order order, BigDecimal amount) {
+        if (!notBlank(order.getAppliedGiftCard())) {
+            return null;
+        }
+        Optional<GiftCard> found = giftCardRepository.findByCodeIgnoreCase(order.getAppliedGiftCard().trim());
+        if (found.isEmpty()) {
+            return null;
+        }
+        GiftCard card = found.get();
+        boolean purchased = GiftCard.SOURCE_PURCHASE.equals(card.getSource());
+        if (!purchased && !GiftCard.SOURCE_RETURN.equals(card.getSource())) {
+            return null;
+        }
+        Map<String, Object> applied = new LinkedHashMap<>();
+        applied.put("amount", amount);
+        applied.put("reference", giftCardReference(card.getCode() == null ? order.getAppliedGiftCard() : card.getCode()));
+        if (purchased && notBlank(card.getPurchaserEmail())) {
+            applied.put("holder", giftCardBuyer(card));
+        }
+        return applied;
+    }
+
+    /** Customer block for the buyer of a gift card: only the e-mail is known. */
+    private static Map<String, Object> giftCardBuyer(GiftCard card) {
+        String email = card.getPurchaserEmail() == null ? null : card.getPurchaserEmail().trim().toLowerCase();
+        Map<String, Object> customer = new LinkedHashMap<>();
+        customer.put("name", notBlank(email) ? email : "Gift card buyer");
+        customer.put("email", notBlank(email) ? email : null);
+        customer.put("phone", null);
+        customer.put("gstin", null);
+        customer.put("pan", null);
+        customer.put("state_code", null);
+        customer.put("address_line1", null);
+        customer.put("city", null);
+        customer.put("pincode", null);
+        return customer;
+    }
+
+    /** Body for POST /api/v1/integrations/ecommerce/advances: the sale of one gift card. */
+    private String giftCardSalePayload(GiftCard card, String reference) {
+        boolean gateway = notBlank(card.getRazorpayPaymentId());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("external_ref", reference);
+        body.put("customer", giftCardBuyer(card));
+        body.put("amount", money(card.getInitialAmount()));
+        body.put("date", LocalDate.now(InvoiceService.INDIA).toString());
+        body.put("mode", gateway ? "Razorpay" : "Cash");
+        body.put("reference", gateway ? card.getRazorpayPaymentId().trim() : null);
+        body.put("scheme", "Gift card " + card.getCode());
+        return toJson(body);
+    }
+
+    /** Customer block (same shape as the sale's) for a user with no address at hand. */
+    private static Map<String, Object> customerBlock(User user) {
+        Map<String, Object> customer = new LinkedHashMap<>();
+        String first = user == null || user.getFirstName() == null ? "" : user.getFirstName().trim();
+        String last = user == null || user.getLastName() == null ? "" : user.getLastName().trim();
+        String name = (first + " " + last).trim();
+        customer.put("name", name.isEmpty() ? (user == null ? null : user.getEmail()) : name);
+        customer.put("email", user == null ? null : user.getEmail());
+        customer.put("phone", user == null ? null : user.getPhone());
+        customer.put("gstin", null);
+        customer.put("pan", null);
+        customer.put("state_code", null);
+        customer.put("address_line1", null);
+        customer.put("city", null);
+        customer.put("pincode", null);
+        return customer;
+    }
+
+    /**
+     * The ERP payment mode of a sale paid at the counter, from the order's
+     * payment method; null for every method that is not a counter payment.
+     * "Cash" is the one the ERP banks in the cash ledger.
+     */
+    static String counterPaymentMode(String paymentMethod) {
+        if (paymentMethod == null) {
+            return null;
+        }
+        return switch (paymentMethod.trim().toUpperCase()) {
+            case "CASH" -> "Cash";
+            case "UPI" -> "UPI";
+            case "CARD" -> "Card";
+            case "BANK_TRANSFER" -> "Bank transfer";
+            default -> null;
+        };
     }
 
     /** Body for POST /api/v1/integrations/ecommerce/old-gold-purchases. */

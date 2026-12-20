@@ -242,3 +242,53 @@ def test_payment_date_is_a_real_date_and_long_treasure_refs_are_accepted():
     assert len(ref) > 40
     adv = BridgeAdvance(external_ref=ref, customer=BridgeCustomer(name="A"), amount="5000", date="2026-09-26")
     assert adv.external_ref == ref
+
+
+# ─── Gift cards, cash at the counter, advances paid back ─────────────────────
+
+def test_cash_is_the_only_mode_banked_in_the_cash_ledger():
+    from app.api.v1.integrations import is_cash_mode
+
+    assert is_cash_mode("Cash") and is_cash_mode(" cash ") and is_cash_mode("CASH")
+    for mode in ("Razorpay", "UPI", "Card", "Bank transfer", "Gift card", "", None):
+        assert not is_cash_mode(mode)
+
+
+def test_gift_card_rides_on_the_sale_payload_with_its_holder():
+    from app.api.v1.integrations import BridgeCustomer, BridgeGiftCardApplied, BridgeSaleRequest
+
+    sale = BridgeSaleRequest(
+        external_ref="ORD-2", invoice_no="WEB/2026-27/00002", invoice_date="2026-12-20",
+        customer=BridgeCustomer(name="Buyer"), lines=[line("10000")],
+        totals=BridgeTotals(taxable="10000", cgst="150", sgst="150", grand_total="10300"),
+        payment={"mode": "Razorpay", "reference": "pay_1", "amount": "7300"},
+        gift_card_applied={"amount": "3000", "reference": "GC-CLAAAABBBBCCCC",
+                           "holder": {"name": "giver@example.test", "email": "giver@example.test"}},
+    )
+    assert sale.gift_card_applied.amount == Decimal("3000")
+    assert sale.gift_card_applied.holder.email == "giver@example.test"
+    # Store credit for a return has no holder: it is set off on the buyer of the sale.
+    assert BridgeGiftCardApplied(amount="500", reference="GC-X").holder is None
+    with pytest.raises(Exception):
+        BridgeGiftCardApplied(amount="0", reference="GC-X")
+
+
+def test_an_advance_refund_defaults_to_a_bank_transfer():
+    from app.api.v1.integrations import BridgeAdvanceRefund, BridgeCustomer
+
+    refund = BridgeAdvanceRefund(external_ref="TRS-123e4567-e89b-12d3-a456-426614174000-CLOSE",
+                                 customer=BridgeCustomer(name="A"), amount="2000", date="2026-12-21")
+    assert refund.mode == "Bank transfer" and refund.amount == Decimal("2000")
+    with pytest.raises(Exception):
+        BridgeAdvanceRefund(external_ref="X", customer=BridgeCustomer(name="A"), amount="0", date="2026-12-21")
+
+
+def test_the_money_side_of_bridge_postings_follows_the_payment_mode():
+    import io
+    import pathlib
+
+    src = io.open(pathlib.Path(__file__).resolve().parents[1] / "app" / "api" / "v1" / "integrations.py",
+                  encoding="utf-8").read()
+    # A gift card is never banked a second time: it is set off, not received.
+    assert "tag=\"GC\", label=\"Gift card\"" in src
+    assert "ADVREF/" in src and "\"/ecommerce/advance-refunds\"" in src

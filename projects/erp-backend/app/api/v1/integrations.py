@@ -176,6 +176,18 @@ class BridgeAdvanceApplied(BaseModel):
     reference: str = Field(min_length=1, max_length=40)   # e.g. TRS-<account id>
 
 
+class BridgeGiftCardApplied(BaseModel):
+    """Part of a sale paid with a gift card whose value already sits on a
+    party as a credit: a card bought online (the sale of the card reached
+    this ledger as an on-account receipt from its buyer) or store credit
+    issued for a return (the credit note left the credit on the customer).
+    ``holder`` is the party carrying that credit; when it is not the buyer
+    of this sale the credit is first moved across, then set off."""
+    amount: Decimal = Field(gt=0)
+    reference: str = Field(min_length=1, max_length=40)   # e.g. GC-<card code>
+    holder: Optional[BridgeCustomer] = None
+
+
 class BridgeSaleRequest(BaseModel):
     external_ref: str = Field(min_length=1, max_length=64)
     invoice_no: str = Field(min_length=1, max_length=30)
@@ -189,6 +201,7 @@ class BridgeSaleRequest(BaseModel):
     payment: Optional[BridgePayment] = None
     exchange_credit: Optional[BridgeExchangeCredit] = None
     advance_applied: Optional[BridgeAdvanceApplied] = None
+    gift_card_applied: Optional[BridgeGiftCardApplied] = None
 
 
 class BridgeAdvance(BaseModel):
@@ -199,6 +212,18 @@ class BridgeAdvance(BaseModel):
     amount: Decimal = Field(gt=0)
     date: date
     mode: str = "Razorpay"
+    reference: Optional[str] = None
+    scheme: Optional[str] = None
+
+
+class BridgeAdvanceRefund(BaseModel):
+    """Money received in advance and paid back without a sale: a Treasure
+    plan closed early. The reverse of BridgeAdvance."""
+    external_ref: str = Field(min_length=1, max_length=64)
+    customer: BridgeCustomer
+    amount: Decimal = Field(gt=0)
+    date: date
+    mode: str = "Bank transfer"
     reference: Optional[str] = None
     scheme: Optional[str] = None
 
@@ -230,6 +255,12 @@ class BridgeCreditNoteRequest(BaseModel):
 
 
 # ─── Pure helpers (unit-tested without a database) ───────────────────────────
+
+def is_cash_mode(mode: Optional[str]) -> bool:
+    """True for money taken as cash at the counter. Everything else (the
+    gateway, UPI, card, bank transfer) lands in the bank."""
+    return (mode or "").strip().lower() == "cash"
+
 
 def expected_totals(
     lines: List[BridgeLine],
@@ -441,6 +472,30 @@ async def _settlement_account_id(db: AsyncSession, company_id: str) -> Optional[
     return await default_bank_account_id(db, company_id)
 
 
+async def _cash_account_id(db: AsyncSession, company_id: str) -> Optional[str]:
+    """The company's cash ledger (the first active Cash account by code)."""
+    res = await db.execute(
+        text(
+            "SELECT id FROM caratloop.accounts WHERE company_id = CAST(:cid AS UUID) "
+            "AND account_type = 'Cash' AND is_active ORDER BY code LIMIT 1"
+        ),
+        {"cid": company_id},
+    )
+    acc = res.scalar()
+    return str(acc) if acc else None
+
+
+async def _money_account_id(db: AsyncSession, company_id: str, mode: Optional[str]) -> Optional[str]:
+    """Where a payment in ``mode`` is banked: the cash ledger for cash, the
+    settlement (bank) ledger for everything else and when no cash ledger
+    exists."""
+    if is_cash_mode(mode):
+        cash = await _cash_account_id(db, company_id)
+        if cash:
+            return cash
+    return await _settlement_account_id(db, company_id)
+
+
 def _settlement_label() -> str:
     code = (settings.ECOMMERCE_SETTLEMENT_ACCOUNT_CODE or "").strip()
     return f"{code} (or the default bank account)" if code else "the default bank account"
@@ -508,7 +563,7 @@ async def _post_receipt_if_due(
     or None when no settlement account is configured (logged, not fatal:
     the invoice is still in the books and the receipt can be entered by
     hand)."""
-    bank_acc = await _settlement_account_id(db, company_id)
+    bank_acc = await _money_account_id(db, company_id, payment.mode)
     if not bank_acc:
         logger.warning(
             "Bridge: settlement account %s missing; invoice %s recorded without its receipt",
@@ -639,6 +694,90 @@ async def _net_exchange_credit(
     return vno
 
 
+async def _apply_gift_card(
+    db: AsyncSession, request: Request, user: dict, company_id: str,
+    party_id: str, invoice_id: str, invoice_no: str, card: BridgeGiftCardApplied,
+) -> Optional[str]:
+    """Settle a web sale with a gift card. The card's value is a credit on
+    its holder's ledger; when the holder is someone else (a card bought as
+    a present) a journal first moves the credit to the buyer of this sale,
+    then the usual zero-sum set-off marks the invoice settled. Returns the
+    set-off voucher number, or None when nothing was outstanding."""
+    setoff_ref = f"{invoice_no}/GC/{card.reference}"[:50]
+    done = await db.execute(
+        text(
+            "SELECT entry_no FROM caratloop.journal_entries WHERE company_id = CAST(:cid AS UUID) "
+            "AND entry_type = 'Journal' AND reference_no = :ref"
+        ),
+        {"cid": company_id, "ref": setoff_ref},
+    )
+    prior = done.scalar()
+    if prior:
+        return prior
+
+    inv = await db.execute(
+        text(
+            "SELECT grand_total, amount_paid FROM caratloop.sales_invoices "
+            "WHERE id = CAST(:iid AS UUID) AND company_id = CAST(:cid AS UUID)"
+        ),
+        {"iid": invoice_id, "cid": company_id},
+    )
+    row = inv.mappings().first()
+    outstanding = (to_decimal(row["grand_total"]) - to_decimal(row["amount_paid"] or 0)).quantize(PAISA, ROUND_HALF_UP)
+    amount = min(to_decimal(card.amount).quantize(PAISA, ROUND_HALF_UP), outstanding)
+    if amount <= 0:
+        return None
+
+    if card.holder is not None:
+        holder_id = await _find_or_create_customer(db, request, user, company_id, card.holder, card.reference)
+        if holder_id != party_id:
+            transfer_ref = f"{invoice_no}/GCX/{card.reference}"[:50]
+            moved = await db.execute(
+                text(
+                    "SELECT 1 FROM caratloop.journal_entries WHERE company_id = CAST(:cid AS UUID) "
+                    "AND entry_type = 'Journal' AND reference_no = :ref"
+                ),
+                {"cid": company_id, "ref": transfer_ref},
+            )
+            if not moved.scalar():
+                acc_res = await db.execute(
+                    text(
+                        "SELECT id, account_id FROM caratloop.parties "
+                        "WHERE company_id = CAST(:cid AS UUID) AND id IN (CAST(:a AS UUID), CAST(:b AS UUID))"
+                    ),
+                    {"cid": company_id, "a": holder_id, "b": party_id},
+                )
+                accounts = {str(r["id"]): r["account_id"] for r in acc_res.mappings().all()}
+                holder_acc, party_acc = accounts.get(holder_id), accounts.get(party_id)
+                if not holder_acc or not party_acc:
+                    raise HTTPException(status_code=400, detail="Gift card holder or customer has no ledger account; nothing was saved.")
+                user_id = str(user["id"])
+                ip_address = request.client.host if request.client else "0.0.0.0"
+                narr = f"Gift card {card.reference} passed to the buyer of {invoice_no}"
+                await set_audit_context(db, user_id, "0", ip_address, narr)
+                fy = await get_fy(db, company_id)
+                no_res = await db.execute(
+                    text("SELECT 'JV/' || :fy || '/' || LPAD(NEXTVAL('caratloop.journal_entry_seq')::TEXT, 5, '0')"),
+                    {"fy": fy["year_label"]},
+                )
+                je_id = await post_journal(
+                    db, company_id, str(fy["id"]), no_res.scalar(), date.today(), "Journal", narr,
+                    transfer_ref, amount, user_id, ip_address, "0",
+                    [
+                        {"acc": str(holder_acc), "dr": amount, "cr": 0, "narr": narr},
+                        {"acc": str(party_acc), "dr": 0, "cr": amount, "narr": narr},
+                    ],
+                    ref_type="SalesInvoice", ref_id=invoice_id,
+                )
+                await assert_journal_balanced(db, je_id, context="gift card transfer")
+
+    # Commits the transfer above together with the set-off.
+    return await _net_exchange_credit(
+        db, request, user, company_id, party_id, invoice_id, invoice_no,
+        BridgeExchangeCredit(amount=amount, reference=card.reference), tag="GC", label="Gift card",
+    )
+
+
 def _old_metal_material_code(metal: str) -> str:
     return (
         settings.ECOMMERCE_OLD_SILVER_MATERIAL_CODE
@@ -727,6 +866,12 @@ async def record_ecommerce_sale(
                 db, request, user, company_id, str(row["customer_id"]), str(row["id"]),
                 invoice_no, payload.advance_applied, tag="ADV", label="Advance",
             )
+        gift_card_no = None
+        if payload.gift_card_applied:
+            gift_card_no = await _apply_gift_card(
+                db, request, user, company_id, str(row["customer_id"]), str(row["id"]),
+                invoice_no, payload.gift_card_applied,
+            )
         return {
             "status": "success",
             "invoice_no": invoice_no,
@@ -734,6 +879,7 @@ async def record_ecommerce_sale(
             "receipt_voucher_no": receipt_no,
             "setoff_voucher_no": setoff_no,
             "advance_voucher_no": advance_no,
+            "gift_card_voucher_no": gift_card_no,
             "already_recorded": True,
         }
 
@@ -797,6 +943,11 @@ async def record_ecommerce_sale(
             db, request, user, company_id, party_id, invoice_id, invoice_no,
             payload.advance_applied, tag="ADV", label="Advance",
         )
+    gift_card_no = None
+    if payload.gift_card_applied:
+        gift_card_no = await _apply_gift_card(
+            db, request, user, company_id, party_id, invoice_id, invoice_no, payload.gift_card_applied,
+        )
 
     return {
         "status": "success",
@@ -806,6 +957,7 @@ async def record_ecommerce_sale(
         "receipt_voucher_no": receipt_no,
         "setoff_voucher_no": setoff_no,
         "advance_voucher_no": advance_no,
+        "gift_card_voucher_no": gift_card_no,
         "grand_total": str(erp_grand),
     }
 
@@ -836,7 +988,7 @@ async def record_advance(
     if prior:
         return {"status": "success", "voucher_no": prior, "already_recorded": True}
 
-    bank_acc = await _settlement_account_id(db, company_id)
+    bank_acc = await _money_account_id(db, company_id, payload.mode)
     if not bank_acc:
         raise HTTPException(
             status_code=400,
@@ -883,6 +1035,82 @@ async def record_advance(
         raise HTTPException(
             status_code=500,
             detail="Advance posting failed. The operation was rolled back and nothing was saved.",
+        ) from e
+
+
+@router.post("/ecommerce/advance-refunds", dependencies=[Depends(require_api_key)])
+async def record_advance_refund(
+    payload: BridgeAdvanceRefund,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Money taken in advance and paid back without a sale (a Treasure plan
+    closed early). Dr customer / Cr bank or cash: the reverse of
+    ``record_advance``. Idempotent on the shop's reference."""
+    company_id = await _resolve_company(db)
+    user = await _service_user(db, company_id)
+    user_id = str(user["id"])
+    ip_address = request.client.host if request.client else "0.0.0.0"
+    reference_no = f"ADVREF/{payload.external_ref.strip()}"[:50]
+
+    dup = await db.execute(
+        text(
+            "SELECT entry_no FROM caratloop.journal_entries WHERE company_id = CAST(:cid AS UUID) "
+            "AND entry_type = 'Payment' AND reference_no = :ref"
+        ),
+        {"cid": company_id, "ref": reference_no},
+    )
+    prior = dup.scalar()
+    if prior:
+        return {"status": "success", "voucher_no": prior, "already_recorded": True}
+
+    bank_acc = await _money_account_id(db, company_id, payload.mode)
+    if not bank_acc:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Settlement account {_settlement_label()} is missing from the chart "
+                "of accounts; the refund was not recorded."
+            ),
+        )
+    party_id = await _find_or_create_customer(db, request, user, company_id, payload.customer, payload.external_ref)
+    acc_res = await db.execute(
+        text("SELECT account_id FROM caratloop.parties WHERE id = CAST(:pid AS UUID) AND company_id = CAST(:cid AS UUID)"),
+        {"pid": party_id, "cid": company_id},
+    )
+    party_acc = acc_res.scalar()
+
+    amount = to_decimal(payload.amount).quantize(PAISA, ROUND_HALF_UP)
+    scheme = (payload.scheme or "advance").strip()
+    narr = f"{scheme}: advance paid back {payload.external_ref} ({payload.mode} {payload.reference or ''})".strip()[:500]
+    await set_audit_context(db, user_id, "0", ip_address, f"Advance refund {payload.external_ref} from storefront")
+    try:
+        fy = await get_fy(db, company_id)
+        no_res = await db.execute(
+            text("SELECT 'PAY/' || :fy || '/' || LPAD(NEXTVAL('caratloop.journal_entry_seq')::TEXT, 5, '0')"),
+            {"fy": fy["year_label"]},
+        )
+        vno = no_res.scalar()
+        je_id = await post_journal(
+            db, company_id, str(fy["id"]), vno, payload.date, "Payment", narr,
+            reference_no, amount, user_id, ip_address, "0",
+            [
+                {"acc": str(party_acc), "dr": amount, "cr": 0, "narr": narr},
+                {"acc": bank_acc, "dr": 0, "cr": amount, "narr": narr},
+            ],
+        )
+        await assert_journal_balanced(db, je_id, context="e-commerce advance refund")
+        await db.commit()
+        return {"status": "success", "voucher_no": vno, "party_id": party_id, "amount": str(amount)}
+    except HTTPException:
+        await db.rollback()
+        raise
+    except Exception as e:
+        await db.rollback()
+        logger.exception("E-commerce advance refund failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Advance refund posting failed. The operation was rolled back and nothing was saved.",
         ) from e
 
 

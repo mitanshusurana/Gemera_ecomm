@@ -298,6 +298,9 @@ Entity: [`Review.java`](../../projects/store-api/src/main/java/com/jewelry/backe
 | `comment` | varchar(255) |  |
 | `user_id` | uuid | Link to `users`. |
 | `product_id` | uuid | Link to `products`. |
+| `status` | varchar(255) | PENDING, APPROVED or REJECTED. |
+| `moderated_at` | timestamp | When staff last approved or rejected the review; null until then. |
+| `moderation_note` | varchar(255) | Optional staff note recorded with a rejection. |
 
 ### `user_product_views`
 
@@ -560,6 +563,9 @@ Entity: [`Order.java`](../../projects/store-api/src/main/java/com/jewelry/backen
 | `billing_address` | text |  |
 | `payment_method` | varchar(255) |  |
 | `shipping_method` | varchar(255) |  |
+| `channel` | varchar(255) | Where the sale was made: null or WEB for the storefront, COUNTER for a sale entered by staff in the shop (CounterSaleService). |
+| `payment_reference` | varchar(255) | Slip or UPI reference of a payment taken at the counter. |
+| `dispatch_by` | date | Latest day the order should leave the workshop: the order date plus the longest making time of its made-to-order lines. |
 | `razorpay_order_id` | varchar(255) | Payment details reference |
 | `razorpay_payment_id` | varchar(255) |  |
 | `razorpay_signature` | varchar(255) |  |
@@ -587,6 +593,7 @@ Entity: [`OrderItem.java`](../../projects/store-api/src/main/java/com/jewelry/ba
 | `quantity` | integer |  |
 | `price` | numeric | Price at time of purchase |
 | `unit_cost` | numeric | Product.costPrice snapshotted by OrderService.createOrder so margin reports survive later cost changes; null when the cost was unknown. |
+| `making_days` | integer | Making time in days when the piece was made to order at the time of purchase (ProductRulesService.makingDays); null or 0 for a stocked piece. |
 | `metal` | varchar(255) | Part of options. |
 | `diamond` | varchar(255) | Part of options. |
 | `stone_id` | varchar(255) | Part of options. |
@@ -937,6 +944,11 @@ Entity: [`TreasureChestAccount.java`](../../projects/store-api/src/main/java/com
 | `redeemed_balance` | numeric | how much of currentBalance that consumed |
 | `redeemed_grams` | numeric | how many grams that consumed |
 | `redeemed_order_id` | uuid | the latest order it was applied to |
+| `closed_at` | timestamp | Early closure (TreasurePlanService.closePlan): when the plan was closed and what the shop paid back to the customer. |
+| `settlement_amount` | numeric |  |
+| `settlement_mode` | varchar(255) | BANK_TRANSFER \| UPI \| CASH |
+| `settlement_reference` | varchar(255) |  |
+| `settlement_note` | varchar(500) |  |
 
 ### `treasure_installments`
 
@@ -1421,7 +1433,7 @@ Outbox row for pushing a store document to the ERP. Entity: [`ErpSyncEvent.java`
 | `exchange_request_id` | uuid | Link to `exchange_requests`. Set instead of order for OLD_GOLD_PURCHASE events. |
 | `treasure_installment_id` | uuid | Link to `treasure_installments`. Set instead of order for ADVANCE events (one per paid installment). |
 | `invoice_id` | uuid | Link to `invoices`. Set instead of order for the SALE of a repair service invoice (kind SERVICE): the invoice belongs to a repair job, not an order. |
-| `reference` | varchar(64) | Business key for events that may repeat per order: the RMA number of a return's credit note. |
+| `reference` | varchar(64) | Business key for events that may repeat per order or have no order at all: the RMA number of a return's credit note, "GC-" for the sale of a gift card (an ADVANCE), "TRS--CLOSE" for the refund of a closed Treasure plan. |
 | `event_type` | varchar(255) | Required |
 | `status` | varchar(255) | Required |
 | `attempts` | integer |  |

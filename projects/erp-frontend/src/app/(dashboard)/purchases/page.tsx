@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuickCreate } from '@/lib/quickCreate';
 import { ordersApi, recurringApi } from '@/lib/api';
 import { Plus, Download, FileText, Trash2, X, Printer, Eye, Edit3, MapPin, Calculator, Upload, CheckCircle2, FileImage, AlertCircle, Search, Calendar, Copy } from 'lucide-react';
@@ -8,7 +8,7 @@ import Badge from '@/components/ui/Badge';
 import PartySelect from '@/components/ui/PartySelect';
 import ItemSelect, { StockItem } from '@/components/ui/ItemSelect';
 import { formatCurrency, errorText } from '@/lib/utils';
-import { apiClient, gstr2bApi } from '@/lib/api';
+import { apiClient, gstr2bApi, attachmentsApi, attachmentId, ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES } from '@/lib/api';
 import { financialYearStart, today } from '@/lib/fiscal';
 import { useCompany, stateLabel, addressLine } from '@/lib/company';
 
@@ -95,7 +95,24 @@ export default function PurchasesPage() {
   const [invoiceDate, setInvoiceDate] = useState(today());
   const [isRcm, setIsRcm] = useState(false);
   const [placeOfSupply, setPlaceOfSupply] = useState('08');
+  // The bill scan: attachmentUrl is the stored file's URL as answered by
+  // POST /attachments ('' = none). The file is uploaded when it is picked, so
+  // by the time the bill is saved the scan is already on the server.
   const [attachmentUrl, setAttachmentUrl] = useState('');
+  const [scanName, setScanName] = useState('');
+  const [scanUploading, setScanUploading] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const [openingScanId, setOpeningScanId] = useState<string | null>(null);
+  // Bumped whenever the form is loaded with another bill, so an upload that
+  // finishes late cannot attach itself to the wrong bill.
+  const scanSeq = useRef(0);
+  const setScan = (url: string, name = '') => {
+    scanSeq.current += 1;
+    setAttachmentUrl(attachmentId(url) ? url : '');
+    setScanName(name);
+    setScanUploading(false);
+    setScanError('');
+  };
   // When opened from GST → GSTR-2B → Create bill: the row being booked, so the
   // form is prefilled and the period is reconciled right after posting.
   const [from2b, setFrom2b] = useState<any | null>(null);
@@ -167,7 +184,7 @@ export default function PurchasesPage() {
     setTdsSection('');
     setTdsRate(0);
     setPlaceOfSupply('08');
-    setAttachmentUrl('');
+    setScan('');
     setItems([
       { id: 1, material_id: '', description: '', hsn_code: '71131910', unit: 'gm', gst_rate: 0, quantity: 1, gross_weight: 0, net_weight: 0, purity: 1.0, rate: 0, making_charges: 0 }
     ]);
@@ -296,7 +313,8 @@ export default function PurchasesPage() {
       if (inv.tds_section && inv.tds_section !== '194Q') { setTdsSection(inv.tds_section); setTdsRate(Number(inv.tds_rate) || 0); }
       else { setTdsSection(''); setTdsRate(0); }
       setPlaceOfSupply(inv.place_of_supply || '08');
-      setAttachmentUrl(inv.attachment_url || '');
+      // A path saved before scans were stored has no file behind it: setScan drops it.
+      setScan(inv.attachment_url || '');
       
       if (inv.items && inv.items.length > 0) {
         const loadedItems = await Promise.all(inv.items.map(async (i: any, idx: number) => {
@@ -342,7 +360,7 @@ export default function PurchasesPage() {
     setSupplierInvoiceNo('');
     setVendorInvoiceDate(todayIso);
     setInvoiceDate(todayIso);
-    setAttachmentUrl('');
+    setScan('');
   };
 
   // /purchases?repeat=<bill id>&recurring=<profile id>: this period's bill of a
@@ -417,11 +435,97 @@ export default function PurchasesPage() {
     setItems(items.map(item => item.id === id ? { ...item, [field]: value } : item));
   };
 
-  const handleBillScanUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const fakeUrl = `/uploads/${Date.now()}_${file.name}`;
-      setAttachmentUrl(fakeUrl);
+  // The type to declare for a picked file. Some systems leave file.type empty,
+  // so the extension is the fallback; the server decides from the file's bytes.
+  const scanContentType = (file: File): string => {
+    const declared = (file.type || '').toLowerCase();
+    if (declared === 'image/jpg') return 'image/jpeg';
+    if (declared) return declared;
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    return ({ pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as Record<string, string>)[ext] || '';
+  };
+
+  // Upload the scan as soon as it is picked; the bill keeps the returned URL.
+  // If the upload fails, a scan already on the bill stays as it was.
+  const handleBillScanUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    input.value = '';               // so the same file can be picked again after an error
+    if (!file) return;
+
+    const contentType = scanContentType(file);
+    if (!ATTACHMENT_TYPES.includes(contentType)) {
+      setScanError('Only PDF, JPEG, PNG or WebP files can be attached.');
+      return;
+    }
+    if (file.size > ATTACHMENT_MAX_BYTES) {
+      setScanError(`This file is ${(file.size / (1024 * 1024)).toFixed(1)} MB; the limit is 5 MB.`);
+      return;
+    }
+    if (file.size === 0) {
+      setScanError('The file is empty.');
+      return;
+    }
+
+    const seq = ++scanSeq.current;
+    setScanError('');
+    setScanUploading(true);
+    try {
+      const res = await attachmentsApi.upload(file, file.name, contentType);
+      if (seq !== scanSeq.current) return;      // the form moved on to another bill
+      if (!attachmentId(res.data?.url)) throw new Error('The server did not return a stored file.');
+      setAttachmentUrl(res.data.url);
+      setScanName(res.data.file_name || file.name);
+    } catch (err: any) {
+      if (seq !== scanSeq.current) return;
+      console.error('Bill scan upload failed:', err);
+      setScanError(errorText(err, 'The scan could not be uploaded. Check the connection and try again.'));
+    } finally {
+      if (seq === scanSeq.current) setScanUploading(false);
+    }
+  };
+
+  // Open a stored scan in a new tab. The file needs the Authorization header,
+  // so it is fetched through the API client and shown from a blob URL; a plain
+  // link to /api/v1/attachments/<id> would arrive without the token.
+  const viewScan = async (url: string) => {
+    const id = attachmentId(url);
+    if (!id || openingScanId) return;
+    // The tab is opened inside the click. Opened after the download finishes,
+    // it would count as a pop-up and be blocked.
+    const tab = window.open('', '_blank');
+    if (tab) {
+      tab.opener = null;
+      tab.document.title = 'Bill scan';
+      tab.document.body.textContent = 'Loading the scan…';
+    }
+    setOpeningScanId(id);
+    try {
+      const res = await attachmentsApi.download(id);
+      const type = String(res.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      // Only the four stored types are ever shown from this page's origin.
+      if (!ATTACHMENT_TYPES.includes(type)) throw new Error(`Unexpected file type: ${type || 'unknown'}`);
+      const blobUrl = URL.createObjectURL(new Blob([res.data], { type }));
+      if (tab && !tab.closed) {
+        tab.location.replace(blobUrl);
+      } else {
+        // No tab (pop-ups blocked): save the file instead.
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = `bill-scan.${type === 'application/pdf' ? 'pdf' : type.split('/')[1].replace('jpeg', 'jpg')}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5 * 60 * 1000);
+    } catch (err: any) {
+      if (tab && !tab.closed) tab.close();
+      console.error('Could not open the bill scan:', err);
+      alert(err?.response?.status === 404
+        ? 'This scan is no longer on file.'
+        : 'The scan could not be opened. Check the connection and try again.');
+    } finally {
+      setOpeningScanId(null);
     }
   };
 
@@ -481,6 +585,10 @@ export default function PurchasesPage() {
       alert('Please enter rate and quantity for at least one purchase item');
       return;
     }
+    if (scanUploading) {
+      alert('The bill scan is still uploading. Save once it has finished.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -490,7 +598,7 @@ export default function PurchasesPage() {
         supplier_invoice_no: supplierInvoiceNo || `URD-${invoiceDate.replace(/-/g, '')}`,
         vendor_invoice_date: vendorInvoiceDate || invoiceDate,
         place_of_supply: placeOfSupply,
-        attachment_url: attachmentUrl,
+        attachment_url: attachmentId(attachmentUrl) ? attachmentUrl : null,
         is_rcm: isRcm,
         tds_override: tdsSection && tdsRate > 0 ? { section: tdsSection, rate_pct: Number(tdsRate) } : undefined,
         items: validItems.map(i => ({
@@ -681,10 +789,19 @@ export default function PurchasesPage() {
                         </td>
                         <td className="py-4 text-right font-medium text-primary">{formatCurrency(inv.grand_total || 0)}</td>
                         <td className="py-4">
-                          {inv.attachment_url ? (
-                            <span className="text-emerald-700 flex items-center gap-1 text-xs font-medium">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Attached
-                            </span>
+                          {/* Only a stored file is offered; a path saved before scans
+                              were kept has nothing behind it and reads as "No scan". */}
+                          {attachmentId(inv.attachment_url) ? (
+                            <button
+                              type="button"
+                              onClick={() => viewScan(inv.attachment_url)}
+                              disabled={openingScanId !== null}
+                              title="Open the supplier's bill scan in a new tab"
+                              className="px-2 py-1 bg-black/5 text-textPrimary border border-border rounded hover:bg-black/10 text-xs font-medium flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
+                            >
+                              <FileImage className="w-3.5 h-3.5 text-primary" />
+                              {openingScanId === attachmentId(inv.attachment_url) ? 'Opening…' : 'View scan'}
+                            </button>
                           ) : (
                             <span className="text-textSecondary text-xs">No scan</span>
                           )}
@@ -836,20 +953,51 @@ export default function PurchasesPage() {
                   <label className="text-xs font-semibold text-textPrimary flex items-center gap-1.5">
                     <FileImage className="w-4 h-4 text-primary" /> Attach Original Vendor Bill Image / Scan (Optional)
                   </label>
-                  {attachmentUrl && (
-                    <span className="text-emerald-700 flex items-center gap-1 text-[11px] font-medium">
-                      <CheckCircle2 className="w-3 h-3" /> Attached
+                  {scanUploading ? (
+                    <span className="text-textSecondary flex items-center gap-1 text-[11px] font-medium" role="status">
+                      <Upload className="w-3 h-3 animate-pulse" /> Uploading…
                     </span>
-                  )}
+                  ) : attachmentUrl ? (
+                    <span className="text-emerald-700 flex items-center gap-1 text-[11px] font-medium">
+                      <CheckCircle2 className="w-3 h-3" /> Stored
+                    </span>
+                  ) : null}
                 </div>
                 <input 
                   type="file"
-                  accept="image/*,.pdf"
+                  accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
                   onChange={handleBillScanUpload}
-                  className="text-xs text-textSecondary file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:bg-black/5 file:text-textPrimary hover:file:bg-black/10"
+                  disabled={scanUploading}
+                  className="text-xs text-textSecondary file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:bg-black/5 file:text-textPrimary hover:file:bg-black/10 disabled:opacity-50"
                 />
-                {attachmentUrl && (
-                  <img src={attachmentUrl} alt="Vendor Bill Scan Preview" className="h-24 w-full object-cover rounded border border-border" />
+                <p className="text-[11px] text-textSecondary">PDF, JPEG, PNG or WebP, up to 5 MB. The file is uploaded as soon as it is chosen.</p>
+                {scanError && (
+                  <p className="text-[11px] text-danger flex items-center gap-1" role="alert">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {scanError}
+                  </p>
+                )}
+                {attachmentUrl && !scanUploading && (
+                  <div className="flex items-center justify-between gap-2 rounded border border-border bg-surface px-2.5 py-1.5">
+                    <span className="text-xs text-textPrimary truncate">{scanName || 'Scan on file for this bill'}</span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => viewScan(attachmentUrl)}
+                        disabled={openingScanId !== null}
+                        className="px-2 py-1 bg-black/5 text-textPrimary border border-border rounded hover:bg-black/10 text-xs font-medium flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-primary" /> {openingScanId ? 'Opening…' : 'View scan'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setScan('')}
+                        title="Take the scan off this bill"
+                        className="px-2 py-1 bg-black/5 text-textPrimary border border-border rounded hover:bg-black/10 text-xs font-medium flex items-center gap-1"
+                      >
+                        <X className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    </span>
+                  </div>
                 )}
               </div>
 
@@ -1097,8 +1245,8 @@ export default function PurchasesPage() {
                 <button type="button" onClick={() => setIsDrawerOpen(false)} className="px-4 py-2 border border-border text-textPrimary text-sm rounded-lg hover:bg-surface">
                   Cancel
                 </button>
-                <button type="submit" disabled={submitting} className="px-6 py-2 bg-gold-gradient text-background font-semibold text-sm rounded-lg hover:opacity-90 disabled:opacity-50">
-                  {submitting ? 'Saving...' : (editingInvoiceId ? 'Reverse & Re-post Amended Bill' : 'Record Purchase Invoice')}
+                <button type="submit" disabled={submitting || scanUploading} className="px-6 py-2 bg-gold-gradient text-background font-semibold text-sm rounded-lg hover:opacity-90 disabled:opacity-50">
+                  {submitting ? 'Saving...' : scanUploading ? 'Uploading scan…' : (editingInvoiceId ? 'Reverse & Re-post Amended Bill' : 'Record Purchase Invoice')}
                 </button>
               </div>
             </form>
@@ -1184,12 +1332,19 @@ export default function PurchasesPage() {
             </div>
 
             {/* Vendor Bill Scan Attachment Display */}
-            {selectedInvoice.attachment_url && (
-              <div className="border border-gray-300 p-4 rounded-lg bg-gray-50 space-y-2">
+            {attachmentId(selectedInvoice.attachment_url) && (
+              <div className="border border-gray-300 p-4 rounded-lg bg-gray-50 flex items-center justify-between gap-3 print:hidden">
                 <p className="font-bold text-gray-800 text-xs flex items-center gap-1.5">
-                  <FileImage className="w-4 h-4 text-primary" /> Attached Vendor Bill Scan Image
+                  <FileImage className="w-4 h-4 text-primary" /> Vendor bill scan on file
                 </p>
-                <img src={selectedInvoice.attachment_url} alt="Vendor Bill Scan" className="max-h-56 rounded border border-gray-300 object-contain" />
+                <button
+                  type="button"
+                  onClick={() => viewScan(selectedInvoice.attachment_url)}
+                  disabled={openingScanId !== null}
+                  className="px-3 py-1.5 border border-gray-300 rounded text-xs font-medium text-gray-900 bg-white hover:bg-gray-100 flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Eye className="w-3.5 h-3.5" /> {openingScanId ? 'Opening…' : 'View scan'}
+                </button>
               </div>
             )}
 

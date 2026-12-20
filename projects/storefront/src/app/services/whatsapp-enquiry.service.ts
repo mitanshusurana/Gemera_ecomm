@@ -21,6 +21,8 @@ export interface WhatsappContext {
   /** Absolute URL of the thing being asked about. */
   url?: string;
   orderNumber?: string;
+  /** Extra lines after a product, e.g. the design choices made in the jewellery builder. */
+  notes?: string[];
 }
 
 interface Arrival {
@@ -151,6 +153,9 @@ export class WhatsappEnquiryService {
       const price = c.price ? ` – ${c.price}` : '';
       lines.push(`${c.title || 'Product'}${sku}${price}`);
       if (c.url) lines.push(c.url);
+      for (const note of c.notes ?? []) {
+        if (note?.trim()) lines.push(note.trim());
+      }
     } else if (c.kind === 'order') {
       lines.push(`Hi Caratloop! I have a question about my order ${c.orderNumber || ''}`.trim() + '.');
       if (c.url) lines.push(c.url);

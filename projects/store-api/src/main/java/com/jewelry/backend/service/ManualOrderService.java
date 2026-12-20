@@ -157,6 +157,7 @@ public class ManualOrderService {
             item.setQuantity(line.quantity());
             item.setPrice(money(line.unitPrice()));
             item.setUnitCost(product == null ? null : product.getCostPrice());
+            item.setMakingDays(ProductRulesService.isMadeToOrder(product) ? ProductRulesService.makingDays(product) : null);
             orderItemRepository.save(item);
             saved.getItems().add(item);
         }

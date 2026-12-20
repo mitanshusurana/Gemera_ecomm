@@ -289,6 +289,38 @@ export const purchasesApi = {
   getById: (id: string) => apiClient.get(`/purchases/invoices/${id}`),
 };
 
+// Stored bill scans. A document keeps the `url` the upload answers with
+// (today: a purchase bill's attachment_url).
+export interface StoredAttachment {
+  id: string;
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+  url: string;
+}
+export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+export const ATTACHMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+const ATTACHMENT_URL = /^\/api\/v1\/attachments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+// The id in a stored attachment URL, or null. Bills saved before files were
+// kept carry an invented '/uploads/...' path with nothing behind it; that and
+// any other text mean "no scan stored" and must not be linked.
+export const attachmentId = (url: unknown): string | null => {
+  const m = ATTACHMENT_URL.exec(typeof url === 'string' ? url.trim() : '');
+  return m ? m[1] : null;
+};
+export const attachmentsApi = {
+  // The request body is the file itself, not a form; `contentType` is what the
+  // server compares with the file's own leading bytes.
+  upload: (file: Blob, fileName: string, contentType: string) =>
+    apiClient.post<StoredAttachment>('/attachments', file, {
+      params: { file_name: fileName },
+      headers: { 'Content-Type': contentType },
+    }),
+  // As a blob: the file needs the Authorization header, which a plain link
+  // or <img src> would not send.
+  download: (id: string) => apiClient.get<Blob>(`/attachments/${id}`, { responseType: 'blob' }),
+};
+
 // GST Export APIs
 export const gstExportApi = {
   gstr1Json: (period: string) => apiClient.get('/gst/export/gstr1-json', { params: { period }, responseType: 'blob' }),

@@ -201,6 +201,7 @@ public class OrderService {
         order.setPaymentMethod(request.getPaymentMethod());
         order.setShippingMethod(request.getShippingMethod());
         order.setEstimatedDelivery(LocalDate.now().plusDays(makingDays + STANDARD_DELIVERY_DAYS));
+        order.setDispatchBy(makingDays > 0 ? LocalDate.now().plusDays(makingDays) : null);
 
         if (request.getPaymentDetails() != null) {
             order.setRazorpayOrderId(request.getPaymentDetails().getRazorpay_order_id());
@@ -257,6 +258,7 @@ public class OrderService {
             orderItem.setQuantity(cartItem.getQuantity());
             orderItem.setPrice(product.getPrice());
             orderItem.setUnitCost(product.getCostPrice());
+            orderItem.setMakingDays(ProductRulesService.isMadeToOrder(product) ? ProductRulesService.makingDays(product) : null);
             orderItem.setOptions(cartItem.getOptions());
 
             orderItemRepository.save(orderItem);
