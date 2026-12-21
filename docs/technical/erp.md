@@ -244,8 +244,9 @@ and its choice of money account.
 
 ## 4. Migrations
 
-Alembic owns the schema. There are 19 revisions today. The newest, `0019_document_attachments`, adds the
-table that holds bill scans.
+Alembic owns the schema. There are 20 revisions today. `0019_document_attachments` adds the table that holds
+bill scans, and the newest, `0020_drop_unused_legacy_tables`, removes four tables from the legacy baseline that
+no code used (each only when empty; see [the design review](../database/review.md)).
 
 - Each revision is a pair: a Python file in
   [migrations/versions](../../projects/erp-backend/migrations/versions) and an SQL file with the same number
