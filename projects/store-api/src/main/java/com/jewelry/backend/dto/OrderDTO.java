@@ -39,6 +39,8 @@ public class OrderDTO {
     /** Null or WEB for the storefront, COUNTER for a sale entered in the shop. */
     private String channel;
     private String paymentReference;
+    /** The shop a counter sale took its pieces from; null for the main stock. */
+    private java.util.UUID counterStoreId;
     /** Set when the order holds a made-to-order piece: the day it should leave the workshop. */
     private LocalDate dispatchBy;
 

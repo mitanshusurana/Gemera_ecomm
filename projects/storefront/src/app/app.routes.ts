@@ -50,6 +50,7 @@ export const routes: Routes = [
   {
     path: "track-order",
     loadComponent: () => import("./pages/track-order").then(m => m.TrackOrderComponent),
+    canActivate: [authGuard]
   },
   {
     path: "verify-certificate",

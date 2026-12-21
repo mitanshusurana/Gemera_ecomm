@@ -8,10 +8,16 @@ handed back only to the company that uploaded it.
 The pure rules are tested directly. The endpoints are driven over HTTP with
 FastAPI's test client against the real /api/v1 router, with the database
 session replaced by a small in-memory stand-in for the one table.
+
+A scan is uploaded before its bill is saved, so some uploads never get a
+bill. The last section pins the clean-up each upload runs: a day's grace, the
+caller's company only, and never a file that a bill points at.
 """
 
 import io
+import logging
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -26,8 +32,12 @@ from app.core.attachments import (
     ALLOWED_TYPES,
     MAX_BYTES,
     MAX_NAME_LENGTH,
+    ORPHAN_GRACE_HOURS,
+    URL_PREFIX,
+    attachment_url,
     check_size,
     content_disposition,
+    is_orphaned,
     sanitise_file_name,
     sniff_content_type,
     stored_attachment_url,
@@ -224,25 +234,95 @@ def test_a_purchase_bill_keeps_a_stored_scan_and_drops_a_placeholder():
 
 
 # ── the endpoints, over HTTP ─────────────────────────────────────────────────
-class AttachmentStore:
-    """Stands in for the session: keeps the rows the INSERT is given and
-    answers the SELECT with whatever its own WHERE clause would let through.
+# The three conditions of the clean-up DELETE, as the endpoint writes them
+# (white space collapsed). The stand-in applies each one only when the
+# statement carries it word for word.
+ORPHAN_COMPANY = "da.company_id = :cid"
+ORPHAN_AGE = "da.created_at < now() - make_interval(hours => CAST(:grace_hours AS INTEGER))"
+ORPHAN_UNREFERENCED = (
+    "NOT EXISTS ( SELECT 1 FROM caratloop.purchase_invoices pi "
+    "WHERE lower(btrim(pi.attachment_url)) = CAST(:url_prefix AS TEXT) || CAST(da.id AS TEXT) )"
+)
 
-    The company filter is applied only when the statement carries it, so the
-    scoping tests fail if the predicate is ever dropped from the query.
+
+class _Savepoint:
+    """``async with session.begin_nested()``: on an error the rows go back to
+    what they were, the transaction is usable again, and the error is passed on."""
+
+    def __init__(self, store):
+        self.store = store
+
+    async def __aenter__(self):
+        self.store.savepoints += 1
+        self.kept = dict(self.store.rows)
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        if exc_type is not None:
+            self.store.rows = self.kept
+            self.store.aborted = False
+            self.store.savepoint_rollbacks += 1
+        return False
+
+
+class AttachmentStore:
+    """Stands in for the session: keeps the rows the INSERT is given, answers
+    the SELECT with whatever its own WHERE clause would let through, and
+    removes what the clean-up DELETE's own WHERE clause would remove.
+
+    Each condition is applied only when the statement carries it, so the
+    scoping tests fail if a predicate is ever dropped from a query: a DELETE
+    without the company filter clears every company, one without the bill
+    check clears files that bills point at.
+
+    ``bills`` is caratloop.purchase_invoices. A failed statement leaves the
+    transaction aborted, as PostgreSQL does, and an aborted transaction
+    cannot be committed; only a savepoint's rollback clears that.
     """
 
     def __init__(self):
         self.rows = {}
+        self.bills = []
         self.commits = 0
+        self.now = datetime(2026, 12, 21, 11, 0, tzinfo=timezone.utc)
+        self.fail_cleanup = False
+        self.aborted = False
+        self.savepoints = 0
+        self.savepoint_rollbacks = 0
+        self.deletes = 0
+
+    def begin_nested(self):
+        return _Savepoint(self)
+
+    def _clean_up_removes(self, sql, params, attachment_id, row):
+        if ORPHAN_COMPANY in sql and row["cid"] != params["cid"]:
+            return False
+        if ORPHAN_AGE in sql and not row["created_at"] < self.now - timedelta(hours=params["grace_hours"]):
+            return False
+        if ORPHAN_UNREFERENCED in sql:
+            url = params["url_prefix"] + attachment_id
+            if any((bill["attachment_url"] or "").strip(" ").lower() == url for bill in self.bills):
+                return False
+        return True
 
     async def execute(self, statement, params=None):
         sql = " ".join(str(statement).split())
         params = dict(params or {})
+        if self.aborted:
+            raise RuntimeError("current transaction is aborted, commands ignored until end of transaction block")
         if sql.startswith("INSERT INTO caratloop.document_attachments"):
             new_id = uuid4()
-            self.rows[str(new_id)] = params
+            self.rows[str(new_id)] = {**params, "created_at": self.now}
             return StubResult([{"id": new_id}])
+        if sql.startswith("DELETE FROM caratloop.document_attachments"):
+            self.deletes += 1
+            if self.fail_cleanup:
+                self.aborted = True
+                raise RuntimeError("deadlock detected")
+            gone = [i for i, row in self.rows.items() if self._clean_up_removes(sql, params, i, row)]
+            for i in gone:
+                del self.rows[i]
+            return StubResult(rowcount=len(gone))
         if "FROM caratloop.document_attachments" in sql:
             row = self.rows.get(params["id"])
             if row is None:
@@ -253,6 +333,8 @@ class AttachmentStore:
         return StubResult()
 
     async def commit(self):
+        if self.aborted:
+            raise RuntimeError("current transaction is aborted, commands ignored until end of transaction block")
         self.commits += 1
 
 
@@ -397,8 +479,231 @@ def test_migration_matches_the_code():
     assert "DROP TABLE IF EXISTS caratloop.document_attachments" in VERSION
 
 
-def test_there_is_no_way_to_change_or_remove_a_stored_file():
+def test_there_is_no_endpoint_to_change_or_remove_a_stored_file():
     assert {(r.path, tuple(sorted(r.methods))) for r in api.router.routes} == {
         ("/attachments", ("POST",)), ("/attachments/{attachment_id}", ("GET",))}
-    for forbidden in ("UPDATE caratloop.document_attachments", "DELETE FROM caratloop.document_attachments"):
-        assert forbidden not in SRC
+    assert "UPDATE caratloop.document_attachments" not in SRC
+    # The one DELETE is the clean-up of files no bill points at, pinned below.
+    assert SRC.count("DELETE FROM caratloop.document_attachments") == 1
+    assert SRC.count("DELETE FROM") == 1
+
+
+# ── uploads that never got a bill ────────────────────────────────────────────
+def _stored(store, age_hours=0.0, company=COMPANY_A):
+    """A file uploaded ``age_hours`` ago, as the INSERT left it; returns its id.
+
+    Put in the table directly: every upload through the endpoint runs the
+    clean-up, which is the thing under test.
+    """
+    attachment_id = str(uuid4())
+    store.rows[attachment_id] = {
+        "cid": str(company), "file_name": "bill.pdf", "content_type": "application/pdf",
+        "size_bytes": len(PDF), "content": PDF, "uid": str(uuid4()),
+        "created_at": store.now - timedelta(hours=age_hours),
+    }
+    return attachment_id
+
+
+def _bill(store, attachment_id, company=None, status="Posted", fiscal_year="2026-27", url=None):
+    store.bills.append({
+        "company_id": str(company or COMPANY_A), "status": status, "fiscal_year": fiscal_year,
+        "attachment_url": attachment_url(attachment_id) if url is None else url,
+    })
+
+
+def test_the_grace_period_is_a_day():
+    assert ORPHAN_GRACE_HOURS == 24
+
+
+def test_a_file_is_an_orphan_once_it_is_a_day_old_and_on_no_bill():
+    now = datetime(2026, 12, 21, 11, 0, tzinfo=timezone.utc)
+    mine, other = uuid4(), uuid4()
+    old = now - timedelta(hours=ORPHAN_GRACE_HOURS, seconds=1)
+
+    assert is_orphaned(mine, old, now, []) is True
+    assert is_orphaned(mine, old, now, [attachment_url(other), None, "", "/uploads/1734690000000_bill.pdf"]) is True
+    # Within the grace period, the last second included: the bill may still be being typed.
+    assert is_orphaned(mine, now - timedelta(hours=ORPHAN_GRACE_HOURS), now, []) is False
+    assert is_orphaned(mine, now - timedelta(minutes=5), now, []) is False
+    assert is_orphaned(mine, now, now, []) is False
+    # On a bill: kept however old it is, and however the bill spells the id.
+    years_ago = now - timedelta(days=3 * 365)
+    assert is_orphaned(mine, years_ago, now, [attachment_url(mine)]) is False
+    assert is_orphaned(mine, years_ago, now, [attachment_url(other), attachment_url(mine)]) is False
+    assert is_orphaned(mine, years_ago, now, [attachment_url(mine).upper()]) is False
+    assert is_orphaned(mine, years_ago, now, [f"  {attachment_url(mine)} "]) is False
+    # The id is compared as the URL the helpers build, whether a UUID or its text.
+    assert is_orphaned(str(mine), years_ago, now, [attachment_url(mine)]) is False
+
+
+def test_an_old_file_on_no_bill_is_removed_by_the_next_upload(erp):
+    client, store, _ = erp
+    replaced = _stored(store, age_hours=25)
+    never_saved = _stored(store, age_hours=24 * 90)
+
+    res = _upload(client, PNG, "image/png", "stone photo.png")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    # The answer is the same as before the clean-up existed.
+    assert set(body) == {"id", "file_name", "content_type", "size_bytes", "url"}
+    assert body["url"] == attachment_url(body["id"]) and body["file_name"] == "stone photo.png"
+
+    assert set(store.rows) == {body["id"]}, "both orphans go, the new file stays"
+    assert store.rows[body["id"]]["content"] == PNG
+    assert client.get(attachment_url(replaced)).status_code == 404
+    assert client.get(attachment_url(never_saved)).status_code == 404
+    assert client.get(body["url"]).status_code == 200
+
+
+@pytest.mark.parametrize("bill", [
+    {},                                              # an ordinary posted bill
+    {"status": "Cancelled"},
+    {"status": "Amended"},                           # replaced by an amended bill that may carry another scan
+    {"status": "Draft"},
+    {"fiscal_year": "2021-22"},                      # a closed year
+    {"status": "Cancelled", "fiscal_year": "2019-20"},
+    {"company": COMPANY_B},                          # any bill at all protects the file
+])
+def test_an_old_file_that_a_bill_points_at_is_kept(erp, bill):
+    client, store, _ = erp
+    on_a_bill = _stored(store, age_hours=24 * 400)
+    orphan = _stored(store, age_hours=24 * 400)
+    _bill(store, on_a_bill, **bill)
+    _bill(store, uuid4())                            # a bill with some other scan
+    store.bills.append({"company_id": str(COMPANY_A), "status": "Posted", "fiscal_year": "2026-27", "attachment_url": None})
+
+    new = _upload(client, PDF).json()["id"]
+    assert set(store.rows) == {on_a_bill, new}
+    assert orphan not in store.rows
+    assert client.get(attachment_url(on_a_bill)).status_code == 200
+
+
+@pytest.mark.parametrize("spelling", [str.upper, lambda url: f" {url} "])
+def test_a_bill_protects_its_file_however_the_url_is_spelt(erp, spelling):
+    # stored_attachment_url accepts an upper-case id and strips blanks, and the
+    # download works for both, so the clean-up must read them as a reference too.
+    client, store, _ = erp
+    on_a_bill = _stored(store, age_hours=48)
+    url = spelling(attachment_url(on_a_bill))
+    assert url != attachment_url(on_a_bill) and stored_attachment_url(url) is not None
+    _bill(store, on_a_bill, url=url)
+    _upload(client, PDF)
+    assert on_a_bill in store.rows
+
+
+def test_a_recent_file_on_no_bill_is_kept(erp):
+    client, store, _ = erp
+    just_now = _stored(store)
+    this_morning = _stored(store, age_hours=3)
+    at_the_limit = _stored(store, age_hours=ORPHAN_GRACE_HOURS)
+    past_the_limit = _stored(store, age_hours=ORPHAN_GRACE_HOURS + 0.01)
+
+    new = _upload(client, PDF).json()["id"]
+    assert set(store.rows) == {just_now, this_morning, at_the_limit, new}
+    assert past_the_limit not in store.rows
+
+
+def test_another_companys_files_are_never_touched(erp):
+    client, store, sign_in = erp
+    theirs_old = _stored(store, age_hours=24 * 30, company=COMPANY_B)
+    theirs_new = _stored(store, company=COMPANY_B)
+    mine_old = _stored(store, age_hours=24 * 30)
+
+    mine_new = _upload(client, PDF).json()["id"]    # signed in as company A
+    assert set(store.rows) == {theirs_old, theirs_new, mine_new}, "company A's upload cleared only company A"
+    assert store.rows[theirs_old]["cid"] == str(COMPANY_B)
+
+    sign_in(OWNER_B)                                 # company B's own upload clears company B's orphan
+    theirs_latest = _upload(client, PDF).json()["id"]
+    assert set(store.rows) == {theirs_new, theirs_latest, mine_new}
+
+
+def test_a_refused_upload_clears_nothing(erp):
+    client, store, _ = erp
+    orphan = _stored(store, age_hours=48)
+    assert _upload(client, EXE).status_code == 415
+    assert _upload(client, b"").status_code == 400
+    assert orphan in store.rows and store.deletes == 0 and store.savepoints == 0
+
+
+def test_a_failed_clean_up_does_not_fail_the_upload(erp, caplog):
+    client, store, _ = erp
+    orphan = _stored(store, age_hours=48)
+    store.fail_cleanup = True
+
+    with caplog.at_level(logging.WARNING, logger=api.logger.name):
+        res = _upload(client, JPEG, "image/jpeg", "scan.jpg")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert set(body) == {"id", "file_name", "content_type", "size_bytes", "url"}
+    # The new file is stored and committed; the orphan waits for a later upload.
+    assert store.rows[body["id"]]["content"] == JPEG and orphan in store.rows
+    assert store.commits == 1
+    assert store.savepoint_rollbacks == 1 and not store.aborted
+    assert any("attachments failed" in r.getMessage() for r in caplog.records)
+
+    store.fail_cleanup = False
+    _upload(client, PDF)
+    assert orphan not in store.rows
+
+
+def test_the_clean_up_shares_the_uploads_transaction_under_a_savepoint(erp):
+    client, store, _ = erp
+    _upload(client, PDF)
+    assert (store.deletes, store.savepoints, store.commits) == (1, 1, 1)
+
+    # The stand-in is right to call a transaction broken after a failed
+    # statement: without the savepoint the same failure loses the upload.
+    class NoSavepoint:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+    store.begin_nested = NoSavepoint
+    store.fail_cleanup = True
+    with pytest.raises(RuntimeError, match="transaction is aborted"):
+        _upload(client, PDF)
+    assert store.commits == 1
+
+    body = SRC.split("async def remove_orphaned_attachments", 1)[1].split("\n@router.post", 1)[0]
+    assert body.index("async with db.begin_nested():") < body.index("DELETE FROM caratloop.document_attachments")
+    upload = SRC.split("async def upload_attachment", 1)[1].split("\n@router.get", 1)[0]
+    assert (upload.index("verified_content_type(") < upload.index("INSERT INTO caratloop.document_attachments")
+            < upload.index("await remove_orphaned_attachments(db, current_user[\"company_id\"])")
+            < upload.index("await db.commit()"))
+    assert upload.count("await db.commit()") == 1
+
+
+def test_the_clean_up_sql_is_scoped_to_the_company_and_spares_every_bill():
+    statement = " ".join(SRC.split("DELETE FROM caratloop.document_attachments", 1)[1].split('"""', 1)[0].split())
+    conditions = statement.split("WHERE", 1)[1].strip()
+    assert conditions == f"{ORPHAN_COMPANY} AND {ORPHAN_AGE} AND {ORPHAN_UNREFERENCED}", "all three, joined by AND, and nothing else"
+    # The bill check has no filter of its own: a cancelled or amended bill, a
+    # bill of a closed year, and any other bill all keep their scan.
+    subquery = ORPHAN_UNREFERENCED.split("WHERE", 1)[1]
+    for narrowing in ("status", "fiscal_year", "company_id", " AND ", " OR "):
+        assert narrowing not in subquery, narrowing
+    # The values are bound, and come from the constants in app/core/attachments.py.
+    assert '{"cid": str(company_id), "grace_hours": ORPHAN_GRACE_HOURS, "url_prefix": URL_PREFIX}' in SRC
+    assert URL_PREFIX == attachment_url("") == URL_PREFIX.lower(), "the SQL lower-cases the bill's side only"
+    assert "/api/v1/attachments/" not in SRC.split('"""', 2)[2], "the URL shape is not repeated in the endpoint module"
+
+
+def test_only_purchase_bills_hold_an_attachment_url():
+    # The clean-up protects what purchase_invoices.attachment_url points at.
+    # A second column that stores an attachment URL must be added to its
+    # NOT EXISTS, or the files it points at are deleted after a day.
+    holders = set()
+    for path in sorted((ROOT / "migrations" / "sql").glob("*.sql")):
+        ddl = io.open(path, encoding="utf-8").read()
+        for table, columns in re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?caratloop\.(\w+) \((.*?)\n\);", ddl, re.S):
+            if re.search(r"^\s*attachment\w*\s", columns, re.M | re.I):
+                holders.add(table)
+        for table, column in re.findall(r"ALTER TABLE (?:IF EXISTS )?(?:ONLY )?caratloop\.(\w+)\s+ADD COLUMN (?:IF NOT EXISTS )?(\w+)", ddl, re.I):
+            if column.lower().startswith("attachment"):
+                holders.add(table)
+    assert holders == {"purchase_invoices"}
+    users = sorted(p.name for p in (ROOT / "app").rglob("*.py") if "stored_attachment_url" in io.open(p, encoding="utf-8").read())
+    assert users == ["attachments.py", "purchases.py"], "another module now stores an attachment URL"

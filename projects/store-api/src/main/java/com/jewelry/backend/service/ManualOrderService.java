@@ -117,6 +117,15 @@ public class ManualOrderService {
         order.setPaymentMethod("RAZORPAY");
         order.setInternalNotes(internalNote);
         order.setEstimatedDelivery(LocalDate.now().plusDays(14));
+        int makingDays = 0;
+        for (Line line : lines) {
+            makingDays = Math.max(makingDays, ProductRulesService.makingDays(line.product()));
+        }
+        if (makingDays > 0) {
+            // Same rule as a checkout order: the workshop has the making time of its slowest line.
+            order.setDispatchBy(LocalDate.now().plusDays(makingDays));
+            order.setEstimatedDelivery(LocalDate.now().plusDays(makingDays + OrderService.STANDARD_DELIVERY_DAYS));
+        }
 
         BigDecimal giftAmount = BigDecimal.ZERO;
         GiftCard card = null;

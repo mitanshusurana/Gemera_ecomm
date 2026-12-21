@@ -25,10 +25,11 @@ const MAX_PAGES = 10;
 const LOOSE_GEMSTONE = 'LOOSE_GEMSTONE';
 
 /**
- * `custom_inquiries.concept` is a varchar(255) column, so a longer message is
- * refused by the database. The quote request is composed to fit.
+ * Longest quote request the builder composes. The column behind it
+ * (`custom_inquiries.concept`) is free text; this only keeps the message to a
+ * size staff can read at a glance.
  */
-const MAX_CONCEPT_LENGTH = 255;
+const MAX_CONCEPT_LENGTH = 1000;
 
 /** GET /products/categories as it is really sent: nested to any depth, each node with its effective item type. */
 interface CategoryNode {

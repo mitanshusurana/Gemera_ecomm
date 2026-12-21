@@ -20,10 +20,12 @@ interface AuditLogEntry {
  * what an auditor would have been shown. It now reads GET /admin/logs, which
  * has existed all along and was never called.
  *
- * The backing coverage is thin: AuditLog is written from only two places in the
- * backend (settings updates and backup triggers), so price changes, stock
- * adjustments, order-status transitions and role changes are not recorded. The
- * page states that rather than letting an empty table imply nothing happened.
+ * The backing coverage is partial: AuditLog is written for settings updates,
+ * counter sales, review moderation, staff account changes, stock transfers and
+ * stock takes, so product and price edits and order-status transitions are not
+ * recorded. The page states that rather than letting an empty table imply
+ * nothing happened. Old SYSTEM_BACKUP lines come from a backup button the admin
+ * no longer has; the endpoint behind it only wrote the line.
  */
 @Component({
   selector: 'app-audit-log',

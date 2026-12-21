@@ -572,9 +572,10 @@ as they do for a web order.
 - Body ([CounterSaleRequest.java](../../projects/store-api/src/main/java/com/jewelry/backend/dto/CounterSaleRequest.java)):
   `customerName` and `customerPhone` (both required; the phone must be a 10-digit Indian mobile number),
   optional `customerEmail`, `state`, `buyerPan`, `buyerGstin` and `note`; `lines` of
-  `{productId, quantity, unitPrice}` (the product's price when `unitPrice` is absent); `discount` in rupees
-  off the whole bill before tax; `paymentMode` (`CASH`, `UPI`, `CARD` or `BANK_TRANSFER`) and
-  `paymentReference`.
+  `{productId, quantity, unitPrice}` (the product's price when `unitPrice` is absent); optional `storeId`,
+  the shop the pieces are taken from (absent means the main stock; an id that is not a store is refused);
+  `discount` in rupees off the whole bill before tax; `paymentMode` (`CASH`, `UPI`, `CARD` or
+  `BANK_TRANSFER`) and `paymentReference`.
 - `POST /admin/counter-sales/quote` reads only the lines and the discount. It returns `subtotal`, `discount`,
   `tax`, `total`, `panRequired` and `cashAllowed`, and saves nothing.
 - Tax is worked out as in the cart: the discount is spread over the lines by value and each line is taxed at
@@ -583,16 +584,29 @@ as they do for a web order.
 - The order gets `channel = COUNTER`, the payment mode as `paymentMethod`, the `paymentReference`, zero
   shipping, and an address that holds only the name, phone, state and country. `user` is set only when
   `customerEmail` matches an existing account; no account is created.
-- Each product row is locked and `Product.stock` (the warehouse quantity) is reduced. A line that asks for
-  more than the stock is refused. A product with no stock figure is not checked.
+- Each product row is locked. Without a `storeId`, `Product.stock` (the warehouse quantity) is reduced; a
+  line that asks for more than the stock is refused, and a product with no stock figure is not checked.
+- With a `storeId`, the order stores it as `Order.counterStoreId` and each line is taken from that shop's
+  `product_stocks` row through `StockService.sellFromStore`, under a row lock. `Product.stock` is left alone.
+  A shop that holds fewer pieces, or has no row for the product, refuses the sale and nothing is saved. The
+  quote endpoint does not look at stock, so this refusal comes only on saving.
+- A made-to-order line takes no stock from either place.
 - The status is `DELIVERED`, with `deliveredAt` set. When a line is made to order the status is `PAID` and
   `dispatchBy` is today plus the longest making time.
 - After the commit the tax invoice is issued in the same number series as web orders
   (`InvoiceService.issueAfterCommit`), which queues the ERP `SALE`. Loyalty points are earned when the order
   has a user. An audit log row of type `COUNTER_SALE` is written.
 - The order is then read, moved along, returned and refunded through the ordinary order and return
-  endpoints. A refund finds no Razorpay payment on it, so it sends no money back and the credit note goes to
-  the ERP with `refund_paid` 0.
+  endpoints. A refund finds no Razorpay payment on it, so nothing goes through the gateway: staff hand the
+  money back over the counter, the way it was paid. `OrderService.refundOnlinePayment` and
+  `ReturnService.refundThroughGateway` add the amount to `Order.refundedAmount` when the order's channel is
+  `COUNTER` and its payment method is one of the four counter modes. The credit note then goes to the ERP
+  with that amount as `refund_paid` and with `refund_mode` (`Cash`, `UPI`, `Card` or `Bank transfer`), so
+  the ERP posts the refund payment from the cash ledger for cash and from the settlement account otherwise.
+- Pieces that come back go where they were taken from. For an order with a `counterStoreId`,
+  `OrderService.restockOnce` (refund, cancellation, `RETURNED`) and `ReturnService.restock` (pieces received
+  on a return) add them to that shop's count through `StockService.returnToStore`; otherwise they go back
+  onto `Product.stock`.
 
 ### Review moderation
 
@@ -600,6 +614,10 @@ as they do for a web order.
   existed and counts as approved (`ReviewService.effectiveStatus`).
 - `POST /reviews` stores the review as `PENDING`. `GET /reviews/product/{productId}` reads through
   `ReviewRepository.findPublicByProductId`, the only product query for customers.
+- One review per customer and product. A second `POST /reviews` is refused with "You have already reviewed
+  this product" while the earlier review is pending or approved (or has no status). When every earlier
+  review of that product by the customer is `REJECTED`, `ReviewService.createReview` deletes them and saves
+  the new one as `PENDING`.
 - `GET /admin/reviews` takes `status` (`PENDING`, `APPROVED`, `REJECTED`, `ALL` or blank), `page` and `size`
   (at most 100). The answer ([AdminReviewDTO.java](../../projects/store-api/src/main/java/com/jewelry/backend/dto/AdminReviewDTO.java))
   carries the reviewer's display name only: no e-mail, phone or user id.
@@ -613,9 +631,13 @@ as they do for a web order.
 - `OrderItem.makingDays` is the product's making time when the piece was made to order at the time of
   purchase, otherwise null. `OrderService` (checkout), `ManualOrderService` and `CounterSaleService` set it.
 - `Order.dispatchBy` is the day the order should leave the workshop: the order date plus the longest making
-  time of its lines, null when every line is a stocked piece. `OrderService` and `CounterSaleService` set it.
-- Both travel on `OrderDTO` (`dispatchBy`, and `makingDays` on each item) with `channel` and
-  `paymentReference`. Nothing acts on the date: there is no reminder job and no status change.
+  time of its lines, null when every line is a stocked piece. `OrderService`, `CounterSaleService` and
+  `ManualOrderService` (an order made from an accepted quote, or the replacement for a return) set it.
+  `ManualOrderService` also moves `estimatedDelivery` to the making time plus
+  `OrderService.STANDARD_DELIVERY_DAYS`; without a made-to-order line its estimate stays 14 days.
+- Both travel on `OrderDTO` (`dispatchBy`, and `makingDays` on each item) with `channel`,
+  `paymentReference` and `counterStoreId`. Nothing acts on the date: there is no reminder job and no status
+  change.
 
 ### Treasure plan closure
 
@@ -783,7 +805,8 @@ There is no migration tool for the store database.
   covers one case: a `String` field that became `columnDefinition = "TEXT"`. It widens the listed
   `varchar` columns to `TEXT` once at start-up, checks the current type first, and logs instead of failing.
   To add a column to it, set `columnDefinition = "TEXT"` on the entity field and add the table and column to
-  `LONG_TEXT`.
+  `LONG_TEXT`. The list holds six text columns of `products` and `custom_inquiries.concept`, the customer's
+  description on a design enquiry.
 - To add a column: add the field to the entity. Give it a default or make it nullable, because existing rows
   will hold `NULL`. `Product.published` shows the pattern: `null` is treated as the old behaviour.
   `Review.status` follows it: `null` counts as approved, because those reviews were already public.
@@ -813,25 +836,23 @@ There is no migration tool for the store database.
 - No migration tool; see section 6.
 - The permission key `labels.print` is defined in `StaffPermissions` but no endpoint checks it. It is used
   only by the admin route guard.
-- A customer whose review was rejected cannot write another for that product: the one-review rule
-  (`ReviewRepository.existsByUserIdAndProductId`) counts a rejected review. Staff must delete it first.
-- A counter sale reduces `Product.stock`, the warehouse quantity, not the per-store quantity of the shop
-  where the piece was sold (`StockService`).
-- Refunding a counter sale queues the ERP credit note but moves no money; the cash handed back is entered in
-  the ERP by hand.
-- `ManualOrderService` (orders made from an accepted quote or as the replacement for a return) stores
-  `makingDays` on the lines but does not set `Order.dispatchBy`, so the admin order list does not mark such
-  an order "To make".
+- Nothing tells a customer that a review was approved or rejected. A rejected review that the customer
+  writes again is deleted, with its moderation note; the audit log keeps the `REVIEW_REJECT` line.
+- Refunding a counter sale records the amount and sends it to the ERP; it moves no money. Staff hand it back
+  over the counter.
+- Stock sold from a shop's count, or put back on it, by a counter sale writes no audit log row of its own;
+  the `COUNTER_SALE` row does not name the shop, so only the order's `counterStoreId` says where the pieces
+  came from.
 - Closing a Treasure plan records the money paid back; it does not pay it.
 - A gift card issued by staff sends no set-off to the ERP, so the part of the invoice it paid stays open
   there. A card that was spent, restored by a cancelled order and then spent by a different customer needs a
   manual transfer between the parties in the ERP.
-- `custom_inquiries.concept` is a `varchar(255)` and is not in `SchemaPatches.LONG_TEXT`. The builder fits
-  its text to that length; the free-text form at `/custom-design` can exceed it, and the insert then fails.
 - The journal slugs in `SitemapController` are a hand-kept copy of the storefront's list.
 - `TreasurePlanService.sendMaturedEmail` has a `TODO(notifications)`: the plan-matured message goes out by
   e-mail only, not through `NotificationService`.
-- `POST /api/v1/admin/backup` records an audit log entry and returns a message; it does not dump the database.
+- `POST /api/v1/admin/backup` records an audit log entry (`SYSTEM_BACKUP`) and returns a message saying that
+  backups are taken by the nightly job on the server; it does not dump the database. Nothing in the admin
+  calls it any more.
 - `POST /api/v1/products/upload-video` is described as asynchronous in its summary but runs ffmpeg inside the
   request.
 - The login attempt counters and the rate-limit buckets are in memory, per process.

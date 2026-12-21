@@ -5,9 +5,9 @@ kept in caratloop.document_attachments (migration 0019) and the bill points
 at it through attachment_url = '/api/v1/attachments/<id>'.
 
 Everything here is pure so it can be tested without Postgres: the size
-limit, the type check, the file-name clean-up and the header the file is
-served with. The endpoints in app/api/v1/attachments.py do the reading and
-writing.
+limit, the type check, the file-name clean-up, the header the file is
+served with and the rule for which stored files are orphans. The endpoints
+in app/api/v1/attachments.py do the reading and writing.
 
 What a browser says about a file is not evidence. The Content-Type header
 and the file name both come from the caller, so the type is decided from the
@@ -20,7 +20,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Optional
+from datetime import datetime, timedelta
+from typing import Iterable, Optional
 from urllib.parse import quote
 
 from fastapi import HTTPException
@@ -74,6 +75,31 @@ def stored_attachment_url(value: Optional[str]) -> Optional[str]:
     """
     v = (value or "").strip()
     return v if _URL_RE.match(v) else None
+
+
+# A scan is uploaded when it is chosen, before its bill is saved. One that is
+# replaced, removed or left on a bill that is never saved has nothing pointing
+# at it. Such a file is cleared on a later upload, but only once it is this
+# many hours old: until then its bill may still be being typed.
+ORPHAN_GRACE_HOURS = 24
+
+
+def is_orphaned(attachment_id, created_at: datetime, now: datetime, bill_urls: Iterable[Optional[str]]) -> bool:
+    """Whether a stored file may be cleared: past the grace period and on no bill.
+
+    ``bill_urls`` is every purchase bill's attachment_url, whatever the bill's
+    status or year: a cancelled or amended bill, or one in a closed year,
+    still keeps its scan. The comparison ignores letter case because a UUID
+    may be written either way and both open the same file.
+
+    The upload endpoint applies this rule in SQL (the DELETE in
+    app/api/v1/attachments.py); it is written out here so it can be tested
+    without Postgres.
+    """
+    if now - created_at <= timedelta(hours=ORPHAN_GRACE_HOURS):
+        return False
+    own = attachment_url(attachment_id).lower()
+    return not any((stored_attachment_url(url) or "").lower() == own for url in bill_urls)
 
 
 def check_size(size: int) -> None:

@@ -13,8 +13,14 @@ Caratloop ERP — Document attachments (bill scans)
 
 The file is kept in PostgreSQL (caratloop.document_attachments, migration
 0019): the ERP has no object storage, and a bill scan is small. There is no
-update and no delete; a corrected scan is a new upload and the bill is
-pointed at it. The rules themselves are in app/core/attachments.py.
+update and no delete endpoint; a corrected scan is a new upload and the bill
+is pointed at it.
+
+A scan is uploaded when it is chosen, before its bill is saved, so a scan
+that is replaced, removed or never saved has no bill. Each upload clears the
+caller's company of such files once they are a day old
+(``remove_orphaned_attachments``). A file that any purchase bill points at is
+never removed. The rules themselves are in app/core/attachments.py.
 """
 import logging
 from uuid import UUID
@@ -26,6 +32,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.attachments import (
     ALLOWED_TYPES,
     MAX_BYTES,
+    ORPHAN_GRACE_HOURS,
+    URL_PREFIX,
     attachment_url,
     check_size,
     content_disposition,
@@ -61,6 +69,47 @@ async def read_body(request: Request) -> bytes:
     return b"".join(chunks)
 
 
+async def remove_orphaned_attachments(db: AsyncSession, company_id) -> int:
+    """Delete this company's stored files that no bill points at; returns how many.
+
+    The rule is ``is_orphaned`` in app/core/attachments.py, applied in SQL:
+
+    * only the caller's company;
+    * only rows older than ORPHAN_GRACE_HOURS, so a scan chosen for a bill
+      that is still being typed is left alone;
+    * never a row whose URL is on a purchase bill. The check looks at every
+      bill there is, with no filter on status, fiscal year or company: a
+      cancelled or amended bill, or one in a closed year, keeps its scan.
+      purchase_invoices.attachment_url is the only column that holds an
+      attachment URL; a second one must be added to this check.
+
+    Run inside the caller's transaction, under a savepoint. A statement that
+    fails leaves a PostgreSQL transaction refusing every later statement,
+    the commit included, so catching the error alone would lose the upload
+    that is waiting to be committed. Rolling back to the savepoint undoes
+    only the clean-up; the failure is logged and the upload goes on.
+    """
+    try:
+        async with db.begin_nested():
+            res = await db.execute(
+                text("""
+                    DELETE FROM caratloop.document_attachments AS da
+                    WHERE da.company_id = :cid
+                      AND da.created_at < now() - make_interval(hours => CAST(:grace_hours AS INTEGER))
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM caratloop.purchase_invoices pi
+                          WHERE lower(btrim(pi.attachment_url)) = CAST(:url_prefix AS TEXT) || CAST(da.id AS TEXT)
+                      )
+                """),
+                {"cid": str(company_id), "grace_hours": ORPHAN_GRACE_HOURS, "url_prefix": URL_PREFIX},
+            )
+            return res.rowcount or 0
+    except Exception:
+        logger.warning("Clearing unreferenced attachments failed; the upload is not affected", exc_info=True)
+        return 0
+
+
 @router.post("/attachments", dependencies=[Depends(require(*CAN_POST))])
 async def upload_attachment(
     request: Request,
@@ -93,8 +142,11 @@ async def upload_attachment(
         },
     )
     attachment_id = res.scalar()
+    removed = await remove_orphaned_attachments(db, current_user["company_id"])
     await db.commit()
     logger.info("Attachment %s stored: %s, %d bytes", attachment_id, content_type, len(data))
+    if removed:
+        logger.info("Removed %d attachment(s) older than %d hours that no bill points at", removed, ORPHAN_GRACE_HOURS)
 
     return {
         "id": str(attachment_id),

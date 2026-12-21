@@ -115,6 +115,10 @@ export class SettingsComponent implements OnInit {
     appointmentMaxPerSlot: ['2', [Validators.required, Validators.min(1), Validators.pattern(/^\d{1,3}$/)]],
     appointmentLeadHours: ['4', [Validators.required, Validators.min(0), Validators.pattern(/^\d{1,3}$/)]],
     returnWindowDays: ['7', [Validators.required, Validators.min(0), Validators.pattern(/^\d{1,3}$/)]],
+    // Social queue (SocialPostService.autoPublish): stored as the text "true" or
+    // "false"; anything but "true" is off. A checkbox here, so the load and the
+    // save convert it (see ngOnInit and onSubmit).
+    socialAutoPublish: [false],
   });
 
   /** Storefront service catalogue order; label shown next to each "from" price field. */
@@ -252,6 +256,10 @@ export class SettingsComponent implements OnInit {
       next: (settings) => {
         if (settings) {
           this.settingsForm.patchValue(settings);
+          // The stored value is text; a checkbox would read the text "false" as ticked.
+          this.settingsForm.patchValue({
+            socialAutoPublish: String(settings['socialAutoPublish'] ?? '').trim().toLowerCase() === 'true',
+          });
           this.patchHome(settings);
           this.loadMessaging(settings);
           // Keys the API has not stored yet come back missing or empty; keep the defaults.
@@ -372,6 +380,7 @@ export class SettingsComponent implements OnInit {
 
     const payload = {
       ...this.settingsForm.value,
+      socialAutoPublish: this.settingsForm.value.socialAutoPublish === true ? 'true' : 'false',
       ...this.toHomeMap(),
       ...this.toMessagingMap(),
     };

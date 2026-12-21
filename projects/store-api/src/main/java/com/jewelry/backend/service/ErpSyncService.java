@@ -141,6 +141,7 @@ public class ErpSyncService {
         body.put("reason", reason == null || reason.isBlank() ? "Refund" : reason.trim());
         body.put("date", LocalDate.now(InvoiceService.INDIA).toString());
         body.put("refund_paid", money(order.getRefundedAmount()));
+        putRefundMode(body, order);
         ErpSyncEvent event = newEvent(order, ErpSyncEvent.TYPE_CREDIT_NOTE, toJson(body));
         return Optional.of(eventRepository.save(event));
     }
@@ -169,6 +170,7 @@ public class ErpSyncService {
         body.put("reason", reason == null || reason.isBlank() ? "Return " + rmaNumber : reason.trim());
         body.put("date", LocalDate.now(InvoiceService.INDIA).toString());
         body.put("refund_paid", money(refundPaid));
+        putRefundMode(body, order);
         ErpSyncEvent event = newEvent(order, ErpSyncEvent.TYPE_CREDIT_NOTE, toJson(body));
         event.setReference(rmaNumber);
         return Optional.of(eventRepository.save(event));
@@ -189,6 +191,21 @@ public class ErpSyncService {
         ErpSyncEvent event = newEvent(null, ErpSyncEvent.TYPE_ADVANCE, advancePayload(installment));
         event.setTreasureInstallment(installment);
         return eventRepository.save(event);
+    }
+
+    /**
+     * A counter sale is refunded over the counter the way it was paid, so the
+     * credit note says how ("Cash", "UPI", ...) and the ERP takes the money
+     * from the matching ledger. Web orders carry no mode: their refunds leave
+     * the settlement account.
+     */
+    private static void putRefundMode(Map<String, Object> body, Order order) {
+        if (!notBlank(order.getRazorpayPaymentId())) {
+            String mode = counterPaymentMode(order.getPaymentMethod());
+            if (mode != null) {
+                body.put("refund_mode", mode);
+            }
+        }
     }
 
     /** The ERP reference of a gift card's value: "GC-" and the card code. */

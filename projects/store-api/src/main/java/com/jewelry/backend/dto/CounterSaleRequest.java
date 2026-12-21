@@ -18,6 +18,8 @@ public class CounterSaleRequest {
     /** Buyer's state name when it is not the shop's own; decides CGST/SGST or IGST. */
     private String state;
     private List<Line> lines;
+    /** The shop the pieces are taken from; absent means the main (warehouse) stock. */
+    private UUID storeId;
     /** Rupees taken off the whole bill before tax. */
     private BigDecimal discount;
     /** CASH, UPI, CARD or BANK_TRANSFER. */

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { AdminOrder } from './order.service';
 
@@ -20,6 +21,8 @@ export interface CounterSaleRequest {
   customerEmail?: string | null;
   state?: string | null;
   lines: CounterSaleLine[];
+  /** The shop the pieces are taken from; absent means the main stock. */
+  storeId?: string | null;
   discount?: number | null;
   paymentMode?: CounterPaymentMode;
   paymentReference?: string | null;
@@ -44,6 +47,13 @@ export interface CounterSaleQuote {
 export class CounterSaleService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/admin/counter-sales`;
+
+  /** The shops, from the public store list. The API answers `{ stores: [...] }`. */
+  stores(): Observable<{ id: string; name: string }[]> {
+    return this.http
+      .get<{ stores?: { id: string; name: string }[] }>(`${environment.apiUrl}/stores`)
+      .pipe(map((answer) => (Array.isArray(answer?.stores) ? answer.stores : [])));
+  }
 
   quote(request: CounterSaleRequest): Observable<CounterSaleQuote> {
     return this.http.post<CounterSaleQuote>(`${this.apiUrl}/quote`, request);

@@ -62,7 +62,7 @@ Sources: [app.routes.ts](../../projects/admin/src/app/app.routes.ts) and
 | `/products` | `pages/product-list/product-list.component.ts` | `products.read` | Product list: filters, drafts, scanner, publish and unpublish, feed status |
 | `/products/labels` | `pages/product-labels/product-labels.component.ts` | `labels.print` | Print view for product labels with QR codes |
 | `/products/quick` | `pages/product-quick/product-quick.component.ts` | `products.write` | Quick capture: create a draft from a photo, category and a few facts |
-| `/products/new` | `pages/product-add/product-add.component.ts` | `products.write` | Full product form (create) |
+| `/products/new` | `pages/product-add/product-add.component.ts` | `products.write` | Full product form (create), including the "Made to order" and "Leave out of the shopping feeds" ticks |
 | `/products/edit/:id` | `pages/product-add/product-add.component.ts` | `products.write` | Full product form (edit) |
 | `/rates` | `pages/rates/metal-rates.component.ts` | `rates.write` | Metal rates: live feed, today's board, lock, reprice, provider settings |
 | `/stock` | `pages/stock/stock.routes.ts` | `stock.read` | Parent of the stock area; children come from `stock.routes.ts` |
@@ -73,7 +73,7 @@ Sources: [app.routes.ts](../../projects/admin/src/app/app.routes.ts) and
 | `/stock/takes` | `pages/stock/stock-take-list.component.ts` | `stock.read` (inherited) | Stock takes: past and open counts, open a new one |
 | `/stock/takes/:id` | `pages/stock/stock-take-count.component.ts` | `stock.read` (inherited) | Counting screen with SKU box and camera scanner |
 | `/orders` | `pages/order-list/order-list.component.ts` | `orders.read` | Order list with status chips; a "Counter" mark on counter sales and "To make, due" with the date on a made-to-order order that is `PAID` or `PROCESSING` |
-| `/orders/counter` | `pages/counter-sale/counter-sale.component.ts` | `orders.write` | Counter sale: scan or search pieces, price and discount, customer, payment mode; saves an order and offers its invoice |
+| `/orders/counter` | `pages/counter-sale/counter-sale.component.ts` | `orders.write` | Counter sale: where the pieces are taken from (main stock or a shop), scan or search pieces, price and discount, customer, payment mode; saves an order and offers its invoice |
 | `/orders/:id` | `pages/order-detail/order-detail.component.ts` | `orders.read` | Order detail: status changes, shipping, notes, invoice, refund, ERP sync; payment reference, "Sold at the counter", the workshop due date and the making days per line |
 | `/returns` | `pages/returns/return-list.component.ts` | `orders.write` | Returns desk (RMA): approve, reject, receive, resolve |
 | `/rfqs` | `pages/rfq-list/rfq-list.component.ts` | `rfq.write` | Quote requests |
@@ -83,10 +83,10 @@ Sources: [app.routes.ts](../../projects/admin/src/app/app.routes.ts) and
 | `/gift-cards` | `pages/gift-cards/gift-card-list.component.ts` | `giftcards.write` | Gift cards: list, issue, disable |
 | `/exchange` | `pages/exchange/exchange-list.component.ts` | `exchange.write` | Old gold exchange desk: receive, assay, credit, reject |
 | `/coupons` | `pages/coupons/coupon-list.component.ts` | `coupons.write` | Coupons |
-| `/settings` | `pages/settings/settings.component.ts` | `settings.read` | Global settings: company, tax, currency, home page, messaging and others |
+| `/settings` | `pages/settings/settings.component.ts` | `settings.read` | Global settings: company, tax, currency, home page, messaging, review of automated social posts and others |
 | `/logs` | `pages/audit-logs/audit-log.component.ts` | `logs.read` | Audit log |
 | `/notifications` | `pages/notifications/notification-list.component.ts` | `logs.read` | Messaging log, channel status and a test-send form |
-| `/system-maintenance` | `pages/system-maintenance/system-maintenance.component.ts` | `maintenance.write` | System health figures and the backup request button |
+| `/system-maintenance` | `pages/system-maintenance/system-maintenance.component.ts` | `maintenance.write` | System health figures (CPU, memory, uptime) and a statement of how backups are taken; it starts nothing |
 | `/staff` | `pages/staff/staff-list.component.ts` | `staff.manage` | Staff accounts: create, change role, deactivate, reset password |
 | (empty path under the shell) | (redirect) |  | Redirects to `dashboard` |
 | `/**` | (redirect) |  | Any unknown path redirects to `login` |
@@ -121,11 +121,11 @@ endpoint table of [store-api.md](store-api.md).
 
 | File | Calls |
 |---|---|
-| `admin-maintenance.service.ts` | `GET /admin/health`, `POST /admin/backup` |
+| `admin-maintenance.service.ts` | `GET /admin/health` |
 | `analytics.service.ts` | `GET /admin/analytics/overview`, `GET /admin/analytics/series`, `GET /admin/analytics/breakdown`, `GET /admin/analytics/products/top`, `GET /admin/analytics/stock`, `GET /admin/analytics/export` |
 | `appointment.service.ts` | `GET /appointments`, `GET /appointments/slots`, `PUT /appointments/{id}/status`, `PUT /appointments/{id}/assign`, `PUT /appointments/{id}/reschedule` |
 | `auth.service.ts` | `POST /auth/login`, `GET /auth/me/permissions` |
-| `counter-sale.service.ts` | `POST /admin/counter-sales/quote`, `POST /admin/counter-sales` |
+| `counter-sale.service.ts` | `GET /stores` (the public list of shops), `POST /admin/counter-sales/quote`, `POST /admin/counter-sales` |
 | `coupon.service.ts` | `GET /admin/coupons`, `POST /admin/coupons`, `PUT /admin/coupons/{id}`, `DELETE /admin/coupons/{id}` |
 | `customer.service.ts` | `GET /admin/users`, `GET /admin/customers/{id}/loyalty`, `POST /admin/customers/{id}/loyalty/adjust` |
 | `exchange.service.ts` | `GET /admin/exchange`, `GET /admin/exchange/{id}`, `POST /admin/exchange/{id}/receive`, `POST /admin/exchange/{id}/assay`, `POST /admin/exchange/{id}/credit`, `POST /admin/exchange/{id}/reject`, `POST /admin/exchange/{id}/cancel`, `POST /admin/exchange/{id}/erp-sync`, `GET /exchange/quote` |
@@ -150,7 +150,16 @@ endpoint table of [store-api.md](store-api.md).
 The counter sale page also uses `product.service.ts` (`GET /products/sku/{sku}` for a scanned label, then
 `GET /products` for a name search) and `order.service.ts` (`GET /orders/{id}/invoice`). Its totals come from
 `POST /admin/counter-sales/quote`, called again, after a short pause, each time a line or the discount
-changes; the page does no tax arithmetic of its own.
+changes; the page does no tax arithmetic of its own. On opening, the page asks `GET /stores` for the shops
+and, when it has any, shows "Pieces taken from" with "Main stock" first; the chosen shop travels as `storeId`
+and stays selected for the next sale. With a shop chosen the page stops comparing the quantity with the
+product's stock figure, because that figure is the main stock; the API checks the shop's own count when the
+sale is saved.
+
+The settings page keeps `socialAutoPublish` as a checkbox ("Publish automated posts without review"). The
+API stores every setting as text, so the page turns the stored `true` or `false` into the tick on load and
+back into text on save; anything but `true` is off. The product form sends `excludeFromFeeds` ("Leave out of
+the shopping feeds") with the rest of the product.
 
 Pages that call `HttpClient` directly, without a service:
 
@@ -254,8 +263,8 @@ full form finishes and publishes it. Drafts and publishing are described in [sto
 - `landingPage()` in `permission.guard.ts` has no entry for `/leads`, `/social`, `/reviews`, `/returns`,
   `/orders/counter`, `/notifications`, `/staff` or `/system-maintenance`. A user who holds only those keys is
   sent to `/login`. No current role is in that position, because every staff role holds `dashboard.read`.
-- The counter sale page has no store picker. The API takes the pieces from the warehouse quantity on the
-  product (`Product.stock`), and the page checks the quantity against that figure.
+- The product search on the counter sale page shows the main stock figure (`Product.stock`) only. It does
+  not know a shop's own count; a sale from a shop that holds too few is refused by the API on saving.
 - The order pages read `channel`, `paymentReference` and `dispatchBy` with index access (`order['channel']`).
   `AdminOrder` in `order.service.ts` does not name them; they pass through its index signature.
 - The Treasure closure form records a payment that staff made outside the software. It sends no payment
@@ -263,5 +272,11 @@ full form finishes and publishes it. Drafts and publishing are described in [sto
 - Comments in several files (for example `item-types.ts`, `product-labels.component.ts`,
   `rfq-detail.component.ts` and `product-quick.component.ts`) cite `INVENTORY-CONTRACT.md`,
   `OPERATIONS-CONTRACT.md` and `GROWTH-CONTRACT.md`. Those files are not in the repository.
-- `POST /admin/backup`, called from the system maintenance page, only records an audit log entry on the server.
+- Nothing in the admin calls `POST /admin/backup` any more; the "DB Backup" quick action on the dashboard and
+  the "Run Backup" button on the system maintenance page were removed, with that page's invented performance
+  graph and storage figures. The endpoint still exists and only records an audit log entry. The page cannot
+  show whether the nightly backup on the server ran.
+- The audit log page (`/logs`) covers settings changes, counter sales, review decisions, staff account
+  changes, stock transfers and stock takes. Product and price edits and order-status changes are not
+  recorded, and the page says so. A `SYSTEM_BACKUP` line is a press of the removed backup button.
 - The admin has no automated tests; CI only type-checks and builds it.

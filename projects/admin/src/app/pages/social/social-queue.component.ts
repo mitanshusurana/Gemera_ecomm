@@ -36,7 +36,7 @@ import {
          Posts from the marketing team: <strong>{{ status.autoPublish ? 'publish without review' : 'wait for your approval' }}</strong></p>
       <p class="text-xs text-ink/60" *ngIf="!status.instagramConfigured || !status.facebookConfigured">
         A channel that is not connected keeps its approved posts waiting. Connecting needs META_SOCIAL_ACCESS_TOKEN with META_INSTAGRAM_USER_ID and / or META_FACEBOOK_PAGE_ID on the API server.</p>
-      <p class="text-xs text-ink/60">Change review with the <code>socialAutoPublish</code> setting (true or false).</p>
+      <p class="text-xs text-ink/60">Change review under Settings, Social posts.</p>
     </div>
 
     <div *ngIf="error" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{{ error }}</div>

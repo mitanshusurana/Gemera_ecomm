@@ -301,8 +301,12 @@ What the sale payload says about payment (`ErpSyncService.salePayload`), and wha
 - The money account follows the mode (`is_cash_mode` and `_money_account_id` in `integrations.py`): mode
   `Cash` goes to the company's cash ledger (the first active account of type Cash by code); every other mode,
   and cash when no cash ledger exists, goes to the settlement account (`ECOMMERCE_SETTLEMENT_ACCOUNT_CODE`,
-  else the default bank account). The same rule applies to receipts, advances and advance refunds. The refund
-  payment of a credit note always uses the settlement account.
+  else the default bank account). The same rule applies to receipts, advances, advance refunds and the refund
+  payment of a credit note.
+- A credit note carries `refund_paid` (what went back to the customer in money) and, for a counter sale,
+  `refund_mode`. `ErpSyncService.putRefundMode` adds the mode (`Cash`, `UPI`, `Card` or `Bank transfer`, from
+  the order's `paymentMethod`) to both credit-note payloads when the order has no Razorpay payment. A web
+  order sends no mode, so its refund payment leaves the settlement account.
 - An advance is Dr money account, Cr customer. An advance refund is the reverse: Dr customer, Cr bank or cash.
 
 ## 5. Background jobs
@@ -402,20 +406,24 @@ The step-by-step commands are in [DEPLOYMENT_GUIDE.md](../../DEPLOYMENT_GUIDE.md
 
 - The store database has no migration tool. Schema changes rely on Hibernate `ddl-auto=update` and
   `SchemaPatches` (see [store-api.md](store-api.md)).
-- `POST /api/v1/admin/backup` only writes an audit log row. Database dumps are taken by the host cron job in
-  [deploy/backup.sh](../../deploy/backup.sh).
+- `POST /api/v1/admin/backup` only writes an audit log row, and nothing in the admin calls it any more: the
+  backup buttons were removed. Database dumps are taken by the host cron job in
+  [deploy/backup.sh](../../deploy/backup.sh). The admin's System Maintenance page says so, but cannot show
+  whether last night's job succeeded.
 - The ERP declares `R2_*` settings in `config.py`, but no other ERP module reads them. Bill scans are kept in
   the ERP database, not in object storage (see [erp.md](erp.md)).
 - Bridge events that have no order or exchange request (Treasure installments, gift card sales, Treasure
   closure refunds) have no manual resend endpoint. After 30 failed attempts they stay `FAILED` until the row
   is changed in the database.
-- The refund of a counter sale queues the credit note with `refund_paid` 0, because no gateway refund was
-  made. The cash handed back to the customer is entered in the ERP by hand.
+- The refund of a counter sale is a record only: the store API marks the amount as refunded and the ERP
+  posts the payment out of the cash or settlement ledger, but staff hand the money back over the counter.
 - The Treasure closure refund is a record only: the store API does not move the money.
 - A gift card that was spent, restored by a cancelled order and then spent by a different customer: the ERP
   moves the credit from the card's buyer a second time, although the cancellation left it on the first
   customer. That case needs a manual transfer between the parties in the ERP.
-- A counter sale reduces `Product.stock` (the warehouse quantity), not the per-store quantity of the shop it
-  was sold in.
+- A counter sale with a `storeId` reduces that shop's `product_stocks` count; without one it reduces
+  `Product.stock` (the warehouse quantity).
+- A bill scan no purchase bill points at is deleted by a later upload once it is 24 hours old. A bill form
+  left open longer than that can be saved pointing at a scan that is already gone (see [erp.md](erp.md)).
 - The memory caps in the "Memory budget" table of `deploy/README.md` differ from the `mem_limit` values in the
   two compose files. The compose files are what runs.

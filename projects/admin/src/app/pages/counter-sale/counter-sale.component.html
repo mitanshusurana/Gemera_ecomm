@@ -24,6 +24,15 @@
   <div *ngIf="!saved" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <!-- Pieces -->
     <div class="lg:col-span-2 space-y-4">
+      <div *ngIf="stores.length" class="bg-surface shadow sm:rounded-lg p-4">
+        <label for="saleStore" class="block text-sm font-medium text-ink">Pieces taken from</label>
+        <select id="saleStore" [(ngModel)]="storeId" class="mt-1 w-full sm:w-80 h-10 px-3 rounded-md border border-gray-300 text-sm bg-white">
+          <option value="">Main stock</option>
+          <option *ngFor="let s of stores" [value]="s.id">{{ s.name }}</option>
+        </select>
+        <p class="text-xs text-ink/60 mt-1">Choose the shop when the piece is on its counter. Its count goes down and the main stock is left alone; the sale is refused if the shop holds fewer.</p>
+      </div>
+
       <div class="bg-surface shadow sm:rounded-lg p-4">
         <label for="pieceSearch" class="block text-sm font-medium text-ink">Add a piece</label>
         <div class="mt-1 flex gap-2">

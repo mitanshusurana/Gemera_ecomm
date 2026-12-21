@@ -90,6 +90,9 @@ public class OrderService {
     ManualOrderService manualOrderService;
 
     @Autowired
+    StockService stockService;
+
+    @Autowired
     com.jewelry.backend.repository.ReturnRequestRepository returnRequestRepository;
 
     // Income-tax Rule 114B (PAN mandatory) and Section 269ST (no cash receipt)
@@ -583,13 +586,22 @@ public class OrderService {
      */
     private void refundOnlinePayment(Order order, String reason) {
         String paymentId = order.getRazorpayPaymentId();
-        if (paymentId == null || paymentId.isBlank()) {
+        boolean counter = CounterSaleService.CHANNEL.equals(order.getChannel())
+                && ErpSyncService.counterPaymentMode(order.getPaymentMethod()) != null;
+        if ((paymentId == null || paymentId.isBlank()) && !counter) {
             return;
         }
         java.math.BigDecimal total = nz(order.getTotal()).setScale(2, java.math.RoundingMode.HALF_UP);
         java.math.BigDecimal already = nz(order.getRefundedAmount()).setScale(2, java.math.RoundingMode.HALF_UP);
         java.math.BigDecimal amount = total.subtract(already);
         if (amount.signum() <= 0) {
+            return;
+        }
+        if (paymentId == null || paymentId.isBlank()) {
+            // A counter sale is refunded over the counter, the way it was paid.
+            // Nothing goes through the gateway; the amount is recorded so the
+            // ERP books the money leaving the cash or bank ledger.
+            order.setRefundedAmount(already.add(amount));
             return;
         }
         String note = "Order " + order.getOrderNumber()
@@ -686,7 +698,17 @@ public class OrderService {
                 continue;
             }
             Product product = productRepository.findByIdWithPessimisticWrite(item.getProduct().getId()).orElse(null);
-            if (product == null || product.getStock() == null) {
+            if (product == null) {
+                continue;
+            }
+            if (order.getCounterStoreId() != null) {
+                // Sold over a shop's counter: the pieces go back on that shop's count.
+                if (!ProductRulesService.isMadeToOrder(product)) {
+                    stockService.returnToStore(product.getId(), order.getCounterStoreId(), Math.max(item.getQuantity(), 0));
+                }
+                continue;
+            }
+            if (product.getStock() == null) {
                 continue;
             }
             product.setStock(product.getStock() + Math.max(item.getQuantity(), 0));

@@ -133,6 +133,34 @@ class ReviewServiceTest {
     }
 
     @Test
+    void aRejectedReviewCanBeWrittenAgainAndReplacesTheOldOne() {
+        when(orders.existsByUserIdAndStatusAndItemsProductId(buyer.getId(), "DELIVERED", product.getId())).thenReturn(true);
+        when(reviews.existsByUserIdAndProductId(buyer.getId(), product.getId())).thenReturn(true);
+        Review rejected = new Review();
+        rejected.setStatus(Review.STATUS_REJECTED);
+        when(reviews.findByUserIdAndProductId(buyer.getId(), product.getId())).thenReturn(List.of(rejected));
+
+        Review saved = service.createReview(BUYER, request());
+
+        assertThat(saved.getStatus()).isEqualTo(Review.STATUS_PENDING);
+        verify(reviews).deleteAll(List.of(rejected));
+        verify(reviews).save(saved);
+    }
+
+    @Test
+    void anApprovedOrPendingReviewCannotBeWrittenAgain() {
+        when(orders.existsByUserIdAndStatusAndItemsProductId(buyer.getId(), "DELIVERED", product.getId())).thenReturn(true);
+        when(reviews.existsByUserIdAndProductId(buyer.getId(), product.getId())).thenReturn(true);
+        Review pending = new Review();
+        pending.setStatus(Review.STATUS_PENDING);
+        when(reviews.findByUserIdAndProductId(buyer.getId(), product.getId())).thenReturn(List.of(pending));
+
+        assertThatThrownBy(() -> service.createReview(BUYER, request()))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("already reviewed");
+    }
+
+    @Test
     void pendingAndRejectedAreNotPublicButRowsWithoutAStatusAre() {
         assertThat(ReviewService.isPublic(stored(null))).isTrue();
         assertThat(ReviewService.isPublic(stored(Review.STATUS_APPROVED))).isTrue();

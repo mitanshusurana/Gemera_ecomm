@@ -24,6 +24,9 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     /** One review per customer and product, whatever its moderation status. */
     boolean existsByUserIdAndProductId(UUID userId, UUID productId);
 
+    /** The customer's reviews of one product; used to let a rejected review be written again. */
+    java.util.List<Review> findByUserIdAndProductId(UUID userId, UUID productId);
+
     // ---- back office (moderation) ----------------------------------------
 
     Page<Review> findAllByOrderByCreatedAtDesc(Pageable pageable);

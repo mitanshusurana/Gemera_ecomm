@@ -564,6 +564,7 @@ Entity: [`Order.java`](../../projects/store-api/src/main/java/com/jewelry/backen
 | `payment_method` | varchar(255) |  |
 | `shipping_method` | varchar(255) |  |
 | `channel` | varchar(255) | Where the sale was made: null or WEB for the storefront, COUNTER for a sale entered by staff in the shop (CounterSaleService). |
+| `counter_store_id` | uuid | The shop a counter sale took its pieces from; null when they came from the main (warehouse) stock. |
 | `payment_reference` | varchar(255) | Slip or UPI reference of a payment taken at the counter. |
 | `dispatch_by` | date | Latest day the order should leave the workshop: the order date plus the longest making time of its made-to-order lines. |
 | `razorpay_order_id` | varchar(255) | Payment details reference |
@@ -1050,7 +1051,7 @@ Entity: [`CustomInquiry.java`](../../projects/store-api/src/main/java/com/jewelr
 | `name` | varchar(255) |  |
 | `email` | varchar(255) |  |
 | `phone` | varchar(255) |  |
-| `concept` | varchar(255) |  |
+| `concept` | text | The customer's description of the piece; free text of any length (see SchemaPatches). |
 | `attachment_url` | varchar(255) |  |
 | `status` | varchar(255) |  |
 

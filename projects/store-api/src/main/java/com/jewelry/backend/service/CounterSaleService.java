@@ -76,6 +76,9 @@ public class CounterSaleService {
     @Autowired
     ObjectMapper objectMapper;
 
+    @Autowired
+    StockService stockService;
+
     /** One priced line, after the product was locked and checked. */
     private record Priced(Product product, int quantity, BigDecimal unitPrice, BigDecimal value) {
     }
@@ -161,6 +164,11 @@ public class CounterSaleService {
             throw new IllegalArgumentException("Add at least one piece to the sale.");
         }
 
+        UUID storeId = request.getStoreId();
+        if (storeId != null && !stockService.storeExists(storeId)) {
+            throw new IllegalArgumentException("Choose a store from the list.");
+        }
+
         List<Priced> priced = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
         int makingDays = 0;
@@ -178,7 +186,8 @@ public class CounterSaleService {
             if (unitPrice.signum() <= 0) {
                 throw new IllegalArgumentException(product.getName() + " has no price; enter the price charged.");
             }
-            if (product.getStock() != null && product.getStock() < quantity) {
+            // Main stock is checked here; a store's own count is checked when it is taken, below.
+            if (storeId == null && product.getStock() != null && product.getStock() < quantity) {
                 throw new IllegalArgumentException("Only " + product.getStock() + " of " + product.getName()
                         + " in stock; the sale asks for " + quantity + ".");
             }
@@ -225,6 +234,7 @@ public class CounterSaleService {
         order.setUser(email == null ? null : userRepository.findByEmail(email.toLowerCase()).orElse(null));
         order.setOrderNumber("ORD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         order.setChannel(CHANNEL);
+        order.setCounterStoreId(storeId);
         order.setSubtotal(subtotal);
         order.setDiscount(discount);
         order.setTax(tax);
@@ -258,7 +268,14 @@ public class CounterSaleService {
         Order saved = orderRepository.save(order);
         for (Priced p : priced) {
             // Every check has passed: take the pieces out of stock (the rows are locked).
-            if (p.product().getStock() != null) {
+            // A made-to-order piece has no stock anywhere. A sale at a store takes
+            // from that store's count and refuses when it holds fewer; otherwise
+            // the main stock goes down.
+            if (ProductRulesService.isMadeToOrder(p.product())) {
+                // nothing on a shelf to take
+            } else if (storeId != null) {
+                stockService.sellFromStore(p.product().getId(), storeId, p.quantity());
+            } else if (p.product().getStock() != null) {
                 p.product().setStock(p.product().getStock() - p.quantity());
                 productRepository.save(p.product());
             }

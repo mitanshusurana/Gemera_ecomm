@@ -607,6 +607,7 @@ public class EntityMapper {
         dto.setRazorpayOrderId(order.getRazorpayOrderId());
         dto.setChannel(order.getChannel());
         dto.setPaymentReference(order.getPaymentReference());
+        dto.setCounterStoreId(order.getCounterStoreId());
         dto.setDispatchBy(order.getDispatchBy());
 
         if (order.getItems() != null) {

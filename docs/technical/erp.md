@@ -55,7 +55,7 @@ How a request is handled:
 | `costing.py`, `stock.py` | Weighted-average cost of stock; availability checks before an outward movement |
 | `money.py`, `pagination.py`, `terms.py`, `aging.py` | Decimal helpers, list paging, payment terms and due dates, age buckets |
 | `company.py`, `bank_accounts.py` | Company master and bank/cash account rules |
-| `attachments.py` | Rules for stored bill scans, without the database: the 5 MB limit, the type check on the file's leading bytes, file-name clean-up, the download header, and which `attachment_url` values count as a stored scan |
+| `attachments.py` | Rules for stored bill scans, without the database: the 5 MB limit, the type check on the file's leading bytes, file-name clean-up, the download header, which `attachment_url` values count as a stored scan, and which stored files are orphans (`ORPHAN_GRACE_HOURS`, `is_orphaned()`) |
 | `mailer.py` | SMTP sending for documents and reminders |
 | `runtime_config.py` | The non-secret view of the configuration shown on the Settings page |
 
@@ -122,7 +122,7 @@ any prefix set on the `APIRouter` inside the module. "Endpoints" counts the rout
 | [recurring.py](../../projects/erp-backend/app/api/v1/recurring.py) | `router` | `/api/v1/recurring` | 5 | Recurring profiles: list, create, pause or resume, advance, run due now |
 | [mail.py](../../projects/erp-backend/app/api/v1/mail.py) | `router` | `/api/v1/mail` | 7 | E-mail an invoice, order or statement; overdue reminders; mail log and status |
 | [controls.py](../../projects/erp-backend/app/api/v1/controls.py) | `router` | `/api/v1/controls` | 8 | Lock date, budgets and bank rules |
-| [attachments.py](../../projects/erp-backend/app/api/v1/attachments.py) | `router` | `/api/v1` (no prefix; the paths start with `/attachments`) | 2 | Stored bill scans: upload and download |
+| [attachments.py](../../projects/erp-backend/app/api/v1/attachments.py) | `router` | `/api/v1` (no prefix; the paths start with `/attachments`) | 2 | Stored bill scans: upload (which also clears files no bill points at) and download |
 
 33 `include_router` calls, 32 modules, 187 endpoints.
 
@@ -151,13 +151,15 @@ What each bridge endpoint in `integrations.py` writes. The store side of the sam
 | `POST /integrations/ecommerce/advances` | An on-account receipt (Dr bank or cash, Cr customer) with reference `ADV/<shop reference>`. Used for Treasure plan installments and for the sale of a gift card (`GC-<card code>`), whose customer is the card's buyer |
 | `POST /integrations/ecommerce/advance-refunds` | A payment (Dr customer, Cr bank or cash) with reference `ADVREF/<shop reference>`: a Treasure plan closed early. Answers `already_recorded` when the reference was posted before |
 | `POST /integrations/ecommerce/old-gold-purchases` | The reverse-charge purchase of a customer's old gold or silver |
-| `POST /integrations/ecommerce/credit-notes` | The credit note, and a refund payment for the part that went back through the gateway (`refund_paid`) |
+| `POST /integrations/ecommerce/credit-notes` | The credit note, and a refund payment (Dr customer, Cr bank or cash) for the part that went back to the customer in money (`refund_paid`): through the gateway, or over the counter for a counter sale, which names how in `refund_mode` |
 
 - Money side: `is_cash_mode()` is true only for the mode `Cash`. `_money_account_id()` then returns the
   company's cash ledger (the first active account of type Cash by code). Every other mode, and cash when the
   company has no cash ledger, uses the settlement account: `ECOMMERCE_SETTLEMENT_ACCOUNT_CODE`, else the
-  default bank account. Receipts, advances and advance refunds follow this rule. The refund payment of a
-  credit note always uses the settlement account.
+  default bank account. Receipts, advances, advance refunds and the refund payment of a credit note follow
+  this rule. A credit note names its mode in `BridgeCreditNoteRequest.refund_mode` (`Cash`, `UPI`, `Card` or
+  `Bank transfer`), which the shop sends only for a counter sale. A web order sends none, so its refund
+  leaves the settlement account.
 - Gift cards: `_apply_gift_card()` settles the part of a sale paid with a bought card or with return store
   credit. When the payload names a `holder` who is not the buyer of the sale, a journal with reference
   `<invoice no>/GCX/<card reference>` first moves the credit from the holder to the buyer. The set-off
@@ -176,7 +178,17 @@ What each bridge endpoint in `integrations.py` writes. The store side of the sam
   extension of the verified type.
 - The file is stored in PostgreSQL, in `caratloop.document_attachments` (migration 0019), so the nightly
   database dump ([deploy/README.md](../../deploy/README.md)) covers it. The table has no audit trigger, because the trigger would copy every file into
-  the audit log. The API has no update and no delete.
+  the audit log. The API has no update endpoint and no delete endpoint.
+- Files that no bill points at are cleared by the upload itself. A scan is uploaded when it is chosen, before
+  its bill is saved, so one that is replaced, removed or never saved belongs to no bill. After storing the
+  new file, `upload_attachment` calls `remove_orphaned_attachments()`, which deletes the caller's company's
+  files that are older than `ORPHAN_GRACE_HOURS` (24, in `app/core/attachments.py`) and whose URL is on no
+  purchase bill. The check reads `purchase_invoices.attachment_url` on every bill, whatever its status,
+  fiscal year or company, so a cancelled or amended bill keeps its scan. `is_orphaned()` in
+  `app/core/attachments.py` states the same rule in Python for the tests.
+- The clean-up runs inside the upload's transaction under a savepoint (`db.begin_nested()`). If it fails,
+  only the clean-up is rolled back and a warning is logged; the upload is still committed. Nothing else runs
+  it: there is no timer, so files are cleared only when someone uploads a scan.
 - The answer carries `url`, always `/api/v1/attachments/<uuid>`. A purchase bill keeps only that value in
   `attachment_url`: `CreatePurchaseInvoiceRequest` turns any other text into NULL, including the invented
   `/uploads/...` paths that older bills hold.
@@ -238,9 +250,12 @@ Related offline guards in the same suite: `test_schema_covers_queries.py`,
 `test_inserts_supply_mandatory_columns.py` and `test_sql_parses.py` check the inline SQL against the
 migration files, and `test_money_responses_are_decimal.py` checks that money leaves the API as `Decimal`.
 `test_attachments.py` compares the file types the API accepts with `chk_attachment_content_type` on
-`document_attachments.content_type`, and checks that the API offers no way to change or remove a stored file.
+`document_attachments.content_type`, checks that the API offers no endpoint to change or remove a stored
+file, and covers the clean-up: the 24-hour grace period, a file on a bill kept however its URL is spelt,
+another company's files left alone, a refused upload clearing nothing, a failed clean-up not failing the
+upload, and `purchase_invoices` being the only table with an `attachment_url` column.
 `test_ecommerce_bridge.py` and `test_company_settings_and_bank_accounts.py` cover the bridge's payload models
-and its choice of money account.
+(including `refund_mode` on a credit note) and its choice of money account.
 
 ## 4. Migrations
 
@@ -418,11 +433,15 @@ the request for other roles. To add a screen, add the `page.tsx` and one entry i
   "get IRN details by IRN", "get e-way bill details" and IRN generation with an e-way bill in one call.
 - The `R2_*` settings in `config.py` are not read by any other module. Bill scans go into PostgreSQL, which
   makes the database and its nightly dump larger with every scan.
-- A bill scan is uploaded as soon as it is chosen. A scan that is replaced, or chosen for a bill that is never
-  saved, stays in `document_attachments`; there is no delete endpoint and no clean-up job.
-- Only purchase bills can carry a scan. Sales invoices, expenses and vouchers cannot.
-- The bridge posts no money for the refund of a counter sale (`refund_paid` is 0); the cash handed back is
-  entered as a payment voucher by hand.
+- A bill scan is uploaded as soon as it is chosen, and a file no bill points at is deleted by a later upload
+  once it is 24 hours old. A bill form left open longer than that after its scan was chosen can therefore be
+  saved pointing at a file that is gone: the bill keeps the URL, and "View scan" answers that the scan is no
+  longer on file. Saving a bill does not check that the file still exists.
+- The clean-up has no timer and no delete endpoint. An orphan stays until the company's next upload.
+- Only purchase bills can carry a scan. Sales invoices, expenses and vouchers cannot. The clean-up relies on
+  that: a second column holding an attachment URL must be added to its `NOT EXISTS` check.
+- The refund payment of a counter sale is a ledger entry only. The bridge posts it from the cash or
+  settlement ledger; the money itself is handed back by shop staff.
 - A gift card issued by shop staff reaches the bridge with no set-off block, so that part of the web invoice
   stays open. A card that was spent, restored by a cancelled order and then spent by a different customer
   needs a manual journal to move the credit between the two parties.

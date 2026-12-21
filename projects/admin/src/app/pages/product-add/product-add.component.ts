@@ -521,6 +521,7 @@ export class ProductAddComponent implements OnInit {
       returnable: [true], // Off for final-sale pieces (blocks a return request); always off when made to order
       madeToOrder: [false], // Manufactured after payment: no stock count, no cash on delivery, no returns
       leadTimeDays: [null, [Validators.min(1), Validators.max(180)]], // Making time, order to dispatch; blank = 15
+      excludeFromFeeds: [false], // Stays on the storefront but is left out of every shopping feed (FeedService.exclusionReason)
       videoUrl: [''],
 
       // Sale & pricing (contract §3)
@@ -998,6 +999,7 @@ export class ProductAddComponent implements OnInit {
       returnable: product.returnable !== false,
       madeToOrder: product.madeToOrder === true,
       leadTimeDays: product.madeToOrder === true ? (product.leadTimeDays ?? null) : null,
+      excludeFromFeeds: product.excludeFromFeeds === true,
       videoUrl: product.videoUrl || '',
       inventoryOwnership: product.inventoryOwnership || 'Owned Stock',
       seoQualifiersStr: product.seoQualifiers ? product.seoQualifiers.join(', ') : '',
