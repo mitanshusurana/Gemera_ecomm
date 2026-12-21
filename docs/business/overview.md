@@ -42,8 +42,7 @@ system).
 | Shopping feeds | Google Merchant Center feed, Meta catalogue feed (Instagram, Facebook, WhatsApp catalogue), a plain CSV, and a sitemap | [FeedController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/FeedController.java) |
 | Social posts | A queue of Instagram, Facebook and WhatsApp status posts; approved Instagram and Facebook posts are published by the API | [SocialPostService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/social/SocialPostService.java) |
 
-Not finished: a counter sale takes its stock from the warehouse quantity on the product, not from the store
-it was sold in (flow l). The chat bubble on the storefront
+Not finished: the chat bubble on the storefront
 ([chat-widget.ts](../../projects/storefront/src/app/components/chat-widget.ts)) offers fixed quick replies and
 a WhatsApp link; it is not a live chat with staff.
 
@@ -187,13 +186,14 @@ its instructions are not in this repository.
    (a gift card applied to a replacement order). Received pieces go back into stock.
 10. Messages go out by e-mail, and by WhatsApp and SMS when those are set up, at each step.
 11. A customer with a delivered order for a piece may rate it and write one review on its product page. The
-    review waits in Admin, Reviews (`/reviews`) and shows on the storefront only after staff approve it.
+    review waits in Admin, Reviews (`/reviews`) and shows on the storefront only after staff approve it. A
+    customer whose review was rejected may write a new one; it replaces the rejected one and waits for
+    approval.
 
 Not finished: there is no courier link; staff type the tracking number by hand. The first estimated delivery
 date is always seven days after the order, and the "check delivery by pincode" box on the product page tells
 every valid six-digit pincode that delivery is available. A return is valued at the invoice price, not at
-today's metal rate. A customer whose review was rejected cannot write another for that piece until staff
-delete the rejected one.
+today's metal rate. The customer is not told that a review was approved or rejected.
 
 ```mermaid
 flowchart TD
@@ -246,7 +246,8 @@ Builder:
 Design enquiry:
 
 1. The customer sends name, contact, the idea and an optional picture at `/custom-design`
-   ([custom-design.ts](../../projects/storefront/src/app/pages/custom-design.ts)).
+   ([custom-design.ts](../../projects/storefront/src/app/pages/custom-design.ts)). The idea may be as long
+   as the customer likes.
 2. It appears in Admin, Inquiries (`/inquiries`) with status Pending, Reviewed, Contacted or Closed, and is
    also added to Admin, Leads (`/leads`) as a warm lead.
 3. Staff contact the customer and agree the design and price outside the software.
@@ -256,7 +257,9 @@ Request for quote (RFQ):
 1. A signed-in buyer lists pieces, quantities and target prices at `/rfq`.
 2. Staff open Admin, Quotes (RFQ) (`/rfqs/:id`) and send a quoted total.
 3. The buyer presses "Accept and pay" on `/rfq`. The API creates an order for the quoted total, with tax and
-   shipping added by the usual rules, and opens Razorpay.
+   shipping added by the usual rules, and opens Razorpay. When a quoted piece is made to order, the order
+   gets its due date (today plus the longest making time), so Admin, Orders marks it "To make, due" once it
+   is paid.
 4. After payment the order, invoice and ERP sale follow flow (b).
 
 ```mermaid
@@ -276,12 +279,10 @@ flowchart TD
 ```
 
 Not finished: the builder ends in a quote request, not an order; the price of the setting is agreed with
-staff outside the software. The design enquiry form lets the customer type more than the 255 characters the
-database keeps for the idea, and a longer text is refused with an error. An inquiry cannot be turned into a
-quote or an order with a button; staff re-enter it. The Admin shows what is to be made and by when, but a
-paid made-to-order order does not raise the karigar (craftsman) job in the ERP; the challan is raised there
-by hand (ERP, Job Work, `/job-work`), because it needs the karigar and the metal weights. An order made from
-an accepted quote gets no due date, so the order list does not mark it "To make".
+staff outside the software. An inquiry cannot be turned into a quote or an order with a button; staff
+re-enter it. The Admin shows what is to be made and by when, but a paid made-to-order order does not raise
+the karigar (craftsman) job in the ERP; the challan is raised there by hand (ERP, Job Work, `/job-work`),
+because it needs the karigar and the metal weights.
 
 ### (d) Gold savings plan (Treasure Chest)
 
@@ -365,8 +366,9 @@ then spent by a different customer needs a transfer between the two customers en
 ### (i) Stock: stores, transfers, stock takes, labels
 
 1. The owner adds stores in Admin, Stores (`/stores`). Customers see them at `/stores`.
-2. The quantity on a product is the warehouse stock, the one web orders and counter sales sell from. Each
-   store has its own count, shown in Admin, Stock (`/stock`).
+2. The quantity on a product is the warehouse (main) stock, the one web orders sell from, and counter sales
+   too unless a shop is chosen for the sale (flow l). Each store has its own count, shown in Admin, Stock
+   (`/stock`).
 3. To move pieces, staff create a transfer (`/stock/transfers/new`), dispatch it, and the receiving store
    marks it received (`/stock/transfers/:id`).
 4. To count a location, staff open a stock take (`/stock/takes`), scan labels with a barcode scanner or the
@@ -387,12 +389,12 @@ the ERP, which has its own locations and transfers (ERP, Locations & Transfers, 
    they send it themselves. The lead moves New, Contacted, Replied, Qualified, Quoted, Won or Lost. "Do not
    contact" is permanent.
 3. Posts are queued in Admin, Social (`/social`) by staff or by the Post of the day team. A person approves
-   them unless the `socialAutoPublish` setting is `true`.
+   them unless "Publish automated posts without review" is ticked in Admin, Settings, Social posts (the
+   `socialAutoPublish` setting; off by default).
 4. Every five minutes the API publishes approved Instagram and Facebook posts. A WhatsApp status line is
    copied and posted by hand, then marked published.
 
-Not finished: `socialAutoPublish` has no field on the Settings screen. Posting needs a Meta access token;
-without it approved posts wait.
+Not finished: posting needs a Meta access token; without it approved posts wait.
 
 ### (k) How a web sale reaches the books, and what the accountant does
 
@@ -407,7 +409,8 @@ without it approved posts wait.
 3. A paid sale also posts a receipt. Cash taken at the counter goes to the cash ledger; every other payment
    goes to the bank (settlement) account. The part of a sale paid with a gift card, old-gold credit or a
    savings plan is set off against the credit the customer already holds. A refund posts a credit note and
-   the refund payment made through Razorpay.
+   the refund payment: the one made through Razorpay, or, for a counter sale, the money handed back over the
+   counter, which leaves the cash ledger when the sale was paid in cash and the bank account otherwise.
 4. A product with an ERP material code also reduces ERP stock and posts cost of goods sold.
 5. If an entry fails, staff with the `erp.sync` permission press "Sync to ERP" on the order in Admin, Orders
    (`/orders/:id`) or on the request in Admin, Old gold. Gift card sales, savings-plan instalments and plan
@@ -418,8 +421,8 @@ In the ERP the accountant then:
 1. Checks web and counter invoices in ERP, Sales (`/sales`), and enters trade sales there.
 2. Enters supplier bills in ERP, Purchases (`/purchases`), attaching a scan of the paper bill, and running
    costs in ERP, Expenses (`/expenses`).
-3. Records money in and out with ERP, Receipt (`/vouchers/receipt`) and Payment (`/vouchers/payment`). This
-   includes the cash handed back when a counter sale is refunded, which the link does not post.
+3. Records money in and out with ERP, Receipt (`/vouchers/receipt`) and Payment (`/vouchers/payment`). The
+   refund of a counter sale is not entered here: the link posts it with the credit note.
 4. Imports the bank statement and matches it in ERP, Reconciliation (`/banking`).
 5. Prepares GST returns in ERP, GST (`/gst`) and GST & Compliance (`/gst/exports`): GSTR-1 (sales return),
    GSTR-3B (monthly summary), and the GSTR-2B check of supplier bills against the portal.
@@ -444,9 +447,17 @@ both sides hold the same shared key; without it, entries stay in the queue.
 5. Saving creates an ordinary order marked as a counter sale, with no shipping, and reduces the stock. The
    order is `DELIVERED` at once. If a piece is made to order, the order is `PAID` with a due date, as in
    flow (c).
-6. The GST invoice is issued in the same number series as web orders and can be downloaded from the
+6. The stock that goes down is the main (warehouse) stock, or one shop's own count when the sale names a
+   shop ("Pieces taken from"). A sale from a shop leaves the main stock alone and is refused when the shop
+   holds fewer pieces than the sale asks for. If the sale is later refunded, cancelled or returned, the
+   pieces go back onto that shop's count.
+7. The GST invoice is issued in the same number series as web orders and can be downloaded from the
    confirmation. The sale reaches the ERP by flow (k); cash is banked in the cash ledger.
+8. A counter sale is refunded like any order (Admin, Orders, or a return). Staff hand the money back over
+   the counter the way it was paid. The software records the refund and sends it to the ERP with the credit
+   note; the ERP takes it out of the cash ledger for a cash sale and out of the bank account for UPI, card
+   or bank transfer.
 
-Not finished: the stock comes from the warehouse quantity on the product, not from a chosen store. When a
-counter sale is refunded the credit note reaches the ERP, but no money is sent back by the software; the
-cash handed to the customer is entered in the ERP by hand.
+Not finished: the search on the counter-sale screen shows the main stock figure only; a shop's own
+count is checked when the sale is saved. The software records the refund of a counter sale but does not move
+the money: staff hand it back.

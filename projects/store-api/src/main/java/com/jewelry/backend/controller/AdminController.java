@@ -193,7 +193,7 @@ public class AdminController {
 
     @PostMapping("/backup")
     @PreAuthorize("@access.has('maintenance.write')")
-    @Operation(summary = "Trigger Database Backup")
+    @Operation(summary = "Log a backup request (makes no backup; the server's nightly job does)")
     public ResponseEntity<Map<String, String>> triggerBackup() {
         AuditLog log = new AuditLog();
         log.setEventType("SYSTEM_BACKUP");

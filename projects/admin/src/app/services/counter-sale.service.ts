@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { AdminOrder } from './order.service';
 
@@ -47,9 +48,11 @@ export class CounterSaleService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/admin/counter-sales`;
 
-  /** The shops, from the public list every signed-in member of staff can read. */
+  /** The shops, from the public store list. The API answers `{ stores: [...] }`. */
   stores(): Observable<{ id: string; name: string }[]> {
-    return this.http.get<{ id: string; name: string }[]>(`${environment.apiUrl}/stores`);
+    return this.http
+      .get<{ stores?: { id: string; name: string }[] }>(`${environment.apiUrl}/stores`)
+      .pipe(map((answer) => (Array.isArray(answer?.stores) ? answer.stores : [])));
   }
 
   quote(request: CounterSaleRequest): Observable<CounterSaleQuote> {

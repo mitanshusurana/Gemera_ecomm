@@ -69,7 +69,7 @@ Source: [app.routes.ts](../../projects/storefront/src/app/app.routes.ts). Every 
 | `/compare` | `compare.ts` | Side-by-side comparison of products in the compare list |  |
 | `/cart` | `cart.ts` | Shopping bag |  |
 | `/checkout` | `checkout.ts` | Address, payment (Razorpay or cash on delivery), coupons, gift card, loyalty points, Treasure plan |  |
-| `/track-order` | `track-order.ts` | Order tracking by order number or id |  |
+| `/track-order` | `track-order.ts` | Order tracking by order number or id | `authGuard` |
 | `/verify-certificate` | `verify-certificate.ts` | Certificate lookup by report number, with PDF download |  |
 | `/gift-card` | `gift-card.ts` | Buy a gift card and check a balance |  |
 | `/exchange` | `exchange.ts` | Old gold exchange: live estimate, request form, tracking by request number and phone |  |
@@ -98,12 +98,14 @@ Source: [app.routes.ts](../../projects/storefront/src/app/app.routes.ts). Every 
 | `/repairs/track/:jobNumber` | `repair-track.ts` | Same page with the job number in the URL |  |
 | `/**` | (redirect) | Any unknown path redirects to home |  |
 
-39 route entries: 36 pages, 3 redirects (including the wildcard), 3 guarded.
+39 route entries: 36 pages, 3 redirects (including the wildcard), 4 guarded.
 
 `authGuard` ([auth.guard.ts](../../projects/storefront/src/app/guards/auth.guard.ts)) checks
-`AuthService.isAuthenticated()` and otherwise redirects to `/login?returnUrl=<url>`. Only three routes use
-it. Other pages that behave differently for a signed-in customer decide in their own template; `checkout.ts`,
-for example, shows a sign-in prompt when `isAuthenticated()` is false.
+`AuthService.isAuthenticated()` and otherwise redirects to `/login?returnUrl=<url>`. Four routes use it:
+`/account`, `/track-order` and the two return pages. `/track-order` is guarded because
+`GET /api/v1/orders/track/{id}` answers only a signed-in caller. Other pages that behave differently for a
+signed-in customer decide in their own template; `checkout.ts`, for example, shows a sign-in prompt when
+`isAuthenticated()` is false.
 
 ## 3. Services and API paths
 
@@ -166,10 +168,11 @@ The builder ([builder.ts](../../projects/storefront/src/app/pages/builder.ts)) f
 browser. The API has no item-type filter, so the page reads the published catalogue with
 `ProductService.getProducts` (newest first, pages of 100, at most 10 pages) and the category tree with
 `getCategories()`. It keeps the products whose category has the item type `LOOSE_GEMSTONE` and that are not
-sold out. "Request a quote for this design" is one `POST /inquiries`. Its `concept` text is composed to fit
-the 255 characters of the `custom_inquiries.concept` column: the choices, then the stone's name (shortened
-when needed), SKU and product URL. "Ask on WhatsApp" builds a `wa.me` link with the same choices. Nothing is
-added to the cart.
+sold out. "Request a quote for this design" is one `POST /inquiries`. Its `concept` text is kept to
+1,000 characters (`MAX_CONCEPT_LENGTH` in `builder.ts`) so staff can read it at a glance: the choices, then
+the stone's name (shortened only when needed), SKU and product URL. The `custom_inquiries.concept` column is
+`TEXT`; the free-text form at `/custom-design` sends its text whole. "Ask on WhatsApp" builds a `wa.me` link
+with the same choices. Nothing is added to the cart.
 
 The journal has no API. [journal-articles.ts](../../projects/storefront/src/app/core/journal-articles.ts)
 holds the six guides as typed data. `journal.ts` lists them and `journal-article.ts` renders one by slug,
@@ -297,16 +300,12 @@ These come from [AGENTS.md](../../AGENTS.md); that file is the authority.
   (`SitemapController.java`). A guide added to `journal-articles.ts` must be added there too.
 - The builder reads at most 1,000 products (10 pages of 100, newest first) to find loose stones. A stone
   older than that is not offered.
-- `custom_inquiries.concept` is a `varchar(255)`. The builder composes its text to fit, but the free-text
-  field on [custom-design.ts](../../projects/storefront/src/app/pages/custom-design.ts) has no length limit,
-  so a longer description is refused by the API.
-- A customer whose review was rejected sees "You have already reviewed this product" on a second try; the
-  form does not say the first review was rejected.
+- The review form does not tell a customer that a review was approved or rejected. After a rejection the
+  customer may send a new review; while a review is pending or approved a second one is answered "You have
+  already reviewed this product".
 - [seo.service.ts](../../projects/storefront/src/app/services/seo.service.ts) builds canonical links, Open Graph
   URLs and structured data from the address the shop is served from (the browser's origin, or the request's
   origin during SSR). It also honours a `site.baseUrl` setting, but `GET /api/v1/settings` does not return that
   key and no admin field writes it, so the override is unused.
 - The image bucket URL is written in `app.config.ts` and `index.html` rather than read from `environment`.
-- `/track-order` has no route guard, but `GET /api/v1/orders/track/{id}` requires a signed-in caller
-  (`@PreAuthorize("isAuthenticated()")` in `OrderController`).
 - `environment.ts` (development) contains literal contact details instead of placeholders.

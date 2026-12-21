@@ -33,7 +33,7 @@ A catalogue piece that is manufactured after the customer pays, such as a ring d
 | Runs on | `madeToOrder` and `leadTimeDays` on the product; `makingDays` on the order line and `dispatchBy` on the order; rules in [ProductRulesService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ProductRulesService.java); the payment and delivery-date rule in [OrderService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/OrderService.java); the return rule in [ReturnService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ReturnService.java) |
 | Needs before it works | Nothing. A design drawing and the stone's photograph as the listing pictures. |
 
-Not finished: a paid made-to-order order does not raise the karigar (craftsman) job in the ERP; staff raise the challan there by hand (ERP `/job-work`), because it needs the karigar and the metal weights. An order made from an accepted quote keeps the making days on its lines but gets no due date, so the order list does not mark it "To make".
+Not finished: a paid made-to-order order does not raise the karigar (craftsman) job in the ERP; staff raise the challan there by hand (ERP `/job-work`), because it needs the karigar and the metal weights.
 
 ### Pricing and metal rates
 A product has a fixed price, or is priced from the metal rate: rate per gram x net weight, plus wastage, making charges (the labour cost added to the metal value), stone value and other charges. Staff lock the rate of the day for each purity; locking reprices every metal-rate product. The public gold-rate page shows the board, a 30-day history and a calculator.
@@ -56,7 +56,7 @@ The cart totals the pieces, applies a coupon, adds GST and shipping, and takes a
 | Needs before it works | `taxRateJewelry`, `taxRateGemstones`, `taxRateDefault`. Shipping fee, free-shipping threshold and gift-wrap fee come from `CART_STANDARD_SHIPPING_FEE`, `CART_SHIPPING_THRESHOLD`, `CART_GIFT_WRAP_FEE` (defaults exist). |
 
 ### Payments
-Online payment goes through Razorpay (the payment gateway) for orders, gift cards, savings-plan instalments, repair jobs and accepted quotes. The gateway also calls the API directly (a webhook), so a payment completes even if the customer closes the page. Refunds go back through the same gateway. Money taken in the shop (cash, UPI, card or bank transfer) does not pass through Razorpay; staff record it on the counter sale with its reference.
+Online payment goes through Razorpay (the payment gateway) for orders, gift cards, savings-plan instalments, repair jobs and accepted quotes. The gateway also calls the API directly (a webhook), so a payment completes even if the customer closes the page. Refunds go back through the same gateway. Money taken in the shop (cash, UPI, card or bank transfer) does not pass through Razorpay; staff record it on the counter sale with its reference, and hand a refund of such a sale back over the counter (see Counter sale).
 
 | Row | Detail |
 |---|---|
@@ -87,7 +87,9 @@ A sale made in the shop and paid on the spot. Staff scan or search the pieces, m
 | Runs on | [AdminCounterSaleController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminCounterSaleController.java), [CounterSaleService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CounterSaleService.java); invoice and ERP entry as in Orders and invoices |
 | Needs before it works | The `orders.write` permission (`ADMIN`, `MANAGER`, `SALES`); the invoice settings listed under Orders and invoices; an active cash account in the ERP's chart of accounts (without one, cash sales are banked in the settlement account). |
 
-Not finished: the stock comes from the warehouse quantity on the product, not from a chosen store. A refund of a counter sale sends the credit note to the ERP but pays nothing back; the cash handed to the customer is entered in the ERP by hand.
+Staff choose where the pieces come from: the main stock, or one of the shops, whose own count then goes down and which gets the pieces back if the sale is refunded or returned. A refund of a counter sale is paid over the counter the way the sale was paid; the software records it and the ERP takes the money out of the cash ledger (cash) or the bank (UPI, card, bank transfer).
+
+Not finished: the search on the counter-sale screen shows the main stock figure only; a shop's own count is checked when the sale is recorded. The software records the refund of a counter sale but does not move the money: staff hand it back.
 
 ### Returns
 A customer asks to return pieces from a delivered order within the return window. Staff approve or reject, record what came back and in what condition, then settle by refund, store credit or a replacement order. Each return has an `RMA-` number and sends a credit note to the ERP.
@@ -185,10 +187,12 @@ A customer with a delivered order for a piece can rate it and write one review. 
 | Runs on | [ReviewController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/ReviewController.java), [AdminReviewController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminReviewController.java), [ReviewService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ReviewService.java) |
 | Needs before it works | The `reviews.write` permission for the staff who moderate (`ADMIN`, `MANAGER`, `SALES`, `SUPPORT`). |
 
-Not finished: a customer whose review was rejected cannot write another for that piece until staff delete the rejected one. The customer is not told that a review was approved or rejected.
+A customer whose review was rejected may write a new one, which replaces it and waits for approval.
+
+Not finished: the customer is not told that a review was approved or rejected.
 
 ### B2B quotes (RFQ)
-A request for quote lets a buyer ask for a price on several pieces at once, with quantities and target prices. Staff answer with a quoted total. Accepting it creates an order for that total and opens payment.
+A request for quote lets a buyer ask for a price on several pieces at once, with quantities and target prices. Staff answer with a quoted total. Accepting it creates an order for that total and opens payment. When a quoted piece is made to order, the order gets the same due date as a made-to-order order from the website.
 
 | Row | Detail |
 |---|---|
@@ -198,7 +202,7 @@ A request for quote lets a buyer ask for a price on several pieces at once, with
 | Needs before it works | A customer account (the buyer must sign in); Razorpay keys. |
 
 ### Custom design and builder
-Two ways to ask for something made for the customer. Both end as an enquiry for staff; neither takes a payment. The builder has four steps: jewellery type, a loose stone from the shop's real stock, design choices (setting style, metal, size, engraving), and a review. "Request a quote for this design" sends the choices with the stone's SKU and link to staff; "Ask on WhatsApp" opens a chat with the same design written out. Only the stone has a price; the workshop quotes the setting, metal and making. The design form sends an idea and a picture to staff.
+Two ways to ask for something made for the customer. Both end as an enquiry for staff; neither takes a payment. The builder has four steps: jewellery type, a loose stone from the shop's real stock, design choices (setting style, metal, size, engraving), and a review. "Request a quote for this design" sends the choices with the stone's SKU and link to staff; "Ask on WhatsApp" opens a chat with the same design written out. Only the stone has a price; the workshop quotes the setting, metal and making. The design form sends an idea, as long as the customer likes, and a picture to staff.
 
 | Row | Detail |
 |---|---|
@@ -207,7 +211,7 @@ Two ways to ask for something made for the customer. Both end as an enquiry for 
 | Runs on | [CustomInquiryController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/CustomInquiryController.java), [CustomInquiryService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CustomInquiryService.java); the builder reads the catalogue and the categories through [ProductController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/ProductController.java) and keeps its option lists in [builder.service.ts](../../projects/storefront/src/app/services/builder.service.ts) |
 | Needs before it works | Published, in-stock products in a category whose item type is `LOOSE_GEMSTONE` for the builder's stone step; the WhatsApp enquiry number for "Ask on WhatsApp"; photo storage (`R2_*`) for the picture attached to the design form. |
 
-Not finished: the builder does not create an order; the quote is agreed with staff outside the software. The design form lets the customer type more than the 255 characters the database keeps for the idea, and a longer text is refused with an error. The builder looks for stones in the newest 1,000 published products only. An enquiry cannot be turned into a quote or order from its screen.
+Not finished: the builder does not create an order; the quote is agreed with staff outside the software. The builder looks for stones in the newest 1,000 published products only. An enquiry cannot be turned into a quote or order from its screen.
 
 ### Journal (buying guides)
 Six short guides for buyers of gemstones: how weight is quoted, how to judge an emerald, ruby and sapphire treatments, choosing a yellow sapphire, what a lab report tells you, and caring for gemstone jewellery. They give general gemmology only: no prices and no claims about the shop's stock. The text is part of the storefront's code, not entered in the Admin.
@@ -232,7 +236,7 @@ A customer types a lab report number and sees the stone's details. The answer co
 | Needs before it works | A lab report number on the product. There is no separate screen to enter certificate records. |
 
 ### Stores and stock
-Stores are the shop's physical locations. Stock is held as one warehouse quantity per product (what web orders and counter sales sell from) plus a count per store. Numbered transfers move pieces between places; a stock take counts a location and corrects the figures when closed.
+Stores are the shop's physical locations. Stock is held as one warehouse quantity per product (what web orders sell from, and counter sales unless a shop is chosen) plus a count per store. Numbered transfers move pieces between places; a stock take counts a location and corrects the figures when closed.
 
 | Row | Detail |
 |---|---|
@@ -241,7 +245,7 @@ Stores are the shop's physical locations. Stock is held as one warehouse quantit
 | Runs on | [StoreController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/StoreController.java), [AdminStoreController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminStoreController.java), [AdminStockController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminStockController.java), [StockService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/StockService.java) |
 | Needs before it works | Stores created in Admin `/stores`. |
 
-Not finished: Admin transfers and stock takes are not sent to the ERP, which keeps its own stock by location. A counter sale does not reduce the count of the store it was made in; it reduces the warehouse quantity.
+Not finished: Admin transfers and stock takes are not sent to the ERP, which keeps its own stock by location.
 
 ### Labels and QR
 Staff print price labels for chosen products. Each label carries a QR code that opens the piece on the storefront, so a customer in the shop can scan it. The same code is scanned during a stock take.
@@ -293,9 +297,9 @@ Leads is a list of possible buyers with a stage from New to Won or Lost; staff s
 | Customer sees | None (the `/custom-design` form and the builder's quote request add a lead) |
 | Staff use | Admin `/leads` ([lead-list.component.ts](../../projects/admin/src/app/pages/leads/lead-list.component.ts)), `/social` ([social-queue.component.ts](../../projects/admin/src/app/pages/social/social-queue.component.ts)) |
 | Runs on | [AdminLeadController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminLeadController.java), [AdminSocialController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminSocialController.java), [SocialPublishJob.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/social/SocialPublishJob.java) |
-| Needs before it works | `META_SOCIAL_ACCESS_TOKEN` with `META_INSTAGRAM_USER_ID` and/or `META_FACEBOOK_PAGE_ID`; `API_URL`; `AUTOMATION_API_KEY` for the automated teams; setting `socialAutoPublish`. |
+| Needs before it works | `META_SOCIAL_ACCESS_TOKEN` with `META_INSTAGRAM_USER_ID` and/or `META_FACEBOOK_PAGE_ID`; `API_URL`; `AUTOMATION_API_KEY` for the automated teams. "Publish automated posts without review" in Admin `/settings`, Social posts (the `socialAutoPublish` setting) is off by default: every post the automated teams add waits for a person's approval. Ticking it lets those teams approve their own posts. |
 
-Not finished: `socialAutoPublish` has no field in Admin, Settings. WhatsApp status posts are copied and posted by hand.
+Not finished: WhatsApp status posts are copied and posted by hand.
 
 ### Product feeds and sitemap
 Feeds are live lists of published products that Google Merchant Center and the Meta catalogue (Instagram and Facebook shops, WhatsApp catalogue) fetch on their own. The sitemap lists the storefront's pages for search engines: the home page, the catalogue, the service pages (builder, custom design, gold rate, gift card, savings plan, old-gold exchange, repairs, appointments, stores), the journal and its six guides, and the published products. A product is in the feeds when it is published and has a price, photo, name and SKU, and is not marked as excluded.
@@ -303,11 +307,11 @@ Feeds are live lists of published products that Google Merchant Center and the M
 | Row | Detail |
 |---|---|
 | Customer sees | None directly; shoppers meet the products on Google, Instagram, Facebook and WhatsApp |
-| Staff use | "Shopping feeds" panel on Admin `/products` (feed addresses and the products left out, with reasons) |
+| Staff use | "Shopping feeds" panel on Admin `/products` (feed addresses and the products left out, with reasons); the "Leave out of the shopping feeds" tick on the product form, Admin `/products/new` and `/products/edit/:id`, which keeps a piece on the storefront but out of every feed |
 | Runs on | [FeedController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/FeedController.java), [FeedService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/FeedService.java), [SitemapController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/SitemapController.java) |
 | Needs before it works | `FRONTEND_URL` (product links in the feeds and sitemap); a Merchant Center account and a Meta catalogue pointed at the feed addresses. |
 
-Not finished: the "exclude from feeds" mark exists on the product record, but the Admin product form has no box for it. The sitemap's list of journal guides is typed into the store API by hand and repeats the storefront's list; a guide added in one place and not the other is missing from the sitemap.
+Not finished: the sitemap's list of journal guides is typed into the store API by hand and repeats the storefront's list; a guide added in one place and not the other is missing from the sitemap.
 
 ### Analytics
 Sales, margin, customers and stock figures for a chosen period, with a comparison to the period before: by category, item type, metal, purity, state and payment method, top products, slow and low stock, and a CSV export. Margin uses the cost price saved on each order line.
@@ -320,7 +324,7 @@ Sales, margin, customers and stock figures for a chosen period, with a compariso
 | Needs before it works | A cost price on each product (single entry or CSV import on Admin `/products`). Orders made before cost prices were entered show as "unknown cost". |
 
 ### Settings
-One screen holds the shop's contact details, tax rates, invoice details, currency rates, and the settings for repairs, old gold, rewards, appointments, returns, messaging and the home page. Contact details and home page text are read by the storefront.
+One screen holds the shop's contact details, tax rates, invoice details, currency rates, and the settings for repairs, old gold, rewards, appointments, returns, messaging, social posts and the home page. Contact details and home page text are read by the storefront. A second screen, System Maintenance, shows the store API's processor use, memory use and uptime, and states how backups are taken: a job on each server runs every night, and nothing in the Admin starts a backup or a restore or shows whether last night's backup succeeded ([deploy/README.md](../../deploy/README.md)).
 
 | Row | Detail |
 |---|---|
@@ -329,10 +333,8 @@ One screen holds the shop's contact details, tax rates, invoice details, currenc
 | Runs on | [SettingController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/SettingController.java) (public values), [AdminController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminController.java) (all values) |
 | Needs before it works | Nothing extra. Only `ADMIN` can save changes. |
 
-Not finished: the backup button on System Maintenance only records a request in the audit log; it does not make a backup.
-
 ### ERP link (web sales into the books)
-The store API sends every invoice (web order, counter sale, repair), refund, savings-plan instalment, gift card sale, early-closure refund of a savings plan and old-gold purchase to the ERP, and retries on a timer, up to 30 times, until the ERP accepts it. The ERP records a sale under the shop's own invoice number and refuses it if its own GST calculation differs. Money taken as cash goes to the ERP's cash ledger; every other payment goes to the settlement (bank) account. What a customer pays with a gift card, old-gold credit or a savings plan is set off against credit already in the books, not banked again.
+The store API sends every invoice (web order, counter sale, repair), refund, savings-plan instalment, gift card sale, early-closure refund of a savings plan and old-gold purchase to the ERP, and retries on a timer, up to 30 times, until the ERP accepts it. The ERP records a sale under the shop's own invoice number and refuses it if its own GST calculation differs. Money taken as cash goes to the ERP's cash ledger; every other payment goes to the settlement (bank) account. The refund of a counter sale, which staff hand back over the counter, leaves the same ledger the sale was banked in. What a customer pays with a gift card, old-gold credit or a savings plan is set off against credit already in the books, not banked again.
 
 | Row | Detail |
 |---|---|
@@ -341,7 +343,7 @@ The store API sends every invoice (web order, counter sale, repair), refund, sav
 | Runs on | [ErpSyncService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ErpSyncService.java) on the shop side; [integrations.py](../../projects/erp-backend/app/api/v1/integrations.py) on the ERP side |
 | Needs before it works | `ERP_BASE_URL` and `ERP_API_KEY` on the store API; the same key as `ECOMMERCE_API_KEY` on the ERP; `ECOMMERCE_SETTLEMENT_ACCOUNT_CODE`; an active cash account in the ERP's chart of accounts for cash taken at the counter; an ERP material code on each product whose sale should reduce ERP stock. |
 
-Not finished: the refund of a counter sale posts the credit note only; the cash handed back is entered in the ERP by hand. A gift card issued by staff leaves the part of the invoice it paid open in the ERP. A gift card that was spent, restored by a cancelled order and spent again by a different customer needs a transfer between the two customers entered by hand in the ERP.
+Not finished: a gift card issued by staff leaves the part of the invoice it paid open in the ERP. A gift card that was spent, restored by a cancelled order and spent again by a different customer needs a transfer between the two customers entered by hand in the ERP.
 
 ## 2. The ERP: books, stock and tax
 
@@ -367,7 +369,9 @@ Supplier bills with weight and purity, input tax credit (GST paid on purchases t
 | Runs on | [purchases.py](../../projects/erp-backend/app/api/v1/purchases.py), [attachments.py](../../projects/erp-backend/app/api/v1/attachments.py), [orders.py](../../projects/erp-backend/app/api/v1/orders.py), [vouchers.py](../../projects/erp-backend/app/api/v1/vouchers.py) |
 | Needs before it works | Supplier parties; stock items; bank and cash accounts. |
 
-Not finished: a scan is uploaded as soon as it is chosen, so a scan that is replaced, or chosen for a bill that is never saved, stays in the database; nothing clears it out. A bill saved before scans were stored shows no scan, because no file was ever kept for it.
+A scan is uploaded as soon as it is chosen, so a scan that is replaced, or chosen for a bill that is never saved, belongs to no bill. Each new upload clears such files out once they are more than 24 hours old. A scan that any bill points at is never removed.
+
+Not finished: a bill form left open for more than 24 hours after its scan was chosen can be saved pointing at a scan that was already cleared; "View scan" on that bill then says the scan is no longer on file. A bill saved before scans were stored shows no scan, because no file was ever kept for it.
 
 ### ERP expenses
 Running costs such as rent, electricity and courier, paid from cash or bank and recorded in one step. An expense can be reversed. No GST credit is taken on an expense.
