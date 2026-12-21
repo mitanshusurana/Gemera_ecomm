@@ -8,10 +8,15 @@ import { AdminOrder } from './order.service';
 export type CounterPaymentMode = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER';
 
 export interface CounterSaleLine {
-  productId: string;
+  /** The catalogue piece; absent for a custom piece, which needs a description and a price. */
+  productId?: string | null;
   quantity: number;
   /** Price charged per piece before tax; the product's price when absent. */
   unitPrice?: number | null;
+  /** What a custom piece is; printed on the invoice. */
+  description?: string | null;
+  /** Days the workshop needs for a custom piece still to be made. */
+  makingDays?: number | null;
 }
 
 /** Mirrors CounterSaleRequest on the server. */
@@ -29,6 +34,8 @@ export interface CounterSaleRequest {
   buyerPan?: string | null;
   buyerGstin?: string | null;
   note?: string | null;
+  /** The custom-design enquiry this sale settles; it is closed when the sale is recorded. */
+  inquiryId?: string | null;
 }
 
 /** Totals as the server computes them; nothing is saved to produce a quote. */

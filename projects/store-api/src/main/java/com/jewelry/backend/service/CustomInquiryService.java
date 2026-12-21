@@ -60,10 +60,16 @@ public class CustomInquiryService {
         return customInquiryRepository.findAll();
     }
 
-    public CustomInquiry updateStatus(Long id, String status) {
+    public static final java.util.Set<String> STATUSES = java.util.Set.of("PENDING", "REVIEWED", "CONTACTED", "CLOSED");
+
+    public CustomInquiry updateStatus(java.util.UUID id, String status) {
+        String wanted = status == null ? "" : status.trim().toUpperCase();
+        if (!STATUSES.contains(wanted)) {
+            throw new IllegalArgumentException("Status must be PENDING, REVIEWED, CONTACTED or CLOSED.");
+        }
         CustomInquiry inquiry = customInquiryRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Inquiry not found"));
-        inquiry.setStatus(status);
+            .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Inquiry not found"));
+        inquiry.setStatus(wanted);
         return customInquiryRepository.save(inquiry);
     }
 }

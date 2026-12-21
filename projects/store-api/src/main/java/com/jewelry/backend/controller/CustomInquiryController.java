@@ -36,7 +36,7 @@ public class CustomInquiryController {
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("@access.has('inquiries.write')")
-    public ResponseEntity<CustomInquiry> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+    public ResponseEntity<CustomInquiry> updateStatus(@PathVariable java.util.UUID id, @RequestBody Map<String, String> payload) {
         return ResponseEntity.ok(customInquiryService.updateStatus(id, payload.get("status")));
     }
 }

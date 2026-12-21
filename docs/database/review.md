@@ -7,11 +7,14 @@ was measured, what was cleaned up, and what was deliberately left alone. The tab
 ## 1. The short answer
 
 - The store database has **55 tables and every one is used** by running code. None can be dropped without removing
-  a feature.
+  a feature. (It also has 11 small list tables that belong to those 55; see 4.3. A 56th table, for the journal
+  guides, was added after this review.)
+- The production store database was compared with the code and holds **nothing left over**: no stray table, no
+  stray column.
 - The ERP database had **56 tables, of which 4 were unused**. Migration `0020` drops them, leaving 52.
 - The number of tables is not what makes the design feel heavy. Three other things do, and they are listed in
   section 4: one very wide `products` table, two databases that describe the same business, and a store schema
-  with no change history.
+  with no change history (checked since, and clean: see 4.3).
 
 ## 2. How this was measured
 
@@ -97,16 +100,34 @@ justify it.
 ### 4.3 The store schema has no history
 
 The ERP changes its schema through numbered migrations: every change is a file, reviewed and replayable. The
-store lets Hibernate add tables and columns when the API starts (`ddl-auto=update`). That is convenient and has
-two costs:
+store lets Hibernate add tables and columns when the API starts (`ddl-auto=update`). Hibernate adds but never
+removes, so a column deleted from the code would stay in the production database for good, and there is no
+record of when a column appeared or why.
 
-- Hibernate adds but never removes. A column deleted from the code stays in the production database for good, so
-  the real schema may hold leftovers that [store-db.md](store-db.md) (generated from the code) does not show.
-- There is no record of when a column appeared or why.
+That risk was checked on 21 December 2026, with the owner's permission, by reading the table and column names
+of the production store database (structure only, no rows) and comparing them with the code:
 
-Recommendation: compare the production schema with the code once (table and column names only, no data), list
-the leftovers, and decide then whether to adopt a migration tool for the store. This needs the owner's
-permission to read the production schema.
+| Result | Count |
+|---|---|
+| Tables in the database | 66 |
+| of which one per entity | 55 |
+| of which list tables (see below) | 11 |
+| Tables that no entity accounts for | 0 |
+| Columns that no entity field accounts for | 0 |
+| Entity fields with no column | 0 |
+
+So there are **no leftovers**: the live schema is exactly what the code describes. The fear was reasonable and
+turned out to be unfounded, which is why it was measured before anything was "cleaned".
+
+The 11 list tables are not extra design. When one record holds a list of plain values, the list is kept in a
+small side table: a product's photos (`product_images`), styles, occasions, keywords, specifications and
+customisation options; an e-mail template's placeholders; the values merged into a sent e-mail; and the
+products on a wishlist. Five of them, all belonging to `products`, held no rows on that day.
+[store-db.md](store-db.md) lists each one under its owning table. It had been naming ten of them wrongly
+(`products_images` for `product_images`); the comparison exposed that and the generator is corrected.
+
+Recommendation: no migration tool for the store yet. Adopt one on the day a column or table has to be removed
+or renamed, because that is the first change Hibernate cannot make by itself.
 
 ### 4.4 Smaller points
 

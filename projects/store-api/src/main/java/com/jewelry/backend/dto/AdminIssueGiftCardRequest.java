@@ -33,4 +33,12 @@ public class AdminIssueGiftCardRequest {
 
     @Size(max = 2000, message = "note may not exceed 2000 characters")
     private String note;
+
+    /** How the card was paid for: CASH, UPI, CARD, BANK_TRANSFER, or FREE when the shop gives it away. */
+    @Size(max = 20)
+    private String paymentMode;
+
+    /** UPI, card slip or bank reference of the payment. */
+    @Size(max = 100, message = "paymentReference may not exceed 100 characters")
+    private String paymentReference;
 }

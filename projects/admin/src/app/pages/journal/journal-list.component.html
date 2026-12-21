@@ -1,0 +1,162 @@
+<div class="px-4 sm:px-6 lg:px-8 pb-12">
+  <div class="sm:flex sm:items-center py-6">
+    <div class="sm:flex-auto">
+      <h1 class="text-xl font-semibold text-ink">Journal</h1>
+      <p class="mt-2 text-sm text-ink/70">The buying guides customers read on the storefront's Journal. A guide is shown, and listed in the sitemap, only while it is published.</p>
+    </div>
+    <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
+      <button type="button" (click)="formOpen && !editing ? closeForm() : openCreate()"
+              class="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-surface shadow-sm hover:bg-primary/90">
+        <span class="material-symbols-outlined text-[18px]">{{ formOpen && !editing ? 'close' : 'edit_note' }}</span>
+        {{ formOpen && !editing ? 'Close' : 'New guide' }}
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="error" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{{ error }}</div>
+
+  <div *ngIf="savedMessage" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex items-center justify-between gap-3">
+    <p class="text-sm font-semibold text-emerald-900">{{ savedMessage }}</p>
+    <button type="button" (click)="savedMessage = ''" class="text-xs font-medium text-emerald-900 underline">Dismiss</button>
+  </div>
+
+  <!-- Create / edit form -->
+  <form *ngIf="formOpen" [formGroup]="guideForm" (ngSubmit)="submit()"
+        class="mb-6 bg-surface rounded-xl border border-ink/20 shadow-sm p-6 space-y-4">
+    <h2 class="text-lg font-bold text-ink">{{ editing ? 'Edit guide' : 'New guide' }}</h2>
+    <p class="text-sm text-ink/70">
+      Guides give general guidance only: no prices and no claims about our stock. Never say or imply that a stone is certified;
+      the house line is "We can arrange any lab certification you need." Describe astrological use as tradition, never as a result.
+    </p>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-6">
+      <div class="sm:col-span-6">
+        <label class="block text-sm font-medium text-ink">Title *</label>
+        <input formControlName="title" (input)="suggestSlug()" type="text" maxlength="200"
+               class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary sm:text-sm" placeholder="How to judge a spinel" />
+        <p *ngIf="invalid('title')" class="mt-1 text-xs text-red-600">A title is required, up to 200 characters.</p>
+      </div>
+
+      <div class="sm:col-span-3">
+        <label class="block text-sm font-medium text-ink">Slug *</label>
+        <input formControlName="slug" (blur)="normaliseSlug()" type="text" maxlength="120" autocapitalize="none" spellcheck="false"
+               class="mt-1 block w-full rounded-md border-gray-300 shadow-sm font-mono focus:border-primary focus:ring-primary sm:text-sm" placeholder="how-to-judge-a-spinel" />
+        <p *ngIf="invalid('slug')" class="mt-1 text-xs text-red-600">Lower-case letters, digits and single hyphens between words.</p>
+        <p *ngIf="!invalid('slug')" class="mt-1 text-xs text-gray-500">
+          The guide's address: /journal/{{ guideForm.controls.slug.value || 'slug' }}.
+          <span *ngIf="editing">Changing it breaks links to the old address.</span>
+        </p>
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-sm font-medium text-ink">Topic</label>
+        <input formControlName="topic" type="text" maxlength="60"
+               class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary sm:text-sm" placeholder="Spinel" />
+        <p class="mt-1 text-xs text-gray-500">Short label shown above the title.</p>
+      </div>
+      <div class="sm:col-span-1">
+        <label class="block text-sm font-medium text-ink">Minutes to read</label>
+        <input formControlName="readingMinutes" type="number" min="1" max="120" step="1" placeholder="Auto"
+               class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary sm:text-sm" />
+        <p *ngIf="invalid('readingMinutes')" class="mt-1 text-xs text-red-600">A whole number from 1 to 120.</p>
+        <p *ngIf="!invalid('readingMinutes')" class="mt-1 text-xs text-gray-500">Empty: estimated.</p>
+      </div>
+
+      <div class="sm:col-span-6">
+        <label class="block text-sm font-medium text-ink">Summary</label>
+        <textarea formControlName="summary" rows="2" maxlength="500" placeholder="One or two sentences on what the guide covers."
+                  class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary focus:ring-primary sm:text-sm"></textarea>
+        <p class="mt-1 text-xs text-gray-500">Shown under the title and on the list of guides; search engines use it as the page description.</p>
+      </div>
+
+      <div class="sm:col-span-6">
+        <label class="block text-sm font-medium text-ink">Body *</label>
+        <textarea formControlName="body" rows="24" spellcheck="true"
+                  placeholder="## First heading&#10;&#10;The first paragraph.&#10;&#10;The second paragraph.&#10;&#10;## Second heading&#10;&#10;Another paragraph."
+                  class="mt-1 block w-full rounded-md border-gray-300 shadow-sm font-mono leading-relaxed focus:border-primary focus:ring-primary sm:text-sm"></textarea>
+        <p *ngIf="invalid('body')" class="mt-1 text-xs text-red-600">The guide needs a body.</p>
+        <div class="mt-2 rounded-md border border-ink/10 bg-gray-50 p-3 text-xs text-gray-600 space-y-1">
+          <p class="font-semibold text-ink">How to type a guide</p>
+          <p>Plain text only. Start a line with <span class="font-mono">## </span> (two hash signs and a space) to make it a section heading.</p>
+          <p>Leave a blank line between paragraphs. Lines typed one under the other with no blank line between them are joined into one paragraph.</p>
+          <p>Nothing else is formatted: HTML, links, bold and bullet marks appear on the storefront exactly as typed.</p>
+          <p class="text-ink">As typed: {{ bodyStats.headings }} heading{{ bodyStats.headings === 1 ? '' : 's' }}, {{ bodyStats.paragraphs }} paragraph{{ bodyStats.paragraphs === 1 ? '' : 's' }}, {{ bodyStats.words }} word{{ bodyStats.words === 1 ? '' : 's' }}.</p>
+        </div>
+      </div>
+
+      <div class="sm:col-span-6">
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input formControlName="published" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary" />
+          <span class="text-sm font-medium text-ink">Published</span>
+        </label>
+        <p class="mt-1 text-xs text-gray-500">Untick to keep the guide as a draft: it is saved here and not shown on the storefront.</p>
+      </div>
+    </div>
+
+    <p *ngIf="formError" class="text-sm text-red-600">{{ formError }}</p>
+
+    <div class="flex justify-end gap-3 pt-2">
+      <button type="button" (click)="closeForm()" class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">Cancel</button>
+      <button type="submit" [disabled]="saving" class="px-4 py-2 bg-primary text-surface rounded-md text-sm font-bold hover:bg-primary/90 disabled:opacity-50">
+        {{ saving ? 'Saving...' : (editing ? 'Save changes' : 'Create guide') }}
+      </button>
+    </div>
+  </form>
+
+  <!-- Table -->
+  <div class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg bg-surface">
+    <table class="min-w-full divide-y divide-gray-300">
+      <thead class="bg-surface">
+        <tr>
+          <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-ink sm:pl-6">Title</th>
+          <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-ink">Slug</th>
+          <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-ink">Topic</th>
+          <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-ink">Published</th>
+          <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-200">
+        <tr *ngFor="let g of guides" [class.opacity-60]="!g.published">
+          <td class="py-4 pl-4 pr-3 text-sm sm:pl-6">
+            <span class="block font-semibold text-ink">{{ g.title }}</span>
+            <span *ngIf="g.summary" class="block text-xs text-ink/70 max-w-md truncate" [title]="g.summary">{{ g.summary }}</span>
+          </td>
+          <td class="px-3 py-4 text-sm text-ink font-mono">
+            <a *ngIf="g.published" [href]="storefrontLink(g.slug)" target="_blank" rel="noopener" class="hover:underline" title="Open on the storefront">{{ g.slug }}</a>
+            <span *ngIf="!g.published">{{ g.slug }}</span>
+          </td>
+          <td class="whitespace-nowrap px-3 py-4 text-sm text-ink">{{ g.topic || '—' }}</td>
+          <td class="whitespace-nowrap px-3 py-4 text-sm">
+            <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide"
+                  [ngClass]="g.published ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'">
+              {{ g.published ? 'Published' : 'Draft' }}
+            </span>
+          </td>
+          <td class="whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
+            <ng-container *ngIf="confirmDeleteId !== g.id; else confirmRow">
+              <button type="button" (click)="openEdit(g)" class="text-emerald-700 hover:text-emerald-900 text-xs font-medium mr-3">Edit</button>
+              <button type="button" (click)="askDelete(g)" class="text-red-600 hover:text-red-900 text-xs font-medium">Delete</button>
+            </ng-container>
+            <ng-template #confirmRow>
+              <span class="text-xs text-ink mr-2">Delete this guide for good?</span>
+              <button type="button" (click)="confirmDelete(g)" [disabled]="deleting" class="text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded px-2 py-1 mr-2 disabled:opacity-50">
+                {{ deleting ? 'Deleting...' : 'Yes, delete' }}
+              </button>
+              <button type="button" (click)="cancelDelete()" [disabled]="deleting" class="text-xs font-medium text-gray-700 hover:text-gray-900">Cancel</button>
+            </ng-template>
+          </td>
+        </tr>
+        <tr *ngIf="loading">
+          <td colspan="5" class="px-6 py-6 text-center text-sm text-ink">Loading guides...</td>
+        </tr>
+        <tr *ngIf="!loading && !error && guides.length === 0">
+          <td colspan="5" class="px-6 py-6 text-center text-sm text-ink">No guides yet. Write one to start the Journal.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="mt-4 text-sm text-ink" *ngIf="!loading && guides.length > 0">
+    <span class="font-semibold">{{ guides.length }}</span> guide{{ guides.length === 1 ? '' : 's' }}.
+    Deleting cannot be undone; to take a guide off the storefront and keep its text, edit it and untick Published.
+  </p>
+</div>

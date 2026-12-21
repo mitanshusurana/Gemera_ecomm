@@ -188,6 +188,16 @@ class BridgeGiftCardApplied(BaseModel):
     holder: Optional[BridgeCustomer] = None
 
 
+class BridgeGiftCardGiven(BaseModel):
+    """Part of a sale paid with a gift card the shop gave away (issued by
+    staff as goodwill, with no money taken). Nothing was received for it, so
+    it is neither banked nor set off against a credit: the amount is booked
+    as a selling expense and the invoice is settled by that much. GST on the
+    sale is unchanged."""
+    amount: Decimal = Field(gt=0)
+    reference: str = Field(min_length=1, max_length=40)   # e.g. GC-<card code>
+
+
 class BridgeSaleRequest(BaseModel):
     external_ref: str = Field(min_length=1, max_length=64)
     invoice_no: str = Field(min_length=1, max_length=30)
@@ -202,6 +212,7 @@ class BridgeSaleRequest(BaseModel):
     exchange_credit: Optional[BridgeExchangeCredit] = None
     advance_applied: Optional[BridgeAdvanceApplied] = None
     gift_card_applied: Optional[BridgeGiftCardApplied] = None
+    gift_card_given: Optional[BridgeGiftCardGiven] = None
 
 
 class BridgeAdvance(BaseModel):
@@ -782,6 +793,115 @@ async def _apply_gift_card(
     )
 
 
+GIFT_CARDS_GIVEN_ACCOUNT = ("DISC-001", "Gift Cards & Goodwill Given")
+
+
+async def _gift_cards_given_account_id(db: AsyncSession, company_id: str) -> str:
+    """The expense ledger for gift cards the shop gave away, created on first
+    use under Selling & Distribution (falling back to Expenses) so a sale
+    never fails for want of an account nobody knew to create."""
+    code, name = GIFT_CARDS_GIVEN_ACCOUNT
+    found = await _account_id(db, company_id, code)
+    if found:
+        return found
+    grp = await db.execute(
+        text(
+            "SELECT id FROM caratloop.account_groups WHERE company_id = CAST(:cid AS UUID) "
+            "AND code IN ('SELLING', 'EXPENSE') ORDER BY CASE code WHEN 'SELLING' THEN 0 ELSE 1 END LIMIT 1"
+        ),
+        {"cid": company_id},
+    )
+    group_id = grp.scalar()
+    if not group_id:
+        raise HTTPException(
+            status_code=400,
+            detail="No expense group exists to hold the gift card ledger; nothing was saved.",
+        )
+    await db.execute(
+        text(
+            "INSERT INTO caratloop.accounts (company_id, group_id, code, name, normal_balance, account_type, description) "
+            "VALUES (CAST(:cid AS UUID), CAST(:gid AS UUID), :code, :name, 'D', 'Expense', :descr) "
+            "ON CONFLICT (company_id, code) DO NOTHING"
+        ),
+        {
+            "cid": company_id, "gid": str(group_id), "code": code, "name": name,
+            "descr": "Created by the storefront bridge: value of gift cards issued free and later spent.",
+        },
+    )
+    created = await _account_id(db, company_id, code)
+    if not created:
+        raise HTTPException(status_code=500, detail="The gift card ledger could not be created; nothing was saved.")
+    return created
+
+
+async def _write_off_gift_card(
+    db: AsyncSession, request: Request, user: dict, company_id: str,
+    party_id: str, invoice_id: str, invoice_no: str, card: BridgeGiftCardGiven,
+) -> Optional[str]:
+    """Settle a web sale with a gift card the shop gave away: Dr the gift
+    card expense ledger, Cr the customer, and mark the invoice settled by
+    that amount. Returns the voucher number, or None when nothing was left
+    outstanding. Idempotent on the reference."""
+    user_id = str(user["id"])
+    ip_address = request.client.host if request.client else "0.0.0.0"
+    reference_no = f"{invoice_no}/GCF/{card.reference}"[:50]
+
+    dup = await db.execute(
+        text(
+            "SELECT entry_no FROM caratloop.journal_entries WHERE company_id = CAST(:cid AS UUID) "
+            "AND entry_type = 'Journal' AND reference_no = :ref"
+        ),
+        {"cid": company_id, "ref": reference_no},
+    )
+    prior = dup.scalar()
+    if prior:
+        return prior
+
+    inv = await db.execute(
+        text(
+            "SELECT grand_total, amount_paid FROM caratloop.sales_invoices "
+            "WHERE id = CAST(:iid AS UUID) AND company_id = CAST(:cid AS UUID)"
+        ),
+        {"iid": invoice_id, "cid": company_id},
+    )
+    row = inv.mappings().first()
+    outstanding = (to_decimal(row["grand_total"]) - to_decimal(row["amount_paid"] or 0)).quantize(PAISA, ROUND_HALF_UP)
+    amount = min(to_decimal(card.amount).quantize(PAISA, ROUND_HALF_UP), outstanding)
+    if amount <= 0:
+        return None
+
+    acc_res = await db.execute(
+        text("SELECT account_id FROM caratloop.parties WHERE id = CAST(:pid AS UUID) AND company_id = CAST(:cid AS UUID)"),
+        {"pid": party_id, "cid": company_id},
+    )
+    party_acc = acc_res.scalar()
+    if not party_acc:
+        raise HTTPException(status_code=400, detail="Customer has no ledger account; nothing was saved.")
+
+    narr = f"Gift card {card.reference} given by the shop, spent on {invoice_no}"
+    await set_audit_context(db, user_id, "0", ip_address, narr)
+    expense_acc = await _gift_cards_given_account_id(db, company_id)
+    fy = await get_fy(db, company_id)
+    await settle_invoice(db, "sales_invoices", company_id, amount, invoice_id=invoice_id, party_id=party_id)
+    no_res = await db.execute(
+        text("SELECT 'JV/' || :fy || '/' || LPAD(NEXTVAL('caratloop.journal_entry_seq')::TEXT, 5, '0')"),
+        {"fy": fy["year_label"]},
+    )
+    vno = no_res.scalar()
+    je_id = await post_journal(
+        db, company_id, str(fy["id"]), vno, date.today(), "Journal", narr,
+        reference_no, amount, user_id, ip_address, "0",
+        [
+            {"acc": expense_acc, "dr": amount, "cr": 0, "narr": narr},
+            {"acc": str(party_acc), "dr": 0, "cr": amount, "narr": narr},
+        ],
+        ref_type="SalesInvoice", ref_id=invoice_id,
+    )
+    await assert_journal_balanced(db, je_id, context="gift card given")
+    await db.commit()
+    return vno
+
+
 def _old_metal_material_code(metal: str) -> str:
     return (
         settings.ECOMMERCE_OLD_SILVER_MATERIAL_CODE
@@ -876,6 +996,11 @@ async def record_ecommerce_sale(
                 db, request, user, company_id, str(row["customer_id"]), str(row["id"]),
                 invoice_no, payload.gift_card_applied,
             )
+        if payload.gift_card_given:
+            gift_card_no = await _write_off_gift_card(
+                db, request, user, company_id, str(row["customer_id"]), str(row["id"]),
+                invoice_no, payload.gift_card_given,
+            )
         return {
             "status": "success",
             "invoice_no": invoice_no,
@@ -951,6 +1076,10 @@ async def record_ecommerce_sale(
     if payload.gift_card_applied:
         gift_card_no = await _apply_gift_card(
             db, request, user, company_id, party_id, invoice_id, invoice_no, payload.gift_card_applied,
+        )
+    if payload.gift_card_given:
+        gift_card_no = await _write_off_gift_card(
+            db, request, user, company_id, party_id, invoice_id, invoice_no, payload.gift_card_given,
         )
 
     return {

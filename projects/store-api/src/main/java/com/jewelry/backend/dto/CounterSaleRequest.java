@@ -29,12 +29,19 @@ public class CounterSaleRequest {
     private String buyerPan;
     private String buyerGstin;
     private String note;
+    /** The custom-design enquiry this sale settles, if any; it is closed when the sale is recorded. */
+    private UUID inquiryId;
 
     @Data
     public static class Line {
+        /** The catalogue piece sold; absent for a custom piece, which needs a description and a price. */
         private UUID productId;
         private Integer quantity;
-        /** Price charged per piece before tax; the product's price when absent. */
+        /** Price charged per piece before tax; the product's price when absent. Required for a custom piece. */
         private BigDecimal unitPrice;
+        /** What a custom piece is: printed on the invoice. Ignored for a catalogue piece. */
+        private String description;
+        /** Days the workshop needs for a custom piece that is still to be made; absent or 0 when it is handed over now. */
+        private Integer makingDays;
     }
 }

@@ -57,6 +57,10 @@
         <span class="material-symbols-outlined text-xl">add_a_photo</span>
         Quick add
       </a>
+      <a *ngIf="can('products.write')" routerLink="/certificates" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
+        <span class="material-symbols-outlined text-xl">workspace_premium</span>
+        Certificates
+      </a>
       <a *ngIf="can('rates.write')" routerLink="/rates" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
         <span class="material-symbols-outlined text-xl">currency_rupee</span>
         Metal rates
@@ -120,6 +124,10 @@
       <a *ngIf="can('coupons.write')" routerLink="/coupons" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
         <span class="material-symbols-outlined text-xl">local_offer</span>
         Coupons
+      </a>
+      <a *ngIf="can('products.write')" routerLink="/journal" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
+        <span class="material-symbols-outlined text-xl">menu_book</span>
+        Journal
       </a>
       <a *ngIf="can('stores.write')" routerLink="/stores" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
         <span class="material-symbols-outlined text-xl">storefront</span>

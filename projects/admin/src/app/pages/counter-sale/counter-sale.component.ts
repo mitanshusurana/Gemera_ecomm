@@ -6,6 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, Subscription, of } from 'rxjs';
 import { catchError, debounceTime, switchMap } from 'rxjs/operators';
 import { ProductService } from '../../services/product.service';
+import { StockService } from '../../services/stock.service';
 import { AdminOrder, OrderService, saveBlobAs } from '../../services/order.service';
 import {
   CounterPaymentMode,
@@ -15,10 +16,18 @@ import {
 } from '../../services/counter-sale.service';
 
 interface SaleLine {
-  productId: string;
+  /** Stable key for the list. */
+  key: string;
+  /** Null for a custom piece, which is sold from its description. */
+  productId: string | null;
+  /** Days the workshop needs for a custom piece still to be made; 0 when handed over now. */
+  makingDays: number;
   name: string;
   sku: string;
+  /** What the chosen place holds: the main stock, or the chosen shop's own count. Null when unknown or not counted. */
   stock: number | null;
+  /** The product's main stock figure, kept so the line can switch back when the shop is cleared. */
+  mainStock: number | null;
   madeToOrder: boolean;
   quantity: number;
   unitPrice: number;
@@ -39,6 +48,7 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
   private productService = inject(ProductService);
   private orderService = inject(OrderService);
   private counterSaleService = inject(CounterSaleService);
+  private stockService = inject(StockService);
 
   // Product search
   search = '';
@@ -49,6 +59,13 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
   /** Shops the pieces can be taken from; '' means the main stock. */
   stores: { id: string; name: string }[] = [];
   storeId = '';
+
+  // A piece made for this customer that is not in the catalogue
+  customDescription = '';
+  customPrice: number | null = null;
+  customMakingDays: number | null = null;
+  /** The custom-design enquiry this sale settles, when the page was opened from one. */
+  inquiry: { id: string; name: string } | null = null;
 
   // The bill
   lines: SaleLine[] = [];
@@ -104,6 +121,18 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
     });
 
   ngOnInit(): void {
+    // Opened from Inquiries, "Create sale": the customer and the idea arrive in the navigation state.
+    const from = (typeof history !== 'undefined' ? history.state?.inquiry : null) as
+      | { id?: string; name?: string; email?: string; phone?: string; concept?: string }
+      | null
+      | undefined;
+    if (from?.id) {
+      this.inquiry = { id: from.id, name: from.name || 'the customer' };
+      this.customerName = from.name || '';
+      this.customerPhone = from.phone || '';
+      this.customerEmail = from.email || '';
+      this.customDescription = (from.concept || '').replace(/\s+/g, ' ').trim().slice(0, 250);
+    }
     // Without the list the sale simply comes from the main stock.
     this.counterSaleService.stores().subscribe({
       next: (stores) => (this.stores = (stores || []).filter((s) => !!s?.id)),
@@ -152,10 +181,13 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
       existing.quantity += 1;
     } else {
       this.lines.push({
+        key: product.id,
+        makingDays: 0,
         productId: product.id,
         name: product.name || 'Unnamed piece',
         sku: product.sku || '',
         stock: product.stock ?? null,
+        mainStock: product.stock ?? null,
         madeToOrder: product.madeToOrder === true,
         quantity: 1,
         unitPrice: Number(product.price) || 0,
@@ -164,7 +196,67 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
     this.search = '';
     this.results = [];
     this.searchError = '';
+    this.refreshStock();
     this.requote();
+  }
+
+  get canAddCustom(): boolean {
+    return this.customDescription.trim().length > 0 && Number(this.customPrice) > 0;
+  }
+
+  /** Adds a piece that is not in the catalogue: described in words, priced by hand. */
+  addCustom(): void {
+    if (!this.canAddCustom) return;
+    const making = Math.max(0, Math.floor(Number(this.customMakingDays) || 0));
+    this.lines.push({
+      key: `custom-${Date.now()}-${this.lines.length}`,
+      productId: null,
+      makingDays: making,
+      name: this.customDescription.trim().slice(0, 250),
+      sku: '',
+      stock: null,
+      mainStock: null,
+      madeToOrder: true,
+      quantity: 1,
+      unitPrice: Number(this.customPrice),
+    });
+    this.customDescription = '';
+    this.customPrice = null;
+    this.customMakingDays = null;
+    this.requote();
+  }
+
+  /** The shop changed: show each line's count at the place the pieces will be taken from. */
+  storeChanged(): void {
+    this.refreshStock();
+  }
+
+  /**
+   * With a shop chosen, a line shows that shop's count of the piece (0 when
+   * the shop holds none). With the main stock chosen it shows the product's
+   * own figure. A lookup that fails leaves the count unknown; the server
+   * still refuses a sale the shop cannot cover.
+   */
+  private refreshStock(): void {
+    const storeId = this.storeId;
+    for (const line of this.lines) {
+      if (line.madeToOrder || !line.productId) continue;
+      if (!storeId) {
+        line.stock = line.mainStock;
+        continue;
+      }
+      line.stock = null;
+      this.stockService.getProductStock(line.productId).subscribe({
+        next: (locations) => {
+          if (this.storeId !== storeId) return; // the shop changed while this was loading
+          const here = (locations?.stores || []).find((s) => s.storeId === storeId);
+          line.stock = here ? Number(here.quantity) || 0 : 0;
+        },
+        error: () => {
+          if (this.storeId === storeId) line.stock = null;
+        },
+      });
+    }
   }
 
   remove(line: SaleLine): void {
@@ -173,12 +265,12 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * True when the line asks for more than the main stock holds. A made-to-order
-   * piece has no stock figure, and a sale from a shop is checked by the server
-   * against that shop's own count, which this page does not know.
+   * True when the line asks for more than the chosen place holds. A
+   * made-to-order piece has no stock figure, and an unknown count is left to
+   * the server, which checks every sale again.
    */
   overStock(line: SaleLine): boolean {
-    return !this.storeId && line.stock !== null && line.quantity > line.stock;
+    return !line.madeToOrder && line.stock !== null && line.quantity > line.stock;
   }
 
   lineValue(line: SaleLine): number {
@@ -218,6 +310,7 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
         buyerPan: this.buyerPan.trim() || null,
         buyerGstin: this.buyerGstin.trim() || null,
         note: this.note.trim() || null,
+        inquiryId: this.inquiry?.id || null,
       })
       .subscribe({
         next: (order) => {
@@ -248,6 +341,10 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
 
   newSale(): void {
     this.saved = null;
+    this.inquiry = null;
+    this.customDescription = '';
+    this.customPrice = null;
+    this.customMakingDays = null;
     // The shop stays selected: the next sale is at the same counter.
     this.lines = [];
     this.discount = null;
@@ -266,7 +363,7 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
   }
 
   trackLine(_i: number, line: SaleLine): string {
-    return line.productId;
+    return line.key;
   }
 
   private requestLines() {
@@ -274,6 +371,8 @@ export class CounterSaleComponent implements OnInit, OnDestroy {
       productId: l.productId,
       quantity: Math.max(1, Math.floor(Number(l.quantity) || 1)),
       unitPrice: Number(l.unitPrice) || 0,
+      description: l.productId ? null : l.name,
+      makingDays: l.productId ? null : l.makingDays,
     }));
   }
 

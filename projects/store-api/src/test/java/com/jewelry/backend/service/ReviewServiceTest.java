@@ -272,4 +272,27 @@ class ReviewServiceTest {
         assertThatThrownBy(() -> service.listForModeration("HIDDEN", 0, 20))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void theDecisionEmailNamesThePieceEscapesItAndNeverCarriesTheStaffNote() {
+        Review review = new Review();
+        review.setId(UUID.randomUUID());
+        User customer = new User();
+        customer.setFirstName("Asha <b>");
+        review.setUser(customer);
+        Product piece = new Product();
+        piece.setId(UUID.randomUUID());
+        piece.setName("Ruby & Gold Ring");
+        review.setProduct(piece);
+        review.setModerationNote("spam link");
+
+        String approved = ReviewService.decisionHtml(review, true, "https://shop.example.test/");
+        assertThat(approved).contains("Ruby &amp; Gold Ring").contains("now shown on its page")
+                .contains("https://shop.example.test/products/" + piece.getId())
+                .doesNotContain("<b>").doesNotContain("spam link");
+
+        String rejected = ReviewService.decisionHtml(review, false, "https://shop.example.test");
+        assertThat(rejected).contains("not able to publish").contains("write a new review")
+                .doesNotContain("spam link");
+    }
 }

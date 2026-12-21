@@ -60,7 +60,7 @@ import { CertificateDetail } from '../core/models';
             <div class="flex items-center gap-3">
               <span class="text-4xl text-[#D4AF37]">✓</span>
               <div>
-                <h3 class="font-display font-semibold text-2xl text-white">Verified Authentic</h3>
+                <h3 class="font-display font-semibold text-2xl text-white">Report on record</h3>
                 <p class="text-[#a1a1a6] text-sm">Report #{{ result()?.reportNumber }}</p>
               </div>
             </div>
@@ -118,7 +118,7 @@ import { CertificateDetail } from '../core/models';
                 >View product</a>
                 <button (click)="downloadPdf()" [disabled]="downloading()" class="btn-ghost text-sm !px-0 hover:underline">
                    <span *ngIf="downloading()" class="animate-spin h-3 w-3 border-2 border-[#D4AF37] border-t-transparent rounded-full"></span>
-                   {{ downloading() ? 'Downloading...' : 'Download Original PDF' }}
+                   {{ downloading() ? 'Downloading...' : 'Download PDF' }}
                 </button>
               </div>
             </div>
@@ -169,7 +169,7 @@ export class VerifyCertificateComponent implements OnInit {
       next: (data) => {
         this.result.set(data);
         this.loading.set(false);
-        this.toastService.show('Certificate verified successfully', 'success');
+        this.toastService.show('We have this report on record', 'success');
       },
       error: () => {
         this.error.set(true);

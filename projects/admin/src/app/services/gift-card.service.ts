@@ -23,7 +23,12 @@ export interface GiftCard {
   /** Present on admin-issued cards; not part of the public DTO. */
   purchaserEmail?: string | null;
   issuedBy?: string | null;
+  /** Staff-issued cards: how it was paid for, or FREE when the shop gave it away. */
+  paymentMode?: GiftCardPaymentMode | null;
 }
+
+/** How a card issued here was paid for; FREE is a card the shop gives away. */
+export type GiftCardPaymentMode = 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'FREE';
 
 export interface IssueGiftCardRequest {
   amount: number;
@@ -31,6 +36,8 @@ export interface IssueGiftCardRequest {
   recipientEmail: string;
   message?: string;
   note?: string;
+  paymentMode: GiftCardPaymentMode;
+  paymentReference?: string;
 }
 
 @Injectable({

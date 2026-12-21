@@ -18,11 +18,11 @@ Conventions that hold for every table unless a table says otherwise:
 - Lists and maps on an entity (photos, specifications) live in a child table named
   `<table>_<field>` with a link back to the parent row.
 
-55 tables are described here, in 10 groups.
+56 tables are described here, in 10 groups.
 
 | Group | Tables |
 |---|---|
-| [Catalogue](#catalogue) | `products`, `categories`, `metal_details`, `stone_details`, `certificates`, `reviews`, `user_product_views`, `stock_notifications` |
+| [Catalogue](#catalogue) | `products`, `categories`, `metal_details`, `stone_details`, `certificates`, `reviews`, `user_product_views`, `stock_notifications`, `journal_articles` |
 | [Customers and accounts](#customers-and-accounts) | `users`, `addresses`, `refresh_tokens`, `wishlists`, `loyalty_transactions` |
 | [Cart, orders and invoices](#cart-orders-and-invoices) | `carts`, `cart_items`, `coupons`, `orders`, `order_items`, `invoices`, `invoice_lines`, `invoice_sequences` |
 | [Returns, exchange and repairs](#returns-exchange-and-repairs) | `return_requests`, `return_lines`, `return_sequences`, `exchange_requests`, `exchange_request_events`, `exchange_sequences`, `repair_jobs`, `repair_job_events`, `repair_sequences` |
@@ -35,7 +35,7 @@ Conventions that hold for every table unless a table says otherwise:
 
 ## Catalogue
 
-What is for sale and what customers say about it.
+What is for sale, what customers say about it, and the buying guides.
 
 ```mermaid
 erDiagram
@@ -52,6 +52,7 @@ erDiagram
     USERS ||--o{ USER_PRODUCT_VIEWS : user_id
     PRODUCTS ||--o{ USER_PRODUCT_VIEWS : product_id
     CERTIFICATES
+    JOURNAL_ARTICLES
     STOCK_NOTIFICATIONS
 ```
 
@@ -196,14 +197,14 @@ Entity: [`Product.java`](../../projects/store-api/src/main/java/com/jewelry/back
 
 Child tables:
 
-- `products_seo_qualifiers`: e.g., "Ethically Sourced", "Handmade" (one value per row)
-- `products_occasion_keywords`: (one value per row)
-- `products_images`: (one value per row)
-- `products_specifications`: (key and value pairs)
-- `products_customization_options`: (one row per item with: type, name, price_modifier)
-- `products_occasions`: (one value per row)
-- `products_styles`: (one value per row)
-- `products_stone_detail_ids`: BOM linking to specific loose stones (legacy) (one value per row)
+- `product_seo_qualifiers`: e.g., "Ethically Sourced", "Handmade" (one value per row)
+- `product_occasion_keywords`: (one value per row)
+- `product_images`: (one value per row)
+- `product_specifications`: (key and value pairs)
+- `product_customization_options`: (one row per item with: type, name, price_modifier)
+- `product_occasions`: (one value per row)
+- `product_styles`: (one value per row)
+- `product_stone_detail_ids`: BOM linking to specific loose stones (legacy) (one value per row)
 
 ### `categories`
 
@@ -283,7 +284,9 @@ Entity: [`Certificate.java`](../../projects/store-api/src/main/java/com/jewelry/
 | `clarity` | varchar(255) |  |
 | `cut` | varchar(255) |  |
 | `shape` | varchar(255) |  |
-| `image_url` | varchar(255) |  |
+| `image_url` | varchar(255) | Picture shown on the verify page: the uploaded file when it is an image, otherwise empty. |
+| `file_url` | varchar(255) | The uploaded lab report (PDF or image), as the storage service returned it. |
+| `product_id` | uuid | Product this report belongs to, when staff linked one. |
 
 ### `reviews`
 
@@ -327,6 +330,23 @@ Entity: [`StockNotification.java`](../../projects/store-api/src/main/java/com/je
 | `email` | varchar(255) |  |
 | `product_id` | uuid |  |
 | `notified` | boolean |  |
+
+### `journal_articles`
+
+One buying guide of the storefront Journal (/journal and /journal/{slug}), written by staff in the Admin. Entity: [`JournalArticle.java`](../../projects/store-api/src/main/java/com/jewelry/backend/entity/JournalArticle.java).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | Primary key |
+| `created_at` | timestamp | Set when the row is created |
+| `updated_at` | timestamp | Set on every change |
+| `slug` | varchar(255) | Unique, Required. URL segment: lower-case letters, digits and single hyphens. |
+| `title` | varchar(255) |  |
+| `summary` | text | One or two sentences; shown on the list and used as the meta description. |
+| `topic` | varchar(255) | Short label shown above the title, such as "Emerald" or "Care". |
+| `reading_minutes` | integer |  |
+| `body` | text | The guide itself, in the plain-text format described on the class. |
+| `published` | boolean | Only published guides are served to the storefront and listed in the sitemap. |
 
 ## Customers and accounts
 
@@ -917,6 +937,8 @@ Entity: [`GiftCard.java`](../../projects/store-api/src/main/java/com/jewelry/bac
 | `razorpay_order_id` | varchar(255) |  |
 | `razorpay_payment_id` | varchar(255) |  |
 | `issued_by` | varchar(255) | admin email when issued offline, otherwise null |
+| `payment_mode` | varchar(255) | A card issued by staff: how it was paid for. |
+| `payment_reference` | varchar(255) |  |
 | `note` | text | admin-only |
 | `source` | varchar(16) | How the card came to exist: PURCHASE (storefront, paid), ADMIN (issued offline) or EXCHANGE (store credit for old gold). |
 | `exchange_request_id` | uuid | The ExchangeRequest this card credits; only set when source is EXCHANGE. |
@@ -1329,7 +1351,7 @@ Entity: [`EmailNotification.java`](../../projects/store-api/src/main/java/com/je
 
 Child tables:
 
-- `email_notifications_data`: (key and value pairs)
+- `email_notification_data`: (key and value pairs)
 
 ### `email_subscriptions`
 
@@ -1358,7 +1380,7 @@ Entity: [`EmailTemplate.java`](../../projects/store-api/src/main/java/com/jewelr
 
 Child tables:
 
-- `email_templates_placeholders`: (one value per row)
+- `email_template_placeholders`: (one value per row)
 
 ### `notification_logs`
 

@@ -15,8 +15,9 @@ ENTITY_DIR = ROOT / "projects/store-api/src/main/java/com/jewelry/backend/entity
 OUT = ROOT / "docs/database/store-db.md"
 
 DOMAINS = [
-    ("Catalogue", "What is for sale and what customers say about it.",
-     ["Product", "Category", "MetalDetail", "StoneDetail", "Certificate", "Review", "UserProductView", "StockNotification"]),
+    ("Catalogue", "What is for sale, what customers say about it, and the buying guides.",
+     ["Product", "Category", "MetalDetail", "StoneDetail", "Certificate", "Review", "UserProductView", "StockNotification",
+      "JournalArticle"]),
     ("Customers and accounts", "People who sign in, their addresses, sessions, saved items and loyalty points.",
      ["User", "Address", "RefreshToken", "Wishlist", "LoyaltyTransaction"]),
     ("Cart, orders and invoices", "From basket to tax invoice.",
@@ -219,12 +220,13 @@ def build(classes, enums):
             if ann(f, "ManyToMany"):
                 target = generic.group(2).split(".")[-1] if generic else base
                 jt = ann(f, "JoinTable")
-                children.append((attr(jt, "name") if jt and attr(jt, "name") else tname + "_" + snake(fname),
+                # Hibernate names an unnamed join or collection table after the entity class, not its table.
+                children.append((attr(jt, "name") if jt and attr(jt, "name") else snake(name) + "_" + snake(fname),
                                  "Link table to `%s`" % (table_name(entities[target]) if target in entities else target)))
                 continue
             if ann(f, "ElementCollection"):
                 ct = ann(f, "CollectionTable")
-                child = attr(ct, "name") if ct and attr(ct, "name") else tname + "_" + snake(fname)
+                child = attr(ct, "name") if ct and attr(ct, "name") else snake(name) + "_" + snake(fname)
                 inner = generic.group(2).strip() if generic else base
                 if inner in classes and not is_entity(classes[inner]):
                     what = "one row per item with: " + ", ".join(snake(x["name"]) for x in classes[inner]["fields"])

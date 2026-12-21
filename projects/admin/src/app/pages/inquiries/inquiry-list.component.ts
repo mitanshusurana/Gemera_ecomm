@@ -4,9 +4,11 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
+import { Router } from '@angular/router';
 
 export interface CustomInquiry {
-  id: number;
+  /** A UUID, like every record. */
+  id: string;
   name: string;
   email: string;
   phone: string;
@@ -73,6 +75,7 @@ export interface CustomInquiry {
                   <option value="CONTACTED">Contacted</option>
                   <option value="CLOSED">Closed</option>
                 </select>
+                <button *ngIf="inq.status !== 'CLOSED'" type="button" (click)="createSale(inq)" class="ml-3 text-sm font-medium text-emerald-700 hover:underline" title="Open the counter sale with this customer and a custom piece filled in">Create sale</button>
               </td>
             </tr>
             <tr *ngIf="inquiries().length === 0">
@@ -87,6 +90,7 @@ export interface CustomInquiry {
 export class InquiryListComponent implements OnInit {
   private http = inject(HttpClient);
   private toastr = inject(ToastrService);
+  private router = inject(Router);
   inquiries = signal<CustomInquiry[]>([]);
 
   ngOnInit() {
@@ -100,7 +104,19 @@ export class InquiryListComponent implements OnInit {
     });
   }
 
-  updateStatus(id: number, status: string) {
+  /**
+   * Once the design and price are agreed, the sale is recorded on the counter
+   * sale screen, which opens with this customer and a custom piece filled in.
+   * The details travel in the navigation state, not in the address bar.
+   * Recording the sale closes the enquiry.
+   */
+  createSale(inq: CustomInquiry) {
+    this.router.navigate(['/orders/counter'], {
+      state: { inquiry: { id: inq.id, name: inq.name, email: inq.email, phone: inq.phone, concept: inq.concept } },
+    });
+  }
+
+  updateStatus(id: string, status: string) {
     this.http.patch(`${environment.apiUrl}/inquiries/${id}/status`, { status }).subscribe({
       next: () => this.loadInquiries(),
       error: (err) => {

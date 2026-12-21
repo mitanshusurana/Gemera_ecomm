@@ -21,12 +21,16 @@
     </div>
   </div>
 
+  <div *ngIf="!saved && inquiry" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+    This sale settles the design enquiry from {{ inquiry.name }}. Recording it closes the enquiry.
+  </div>
+
   <div *ngIf="!saved" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <!-- Pieces -->
     <div class="lg:col-span-2 space-y-4">
       <div *ngIf="stores.length" class="bg-surface shadow sm:rounded-lg p-4">
         <label for="saleStore" class="block text-sm font-medium text-ink">Pieces taken from</label>
-        <select id="saleStore" [(ngModel)]="storeId" class="mt-1 w-full sm:w-80 h-10 px-3 rounded-md border border-gray-300 text-sm bg-white">
+        <select id="saleStore" [(ngModel)]="storeId" (ngModelChange)="storeChanged()" class="mt-1 w-full sm:w-80 h-10 px-3 rounded-md border border-gray-300 text-sm bg-white">
           <option value="">Main stock</option>
           <option *ngFor="let s of stores" [value]="s.id">{{ s.name }}</option>
         </select>
@@ -59,6 +63,18 @@
         </ul>
       </div>
 
+      <div class="bg-surface shadow sm:rounded-lg p-4">
+        <p class="text-sm font-medium text-ink">Or add a custom piece</p>
+        <p class="text-xs text-ink/60">For something made for this customer that is not in the catalogue. The description is printed on the invoice.</p>
+        <div class="mt-2 grid grid-cols-1 sm:grid-cols-6 gap-2">
+          <input type="text" maxlength="250" [(ngModel)]="customDescription" placeholder="e.g. Emerald ring in 18K gold, to the customer's design" aria-label="Description of the custom piece" class="sm:col-span-3 h-10 px-3 rounded-md border border-gray-300 text-sm">
+          <input type="number" min="0" step="0.01" [(ngModel)]="customPrice" placeholder="Price (Rs)" aria-label="Price of the custom piece" class="sm:col-span-1 h-10 px-3 rounded-md border border-gray-300 text-sm">
+          <input type="number" min="0" max="180" step="1" [(ngModel)]="customMakingDays" placeholder="Days to make" aria-label="Days to make the custom piece" class="sm:col-span-1 h-10 px-3 rounded-md border border-gray-300 text-sm">
+          <button type="button" (click)="addCustom()" [disabled]="!canAddCustom" class="sm:col-span-1 h-10 rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">Add</button>
+        </div>
+        <p class="text-xs text-ink/60 mt-1">Leave "Days to make" empty when the piece is handed over now. With a number, the order stays open and shows as "To make" until it is ready.</p>
+      </div>
+
       <div class="bg-surface shadow sm:rounded-lg overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
           <thead class="bg-gray-50">
@@ -77,8 +93,9 @@
             <tr *ngFor="let line of lines; trackBy: trackLine">
               <td class="px-4 py-2">
                 <p class="text-sm font-medium text-ink">{{ line.name }}</p>
-                <p class="text-xs text-ink/60">{{ line.sku }}<span *ngIf="line.madeToOrder"> &middot; made to order</span></p>
-                <p *ngIf="overStock(line)" class="text-xs text-red-700">Only {{ line.stock }} in stock.</p>
+                <p class="text-xs text-ink/60">{{ line.productId ? line.sku : 'Custom piece' }}<span *ngIf="line.productId && line.madeToOrder"> &middot; made to order</span><span *ngIf="!line.productId && line.makingDays"> &middot; {{ line.makingDays }} days to make</span></p>
+                <p *ngIf="!line.madeToOrder && line.stock !== null && !overStock(line)" class="text-xs text-ink/60">{{ line.stock }} {{ storeId ? 'at this shop' : 'in the main stock' }}</p>
+                <p *ngIf="overStock(line)" class="text-xs text-red-700">Only {{ line.stock }} {{ storeId ? 'at this shop' : 'in the main stock' }}.</p>
               </td>
               <td class="px-4 py-2">
                 <input type="number" min="1" step="1" [(ngModel)]="line.quantity" (ngModelChange)="requote()" [attr.aria-label]="'Quantity of ' + line.name" class="w-20 h-9 px-2 rounded-md border border-gray-300 text-sm">

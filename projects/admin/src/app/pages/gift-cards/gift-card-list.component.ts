@@ -1,7 +1,7 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { GiftCard, GiftCardService, GiftCardStatus } from '../../services/gift-card.service';
+import { GiftCard, GiftCardPaymentMode, GiftCardService, GiftCardStatus } from '../../services/gift-card.service';
 
 @Component({
   selector: 'app-gift-card-list',
@@ -39,6 +39,9 @@ export class GiftCardListComponent implements OnInit {
     recipientEmail: ['', [Validators.required, Validators.email]],
     message: ['', [Validators.maxLength(500)]],
     note: ['', [Validators.maxLength(500)]],
+    // Asked every time: the books treat money taken for a card and a card given away differently.
+    paymentMode: ['' as '' | 'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'FREE', [Validators.required]],
+    paymentReference: ['', [Validators.maxLength(100)]],
   });
 
   ngOnInit() {
@@ -105,7 +108,7 @@ export class GiftCardListComponent implements OnInit {
     this.issueError = '';
     if (this.issueOpen) {
       this.issuedCard = null;
-      this.issueForm.reset({ amount: 1000, recipientName: '', recipientEmail: '', message: '', note: '' });
+      this.issueForm.reset({ amount: 1000, recipientName: '', recipientEmail: '', message: '', note: '', paymentMode: '', paymentReference: '' });
     }
   }
 
@@ -124,6 +127,8 @@ export class GiftCardListComponent implements OnInit {
       recipientEmail: v.recipientEmail.trim(),
       message: v.message.trim() || undefined,
       note: v.note.trim() || undefined,
+      paymentMode: v.paymentMode as GiftCardPaymentMode,
+      paymentReference: v.paymentReference.trim() || undefined,
     };
 
     this.giftCardService.issueGiftCard(body).subscribe({

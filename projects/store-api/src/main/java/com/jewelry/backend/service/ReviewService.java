@@ -3,6 +3,7 @@ package com.jewelry.backend.service;
 import com.jewelry.backend.dto.AdminReviewDTO;
 import com.jewelry.backend.dto.ReviewDTO;
 import com.jewelry.backend.entity.AuditLog;
+import com.jewelry.backend.entity.EmailNotification;
 import com.jewelry.backend.entity.Product;
 import com.jewelry.backend.entity.Review;
 import com.jewelry.backend.entity.User;
@@ -12,8 +13,10 @@ import com.jewelry.backend.repository.ProductRepository;
 import com.jewelry.backend.repository.ReviewRepository;
 import com.jewelry.backend.repository.UserRepository;
 import com.jewelry.backend.security.AccessService;
+import com.jewelry.backend.util.EmailText;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -52,6 +55,12 @@ public class ReviewService {
 
     @Autowired
     AccessService access;
+
+    @Autowired
+    EmailService emailService;
+
+    @Value("${app.frontend-url:http://localhost:4200}")
+    String frontendUrl;
 
     public Review createReview(String email, ReviewDTO reviewDTO) {
         // 1. Verify user exists
@@ -134,11 +143,15 @@ public class ReviewService {
     @Transactional
     public AdminReviewDTO approve(UUID id) {
         Review review = find(id);
+        boolean changed = !Review.STATUS_APPROVED.equals(review.getStatus());
         review.setStatus(Review.STATUS_APPROVED);
         review.setModeratedAt(LocalDateTime.now());
         review.setModerationNote(null);
         Review saved = reviewRepository.save(review);
         audit("REVIEW_APPROVE", "Approved " + describe(saved) + ".");
+        if (changed) {
+            tellCustomer(saved, true);
+        }
         return toAdminDTO(saved);
     }
 
@@ -149,12 +162,16 @@ public class ReviewService {
             throw new IllegalArgumentException("The note can be at most " + MAX_NOTE_LENGTH + " characters.");
         }
         Review review = find(id);
+        boolean changed = !Review.STATUS_REJECTED.equals(review.getStatus());
         review.setStatus(Review.STATUS_REJECTED);
         review.setModeratedAt(LocalDateTime.now());
         review.setModerationNote(cleanNote);
         Review saved = reviewRepository.save(review);
         // The note stays on the review; the audit line only says that one was left.
         audit("REVIEW_REJECT", "Rejected " + describe(saved) + (cleanNote == null ? "." : " with a note."));
+        if (changed) {
+            tellCustomer(saved, false);
+        }
         return toAdminDTO(saved);
     }
 
@@ -164,6 +181,60 @@ public class ReviewService {
         String what = describe(review);
         reviewRepository.delete(review);
         audit("REVIEW_DELETE", "Deleted " + what + ".");
+    }
+
+    /**
+     * E-mails the customer the outcome of moderation, once per decision. The
+     * staff note is for staff and is never sent. Honours the customer's
+     * e-mail preference, and a failure to send never fails the decision.
+     */
+    private void tellCustomer(Review review, boolean approved) {
+        try {
+            User user = review.getUser();
+            if (emailService == null || user == null || user.getEmail() == null || user.getEmail().isBlank()
+                    || Boolean.FALSE.equals(user.getNotifyEmail())) {
+                return;
+            }
+            EmailNotification notification = new EmailNotification();
+            notification.setType("REVIEW_DECISION");
+            notification.setEmail(user.getEmail().trim());
+            notification.setSubject(approved ? "Your review is now on Caratloop" : "About your review on Caratloop");
+            notification.setHtmlContent(decisionHtml(review, approved, frontendUrl));
+            emailService.sendEmail(notification);
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger(ReviewService.class.getName()).log(java.util.logging.Level.WARNING,
+                    "Review " + review.getId() + ": the customer could not be told of the decision", e);
+        }
+    }
+
+    /** The e-mail body for an approved or rejected review. Every value from the database is escaped. */
+    static String decisionHtml(Review review, boolean approved, String frontendUrl) {
+        User user = review.getUser();
+        Product product = review.getProduct();
+        String first = user == null || user.getFirstName() == null ? "" : user.getFirstName().trim();
+        String greeting = first.isEmpty() ? "Hello," : "Hello " + EmailText.escape(first) + ",";
+        String piece = product == null || product.getName() == null || product.getName().isBlank()
+                ? "your purchase" : EmailText.escape(product.getName().trim());
+        String link = product == null || product.getId() == null ? null
+                : EmailText.trimSlash(frontendUrl == null ? "" : frontendUrl) + "/products/" + product.getId();
+        StringBuilder html = new StringBuilder();
+        html.append("<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1d1d1f;line-height:1.5;\">");
+        html.append("<p>").append(greeting).append("</p>");
+        if (approved) {
+            html.append("<p>Thank you for reviewing ").append(piece)
+                .append(". Your review is now shown on its page.</p>");
+        } else {
+            html.append("<p>Thank you for taking the time to review ").append(piece)
+                .append(". We were not able to publish it as written. Reviews are shown when they are about the piece")
+                .append(" itself and carry no personal details or offensive language.</p>")
+                .append("<p>You are welcome to write a new review from the product page.</p>");
+        }
+        if (link != null) {
+            html.append("<p><a href=\"").append(EmailText.escape(link)).append("\" style=\"color:#1d1d1f;\">")
+                .append(approved ? "See your review" : "Go to the product page").append("</a></p>");
+        }
+        html.append("<p>Caratloop</p></div>");
+        return html.toString();
     }
 
     public static AdminReviewDTO toAdminDTO(Review review) {
