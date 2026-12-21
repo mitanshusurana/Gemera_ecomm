@@ -13,8 +13,6 @@ export class SystemMaintenanceComponent implements OnInit {
 
   health: any = { status: 'UNKNOWN', cpuUsagePercent: 0, memoryUsagePercent: 0, uptimeHours: 0 };
   loadingHealth = true;
-  triggeringBackup = false;
-  backupResult: any = null;
 
   ngOnInit() {
     this.loadHealth();
@@ -30,21 +28,6 @@ export class SystemMaintenanceComponent implements OnInit {
       error: (err) => {
         console.error('Failed to load system health', err);
         this.loadingHealth = false;
-      }
-    });
-  }
-
-  triggerBackup() {
-    this.triggeringBackup = true;
-    this.backupResult = null;
-    this.maintenanceService.triggerBackup().subscribe({
-      next: (data) => {
-        this.backupResult = data;
-        this.triggeringBackup = false;
-      },
-      error: (err) => {
-        console.error('Failed to trigger backup', err);
-        this.triggeringBackup = false;
       }
     });
   }

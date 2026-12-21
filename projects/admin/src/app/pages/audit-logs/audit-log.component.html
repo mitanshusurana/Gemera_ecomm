@@ -24,17 +24,24 @@
   </div>
 
   <!--
-    Coverage notice. The backend writes AuditLog from only two places (settings
-    updates and backup triggers), so an empty or short list does not mean
+    Coverage notice. The backend writes AuditLog from a few places only
+    (settings updates, counter sales, review moderation, staff accounts, stock
+    transfers and stock takes), so an empty or short list does not mean
     nothing happened. Saying so is the difference between an honest gap and a
-    misleading one.
+    misleading one. SYSTEM_BACKUP lines come from the removed backup button.
   -->
   <div class="m-4 rounded-lg border border-amber-300 bg-amber-50 p-3">
     <p class="text-sm font-semibold text-amber-900">Partial coverage</p>
     <p class="text-xs text-amber-900 mt-0.5">
-      Only settings changes and backup runs are currently recorded. Product,
-      price, stock, order-status and role changes are not yet audited, so this
-      list is not a complete record of activity.
+      Recorded here: settings changes, counter sales, review decisions, staff
+      account changes, stock transfers and stock takes. Product and price
+      edits and order-status changes are not yet audited, so this list is not
+      a complete record of activity.
+    </p>
+    <p class="text-xs text-amber-900 mt-1">
+      A SYSTEM_BACKUP entry is a press of the old backup button. It only wrote
+      that line; it did not make a backup. Backups are taken on the server
+      every night and are not listed here.
     </p>
   </div>
 

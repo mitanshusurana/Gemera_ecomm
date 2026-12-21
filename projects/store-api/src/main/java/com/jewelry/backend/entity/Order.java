@@ -60,6 +60,9 @@ public class Order extends BaseEntity {
     // Where the sale was made: null or WEB for the storefront, COUNTER for a
     // sale entered by staff in the shop (CounterSaleService).
     private String channel;
+    // The shop a counter sale took its pieces from; null when they came from
+    // the main (warehouse) stock. A refund or return puts them back there.
+    private java.util.UUID counterStoreId;
     // Slip or UPI reference of a payment taken at the counter.
     private String paymentReference;
     // Latest day the order should leave the workshop: the order date plus the

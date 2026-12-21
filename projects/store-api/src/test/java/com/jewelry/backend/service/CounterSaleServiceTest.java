@@ -190,6 +190,28 @@ class CounterSaleServiceTest {
     }
 
     @Test
+    void aSaleAtAStoreTakesFromThatStoresCountAndLeavesTheMainStockAlone() {
+        Product ruby = product("10000", 4);
+        UUID storeId = UUID.randomUUID();
+        StockService stockService = mock(StockService.class);
+        when(stockService.storeExists(storeId)).thenReturn(true);
+        service.stockService = stockService;
+
+        CounterSaleRequest request = request(ruby, 2, "CASH");
+        request.setStoreId(storeId);
+        Order order = service.create(request, "staff@example.test");
+
+        assertThat(order.getCounterStoreId()).isEqualTo(storeId);
+        assertThat(ruby.getStock()).as("the main stock is untouched").isEqualTo(4);
+        verify(stockService).sellFromStore(ruby.getId(), storeId, 2);
+
+        CounterSaleRequest unknown = request(ruby, 1, "CASH");
+        unknown.setStoreId(UUID.randomUUID());
+        assertThatThrownBy(() -> service.create(unknown, "staff@example.test"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("store");
+    }
+
+    @Test
     void phoneNumbersAreReducedToTenDigits() {
         assertThat(CounterSaleService.phoneDigits("+91 90000 00010")).isEqualTo("9000000010");
         assertThat(CounterSaleService.phoneDigits("09000000010")).isEqualTo("9000000010");

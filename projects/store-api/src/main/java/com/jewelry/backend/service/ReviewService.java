@@ -72,7 +72,15 @@ public class ReviewService {
 
         // 4. Prevent multiple reviews for the same product by the same user
         if (reviewRepository.existsByUserIdAndProductId(user.getId(), product.getId())) {
-            throw new RuntimeException("You have already reviewed this product.");
+            // A review that staff rejected may be written again: the new one
+            // replaces it and waits for approval like any other.
+            java.util.List<Review> earlier = reviewRepository.findByUserIdAndProductId(user.getId(), product.getId());
+            boolean allRejected = !earlier.isEmpty()
+                    && earlier.stream().allMatch(r -> Review.STATUS_REJECTED.equals(r.getStatus()));
+            if (!allRejected) {
+                throw new RuntimeException("You have already reviewed this product.");
+            }
+            reviewRepository.deleteAll(earlier);
         }
 
         Review review = new Review();

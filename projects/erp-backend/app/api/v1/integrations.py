@@ -252,6 +252,10 @@ class BridgeCreditNoteRequest(BaseModel):
     # the whole note was paid back; zero means nothing was: the credit stays
     # on the party (store credit or a Treasure balance restored by the shop).
     refund_paid: Optional[Decimal] = Field(default=None, ge=0)
+    # How the money went back when it did not go through the gateway: a sale
+    # made at the counter is refunded over the counter ("Cash", "UPI", ...).
+    # Absent for web orders, whose refunds leave the settlement account.
+    refund_mode: Optional[str] = None
 
 
 # ─── Pure helpers (unit-tested without a database) ───────────────────────────
@@ -1359,7 +1363,7 @@ async def record_ecommerce_credit_note(
         refund_out = total if payload.refund_paid is None else min(
             to_decimal(payload.refund_paid).quantize(PAISA, ROUND_HALF_UP), total
         )
-        bank_acc = await _settlement_account_id(db, company_id)
+        bank_acc = await _money_account_id(db, company_id, payload.refund_mode)
         if bank_acc and refund_out > 0:
             pay_res = await db.execute(
                 text("SELECT 'PAY/' || :fy || '/' || LPAD(NEXTVAL('caratloop.journal_entry_seq')::TEXT, 5, '0')"),

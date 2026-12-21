@@ -594,6 +594,34 @@ public class StockService {
         return new int[]{before, after};
     }
 
+    /**
+     * Takes pieces sold over a shop's counter out of that shop's count.
+     * Refuses (IllegalArgumentException) when the shop holds fewer.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void sellFromStore(UUID productId, UUID storeId, int quantity) {
+        if (storeId == null) {
+            throw new IllegalArgumentException("A store is needed to sell from a store's stock.");
+        }
+        if (quantity > 0) {
+            adjust(productId, storeId, -quantity, true);
+        }
+    }
+
+    /** Puts pieces back on a shop's count: a counter sale that was refunded or returned. */
+    @Transactional(rollbackFor = Exception.class)
+    public void returnToStore(UUID productId, UUID storeId, int quantity) {
+        if (storeId != null && quantity > 0) {
+            adjust(productId, storeId, quantity, false);
+        }
+    }
+
+    /** True when the store exists and is one staff may sell from. */
+    @Transactional(readOnly = true)
+    public boolean storeExists(UUID storeId) {
+        return storeId != null && storeRepository.existsById(storeId);
+    }
+
     /** Lines locked in a fixed product order so two concurrent transfers cannot deadlock. */
     private static List<StockTransferLine> sortedForLocking(Collection<StockTransferLine> lines) {
         List<StockTransferLine> sorted = new ArrayList<>(lines);

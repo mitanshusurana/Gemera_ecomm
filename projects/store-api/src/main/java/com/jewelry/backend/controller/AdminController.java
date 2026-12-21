@@ -205,7 +205,7 @@ public class AdminController {
         // instead of reporting a finished backup with an invented file URL.
         return ResponseEntity.ok(Map.of(
             "status", "LOGGED",
-            "message", "Backup request logged. Database backups are taken by the hosting platform's snapshots."
+            "message", "Backup request logged. Backups are taken every night by a job on the server; this request does not start one."
         ));
     }
 }

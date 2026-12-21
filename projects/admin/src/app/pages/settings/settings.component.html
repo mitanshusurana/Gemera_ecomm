@@ -318,6 +318,22 @@
                   </div>
                 </div>
               </div>
+
+              <!-- Social posts: review of the posts the automated marketing tasks add (SocialPostService) -->
+              <div class="border-t border-ink dark:border-ink pt-6 mt-6">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="material-symbols-outlined text-primary text-[20px]">campaign</span>
+                  <h3 class="text-md font-bold text-ink dark:text-ink">Social posts</h3>
+                </div>
+                <p class="text-xs text-ink/70 mb-4">Posts written by staff can always be approved by staff. This setting only decides what happens to the posts the automated marketing tasks add to the queue under <a routerLink="/social" class="text-primary underline">Social</a>.</p>
+                <label class="flex items-start gap-3 cursor-pointer">
+                  <input formControlName="socialAutoPublish" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-ink text-primary focus:ring-primary" />
+                  <span>
+                    <span class="block text-sm font-medium text-ink dark:text-ink">Publish automated posts without review</span>
+                    <span class="block text-xs text-ink/70 mt-1">Off (the default): every automated post waits as a draft until a person approves it. On: the automated tasks may approve their own posts, so their Instagram and Facebook posts go out at the scheduled time with nobody checking the photo or the caption first. Turning it on does not by itself approve drafts already waiting.</span>
+                  </span>
+                </label>
+              </div>
             </form>
           </div>
         </div>

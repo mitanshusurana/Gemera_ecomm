@@ -292,3 +292,14 @@ def test_the_money_side_of_bridge_postings_follows_the_payment_mode():
     # A gift card is never banked a second time: it is set off, not received.
     assert "tag=\"GC\", label=\"Gift card\"" in src
     assert "ADVREF/" in src and "\"/ecommerce/advance-refunds\"" in src
+
+
+def test_a_counter_refund_names_how_the_money_went_back():
+    from app.api.v1.integrations import BridgeCreditNoteRequest, is_cash_mode
+
+    cn = BridgeCreditNoteRequest(external_ref="ORD-9", invoice_no="WEB/1", amount="4010", reason="Refund",
+                                 date="2026-12-21", refund_paid="4010", refund_mode="Cash")
+    assert is_cash_mode(cn.refund_mode)
+    # A web order's credit note carries no mode and leaves the settlement account.
+    web = BridgeCreditNoteRequest(external_ref="ORD-1", invoice_no="WEB/2", amount="1", reason="r", date="2026-12-21")
+    assert web.refund_mode is None and not is_cash_mode(web.refund_mode)

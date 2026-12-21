@@ -198,7 +198,7 @@
   <!-- Quick Actions -->
   <section>
     <h3 class="text-ink text-lg font-bold mb-4">Quick Actions</h3>
-    <div class="grid grid-cols-4 gap-3">
+    <div class="grid grid-cols-3 gap-3">
       <button *ngIf="can('products.write')" routerLink="/products/new" class="flex flex-col items-center justify-center gap-2 rounded-xl p-4 bg-primary text-surface shadow-lg shadow-primary/20">
         <span class="material-symbols-outlined">add_circle</span>
         <span class="text-xs font-semibold">Add Product</span>
@@ -210,10 +210,6 @@
       <button *ngIf="can('maintenance.write')" routerLink="/system-maintenance" class="flex flex-col items-center justify-center gap-2 rounded-xl p-4 bg-surface border border-ink/15">
         <span class="material-symbols-outlined text-primary">health_metrics</span>
         <span class="text-xs font-semibold">Health</span>
-      </button>
-      <button *ngIf="can('maintenance.write')" (click)="triggerBackup()" class="flex flex-col items-center justify-center gap-2 rounded-xl p-4 bg-surface border border-ink/15 hover:bg-gray-50">
-        <span class="material-symbols-outlined text-amber-500">backup</span>
-        <span class="text-xs font-semibold">DB Backup</span>
       </button>
     </div>
   </section>

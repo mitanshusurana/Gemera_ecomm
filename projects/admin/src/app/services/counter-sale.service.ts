@@ -20,6 +20,8 @@ export interface CounterSaleRequest {
   customerEmail?: string | null;
   state?: string | null;
   lines: CounterSaleLine[];
+  /** The shop the pieces are taken from; absent means the main stock. */
+  storeId?: string | null;
   discount?: number | null;
   paymentMode?: CounterPaymentMode;
   paymentReference?: string | null;
@@ -44,6 +46,11 @@ export interface CounterSaleQuote {
 export class CounterSaleService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/admin/counter-sales`;
+
+  /** The shops, from the public list every signed-in member of staff can read. */
+  stores(): Observable<{ id: string; name: string }[]> {
+    return this.http.get<{ id: string; name: string }[]>(`${environment.apiUrl}/stores`);
+  }
 
   quote(request: CounterSaleRequest): Observable<CounterSaleQuote> {
     return this.http.post<CounterSaleQuote>(`${this.apiUrl}/quote`, request);

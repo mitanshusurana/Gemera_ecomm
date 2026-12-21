@@ -1,4 +1,4 @@
-import { Component, OnDestroy, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -35,7 +35,7 @@ interface SaleLine {
   imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './counter-sale.component.html',
 })
-export class CounterSaleComponent implements OnDestroy {
+export class CounterSaleComponent implements OnInit, OnDestroy {
   private productService = inject(ProductService);
   private orderService = inject(OrderService);
   private counterSaleService = inject(CounterSaleService);
@@ -45,6 +45,10 @@ export class CounterSaleComponent implements OnDestroy {
   searching = false;
   searchError = '';
   results: any[] = [];
+
+  /** Shops the pieces can be taken from; '' means the main stock. */
+  stores: { id: string; name: string }[] = [];
+  storeId = '';
 
   // The bill
   lines: SaleLine[] = [];
@@ -98,6 +102,14 @@ export class CounterSaleComponent implements OnDestroy {
         this.paymentMode = 'UPI';
       }
     });
+
+  ngOnInit(): void {
+    // Without the list the sale simply comes from the main stock.
+    this.counterSaleService.stores().subscribe({
+      next: (stores) => (this.stores = (stores || []).filter((s) => !!s?.id)),
+      error: () => (this.stores = []),
+    });
+  }
 
   ngOnDestroy(): void {
     this.quoteSub.unsubscribe();
@@ -160,9 +172,13 @@ export class CounterSaleComponent implements OnDestroy {
     this.requote();
   }
 
-  /** True when the line asks for more than the shop holds (a made-to-order piece has no stock figure). */
+  /**
+   * True when the line asks for more than the main stock holds. A made-to-order
+   * piece has no stock figure, and a sale from a shop is checked by the server
+   * against that shop's own count, which this page does not know.
+   */
   overStock(line: SaleLine): boolean {
-    return line.stock !== null && line.quantity > line.stock;
+    return !this.storeId && line.stock !== null && line.quantity > line.stock;
   }
 
   lineValue(line: SaleLine): number {
@@ -194,6 +210,7 @@ export class CounterSaleComponent implements OnDestroy {
         customerPhone: this.customerPhone.trim(),
         customerEmail: this.customerEmail.trim() || null,
         state: this.state.trim() || null,
+        storeId: this.storeId || null,
         lines: this.requestLines(),
         discount: this.discount || 0,
         paymentMode: this.paymentMode,
@@ -231,6 +248,7 @@ export class CounterSaleComponent implements OnDestroy {
 
   newSale(): void {
     this.saved = null;
+    // The shop stays selected: the next sale is at the same counter.
     this.lines = [];
     this.discount = null;
     this.quote = null;
