@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { Router } from '@angular/router';
+import { AuthService } from '../../services/auth.service';
 
 export interface CustomInquiry {
   /** A UUID, like every record. */
@@ -75,7 +76,7 @@ export interface CustomInquiry {
                   <option value="CONTACTED">Contacted</option>
                   <option value="CLOSED">Closed</option>
                 </select>
-                <button *ngIf="inq.status !== 'CLOSED'" type="button" (click)="createSale(inq)" class="ml-3 text-sm font-medium text-emerald-700 hover:underline" title="Open the counter sale with this customer and a custom piece filled in">Create sale</button>
+                <button *ngIf="canSell && inq.status !== 'CLOSED'" type="button" (click)="createSale(inq)" class="ml-3 text-sm font-medium text-emerald-700 hover:underline" title="Open the counter sale with this customer and a custom piece filled in">Create sale</button>
               </td>
             </tr>
             <tr *ngIf="inquiries().length === 0">
@@ -91,6 +92,8 @@ export class InquiryListComponent implements OnInit {
   private http = inject(HttpClient);
   private toastr = inject(ToastrService);
   private router = inject(Router);
+  /** A counter sale needs orders.write; staff without it do not get the button. */
+  readonly canSell = inject(AuthService).can('orders.write');
   inquiries = signal<CustomInquiry[]>([]);
 
   ngOnInit() {

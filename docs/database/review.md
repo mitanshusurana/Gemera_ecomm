@@ -135,7 +135,7 @@ or renamed, because that is the first change Hibernate cannot make by itself.
 |---|---|
 | Five counter tables (`invoice_sequences`, `return_sequences`, `repair_sequences`, `exchange_sequences`, `stock_sequences`) | Could be one table keyed by series. It would save four tables and change nothing a user sees. Not worth doing: the invoice counter must stay gapless for GST, and moving it risks the one number series that matters. |
 | Two timeline tables (`exchange_request_events`, `repair_job_events`) | Same shape, could be one. Saves one table. Not worth the migration. |
-| `certificates` | Read by the certificate lookup page, but nothing writes to it; the page falls back to the report number on the product. Either add a screen to record certificates or remove the table with the feature. A product decision, not a database one. |
+| `certificates` | At the time of this review nothing wrote to it, and the lookup page fell back to the report number on the product. The owner chose to keep a register: the Admin now has a Certificates page that fills it. |
 | `email_notifications` and `notification_logs` | Look alike but differ: the first is the queue of e-mails with their content, the second is the delivery record across e-mail, SMS and WhatsApp. Keep both. |
 | Status columns are free text | `orders.status`, `gift_cards.status` and others accept any string; only the code keeps them valid. The ERP uses CHECK rules for this. Adding them to the store needs migrations (4.3) first. |
 | `cost_centers` and `credit_notes` in the ERP | No screen or code fills them, but live tables point at them (journal lines carry a cost centre; the GST register carries a credit note link), so they stay. |

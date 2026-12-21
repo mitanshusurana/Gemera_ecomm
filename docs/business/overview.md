@@ -38,7 +38,7 @@ system).
 | Storefront (website) | Catalogue, cart, checkout, account, and every service page in section 4 | [app.routes.ts](../../projects/storefront/src/app/app.routes.ts) |
 | WhatsApp enquiry | Every WhatsApp button opens a chat with a ready message that names the product, SKU (stock code), price and link, or the order number | [whatsapp-enquiry.service.ts](../../projects/storefront/src/app/services/whatsapp-enquiry.service.ts) |
 | B2B quotes | Request-for-quote form at `/rfq`; staff answer in Admin, the buyer accepts and pays | [rfq-request.ts](../../projects/storefront/src/app/pages/rfq-request.ts) |
-| In-store | Counter sale (billing a sale paid in the shop), stores list, stock per store, transfers, stock takes, printed labels with a QR code, repair intake, old-gold assay, appointments, cash instalments for the savings plan | Admin, see [modules.md](modules.md) |
+| In-store | Counter sale (billing a sale paid in the shop, including a custom piece agreed from a design enquiry), stores list, stock per store, transfers, stock takes, printed labels with a QR code, repair intake, old-gold assay, appointments, cash instalments for the savings plan | Admin, see [modules.md](modules.md) |
 | Shopping feeds | Google Merchant Center feed, Meta catalogue feed (Instagram, Facebook, WhatsApp catalogue), a plain CSV, and a sitemap | [FeedController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/FeedController.java) |
 | Social posts | A queue of Instagram, Facebook and WhatsApp status posts; approved Instagram and Facebook posts are published by the API | [SocialPostService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/social/SocialPostService.java) |
 
@@ -82,7 +82,7 @@ a role cannot use. The API makes the real check on every request.
 | `ADMIN` | The owner. Everything, including changing settings and managing staff accounts. |
 | `MANAGER` | Everything except changing settings and managing staff. |
 | `SALES` | Orders (view and move along), counter sales, invoices, customers, quotes (RFQ), appointments, inquiries, repairs, old gold, savings plans, gift cards, labels, reviews, leads, social posts. Views products and stock. |
-| `INVENTORY` | Products, categories, stock, transfers, stock takes, labels, the daily metal rate. Views orders. |
+| `INVENTORY` | Products, the certificate register, journal guides, categories, stock, transfers, stock takes, labels, the daily metal rate. Views orders. |
 | `ACCOUNTS` | Invoices, coupons, gift cards, savings plans, old gold, the daily metal rate, "Sync to ERP", audit log. Views orders, customers and settings. |
 | `SUPPORT` | Appointments, inquiries, repairs, reviews. Views orders and customers. |
 
@@ -94,6 +94,11 @@ Two points the role descriptions on screen do not make clear:
 - A counter sale needs `orders.write`, so `ADMIN`, `MANAGER` and `SALES` can record one and `ACCOUNTS`
   cannot. Approving, rejecting or deleting a review needs `reviews.write`, which `ADMIN`, `MANAGER`, `SALES`
   and `SUPPORT` hold.
+- The certificate register and the journal guides have no permission of their own. Both use the
+  product-editing permission (`products.write`), so `ADMIN`, `MANAGER` and `INVENTORY` can change them and
+  `SALES` cannot.
+- `SUPPORT` can work on design enquiries but cannot record a counter sale, so "Create sale" on an enquiry is
+  for `ADMIN`, `MANAGER` and `SALES`.
 
 The owner creates staff accounts in Admin, Staff (`/staff`). The software stops the owner from demoting or
 switching off the last active `ADMIN`
@@ -131,7 +136,8 @@ and business report. Three work inside the running shop through the store API:
 
 These three sign in with an automation key, not a staff account. The key has its own fixed role,
 `AUTOMATION`: it may read orders and the dashboard, read and edit products, read stock, and manage leads and
-the social queue. It cannot refund, change settings, read customer accounts, manage staff or delete a lead.
+the social queue. It cannot refund, change settings, read customer accounts, manage staff, delete a lead, or
+change the certificate register or the journal guides.
 The teams' prompts and schedules live in the Claude app, not in this repository.
 
 ## 5. Main business flows
@@ -147,6 +153,9 @@ Admin screens are written as "Admin, Name (`/route`)". ERP screens as "ERP, Name
    lot, `RG` rough, `ID` idol or carving, `SB` strand, `CP` component, `SE` set) and which fields are needed.
 3. The "Catalogue from photos" team, or a staff member in Admin, Products (`/products/edit/:id`), fills in
    the name, description, purity, stones, certificate lab and report number, cost price and ERP material code.
+   When the piece has a lab report, staff can also record it in Admin, Certificates (`/certificates`) with
+   the report's PDF and the product's SKU, so the storefront's lookup page (`/verify-certificate`) answers
+   from the register and offers the report for download.
 4. For a piece priced from the metal rate, staff set pricing mode `METAL_RATE` on the product form with net
    weight, purity, wastage (extra metal charged for loss in making) and making charges (per gram, percent,
    or fixed). The form shows a price preview.
@@ -186,14 +195,16 @@ its instructions are not in this repository.
    (a gift card applied to a replacement order). Received pieces go back into stock.
 10. Messages go out by e-mail, and by WhatsApp and SMS when those are set up, at each step.
 11. A customer with a delivered order for a piece may rate it and write one review on its product page. The
-    review waits in Admin, Reviews (`/reviews`) and shows on the storefront only after staff approve it. A
-    customer whose review was rejected may write a new one; it replaces the rejected one and waits for
-    approval.
+    review waits in Admin, Reviews (`/reviews`) and shows on the storefront only after staff approve it. The
+    customer gets an e-mail when the review is approved or rejected; the note staff may leave on a rejection
+    is not sent. A customer whose review was rejected may write a new one; it replaces the rejected one and
+    waits for approval.
 
 Not finished: there is no courier link; staff type the tracking number by hand. The first estimated delivery
 date is always seven days after the order, and the "check delivery by pincode" box on the product page tells
 every valid six-digit pincode that delivery is available. A return is valued at the invoice price, not at
-today's metal rate. The customer is not told that a review was approved or rejected.
+today's metal rate. The wording of the review decision e-mail is fixed in the code and cannot be changed in
+the Admin.
 
 ```mermaid
 flowchart TD
@@ -251,6 +262,11 @@ Design enquiry:
 2. It appears in Admin, Inquiries (`/inquiries`) with status Pending, Reviewed, Contacted or Closed, and is
    also added to Admin, Leads (`/leads`) as a warm lead.
 3. Staff contact the customer and agree the design and price outside the software.
+4. When the customer pays, staff press "Create sale" on the enquiry. The counter sale (flow l) opens with
+   the customer's name, phone and e-mail and the idea as the description of a custom piece. Staff enter the
+   price and, when the piece is still to be made, the days it will take, then record the payment. Saving
+   issues the GST invoice and closes the enquiry. A builder quote request is turned into a sale the same
+   way.
 
 Request for quote (RFQ):
 
@@ -269,6 +285,8 @@ flowchart TD
     B --> E[Admin Inquiries and Leads]
     D[Design enquiry form] --> E
     E -. re-entered by hand .-> F[RFQ form]
+    E -->|Create sale| S[Counter sale with a custom piece]
+    S --> I
     F --> G[Staff send quote]
     G --> H[Buyer accepts and pays]
     H --> I[Order created]
@@ -279,10 +297,12 @@ flowchart TD
 ```
 
 Not finished: the builder ends in a quote request, not an order; the price of the setting is agreed with
-staff outside the software. An inquiry cannot be turned into a quote or an order with a button; staff
-re-enter it. The Admin shows what is to be made and by when, but a paid made-to-order order does not raise
-the karigar (craftsman) job in the ERP; the challan is raised there by hand (ERP, Job Work, `/job-work`),
-because it needs the karigar and the metal weights.
+staff outside the software. An enquiry becomes a sale only as a counter sale, for money staff have already
+taken: the software sends the customer no written quote and no payment link for it, and an enquiry that
+should go through the quote flow (RFQ) is still re-entered by hand. A custom piece is taxed at the default
+GST rate and printed under HSN 7113. The Admin shows what is to be made and by when, but a paid
+made-to-order order does not raise the karigar (craftsman) job in the ERP; the challan is raised there by
+hand (ERP, Job Work, `/job-work`), because it needs the karigar and the metal weights.
 
 ### (d) Gold savings plan (Treasure Chest)
 
@@ -313,17 +333,23 @@ does not pay it. Staff make the transfer or hand over the cash themselves.
    for Rs 500 to Rs 1,00,000 and pays through Razorpay.
 2. On payment the card becomes active, gets a code, and is valid for 12 months. The code is e-mailed. The
    sale of the card is sent to the ERP as money received in advance from the buyer (flow k).
-3. Staff can issue or disable a card in Admin, Gift Cards (`/gift-cards`).
+3. Staff can issue or disable a card in Admin, Gift Cards (`/gift-cards`). When issuing one they say how it
+   was paid for: cash, UPI, card or bank transfer, or "Not paid: given by the shop". A paid card goes to the
+   ERP at once as money received in advance, in the name the card is made out to. A card the shop gives
+   away sends nothing until it is spent.
 4. The holder checks the balance on `/gift-card` and applies the code at `/checkout`. The balance goes down;
    at zero the card is used up. A cancelled order puts the amount back.
 5. Store credit from a return or an old-gold exchange is also a gift card.
-6. When an order is paid with a bought card or with store credit from a return, the ERP sets that amount off
-   against the sale; it is not counted as new money. If the card was a present, the ERP first moves the
-   credit from the buyer of the card to the buyer of the piece.
+6. When an order is paid with a card that was paid for (online or at the counter) or with store credit from
+   a return, the ERP sets that amount off against the sale; it is not counted as new money. If the card was
+   a present, the ERP first moves the credit from the buyer of the card to the buyer of the piece.
+7. When an order is paid with a card the shop gave away, the ERP books that amount as an expense in the
+   ledger "Gift Cards & Goodwill Given" and marks the invoice settled by it. GST on the sale is unchanged.
 
-Not finished: a card issued by staff carries no money the ERP knows of, so the part of an invoice it pays
-stays open in the ERP for the accountant to settle. A card that was spent, restored by a cancelled order and
-then spent by a different customer needs a transfer between the two customers entered by hand in the ERP.
+Not finished: a card that staff issued before the form asked how it was paid for carries no payment mode, so
+the part of an invoice it pays still stays open in the ERP for the accountant to settle. A card that was
+spent, restored by a cancelled order and then spent by a different customer needs a transfer between the two
+customers entered by hand in the ERP.
 
 ### (f) Old-gold exchange
 
@@ -408,7 +434,8 @@ Not finished: posting needs a Meta access token; without it approved posts wait.
    from the lines. If its figure differs from the shop's, it refuses the entry and writes nothing.
 3. A paid sale also posts a receipt. Cash taken at the counter goes to the cash ledger; every other payment
    goes to the bank (settlement) account. The part of a sale paid with a gift card, old-gold credit or a
-   savings plan is set off against the credit the customer already holds. A refund posts a credit note and
+   savings plan is set off against the credit the customer already holds; the part paid with a gift card
+   the shop gave away is booked as an expense instead (flow e). A refund posts a credit note and
    the refund payment: the one made through Razorpay, or, for a counter sale, the money handed back over the
    counter, which leaves the cash ledger when the sale was paid in cash and the bank account otherwise.
 4. A product with an ERP material code also reduces ERP stock and posts cost of goods sold.
@@ -436,7 +463,11 @@ both sides hold the same shared key; without it, entries stay in the queue.
 ### (l) Sale at the counter
 
 1. Staff with the `orders.write` permission open Admin, Counter sale (`/orders/counter`). They scan the
-   label or search by SKU or name to add each piece, and may change the quantity and the price charged.
+   label or search by SKU or name to add each piece, and may change the quantity and the price charged. A
+   piece that is not in the catalogue is added under "Or add a custom piece": a description, which is
+   printed on the invoice, a price, and the days needed to make it when it is not handed over now. The
+   screen can also be opened from a design enquiry (flow c), which fills in the customer and the
+   description.
 2. They may take a rupee discount off the whole bill. The screen shows the value of the pieces, the GST and
    the total to collect, worked out by the API with the same tax rules as the cart.
 3. They enter the customer's name and mobile number. E-mail, state (when it is not the shop's own), PAN and
@@ -445,12 +476,12 @@ both sides hold the same shared key; without it, entries stay in the queue.
 4. They choose how the customer paid: cash, UPI, card or bank transfer, with the slip or reference. For a
    total of Rs 2,00,000 or more a PAN is required and cash is refused.
 5. Saving creates an ordinary order marked as a counter sale, with no shipping, and reduces the stock. The
-   order is `DELIVERED` at once. If a piece is made to order, the order is `PAID` with a due date, as in
-   flow (c).
+   order is `DELIVERED` at once. If a piece is made to order, or a custom piece has days to make, the order
+   is `PAID` with a due date, as in flow (c). A custom piece takes no stock.
 6. The stock that goes down is the main (warehouse) stock, or one shop's own count when the sale names a
-   shop ("Pieces taken from"). A sale from a shop leaves the main stock alone and is refused when the shop
-   holds fewer pieces than the sale asks for. If the sale is later refunded, cancelled or returned, the
-   pieces go back onto that shop's count.
+   shop ("Pieces taken from"). Each piece on the bill shows how many the chosen place holds. A sale from a
+   shop leaves the main stock alone and is refused when the shop holds fewer pieces than the sale asks for.
+   If the sale is later refunded, cancelled or returned, the pieces go back onto that shop's count.
 7. The GST invoice is issued in the same number series as web orders and can be downloaded from the
    confirmation. The sale reaches the ERP by flow (k); cash is banked in the cash ledger.
 8. A counter sale is refunded like any order (Admin, Orders, or a return). Staff hand the money back over
@@ -458,6 +489,7 @@ both sides hold the same shared key; without it, entries stay in the queue.
    note; the ERP takes it out of the cash ledger for a cash sale and out of the bank account for UPI, card
    or bank transfer.
 
-Not finished: the search on the counter-sale screen shows the main stock figure only; a shop's own
-count is checked when the sale is saved. The software records the refund of a counter sale but does not move
-the money: staff hand it back.
+Not finished: the search results on the counter-sale screen show the main stock figure whichever shop is
+chosen; the shop's own count shows once the piece is on the bill. A custom piece is taxed at the default GST
+rate and printed under HSN 7113, whatever it is. The software records the refund of a counter sale but does
+not move the money: staff hand it back.

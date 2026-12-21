@@ -5,8 +5,9 @@ what to check after the last release, what the software still does not do, propo
 and what each open item needs before work on it can start. The detail behind each line is in the document
 linked beside it. When an item is finished, remove it here and from that document in the same pull request.
 
-Nothing in sections 3 to 5 is being worked on. The owner and the developer agreed on 21 December 2026 to take
-these up later; section 5 is the place to start when they do.
+On 21 December 2026 the owner asked for the pending items to be done. The batch that followed did every item
+that needed nothing more from him. Each item still in section 5 waits for the decision or the account named
+beside it. The batch left a few small limits of its own; they are in section 3.
 
 ## 1. For the owner
 
@@ -24,7 +25,6 @@ These need a person with the business's accounts, money or stock. No code is wai
 | Rotate the automation key together with the developer | It is due for a change, and the server and the scheduled agents must switch at the same moment |
 | Check the trust badges on the home page ("100% BIS Hallmarked", "Insured Delivery") and the founding year on the About page | They are claims only the owner can confirm; edit them in Admin, Settings |
 | Add the shops in Admin, Stores | The store list is empty. Until a shop exists, the store locator shows nothing, appointments have no store to book, and a counter sale cannot be taken from a shop's own stock |
-| Decide the questions in section 4 | Two are waiting only for a yes or no |
 
 ## 2. To check after the last release
 
@@ -41,6 +41,12 @@ Built and released, but only seen working in tests or a local run. Each needs on
 | ERP bill scan | Attach a scan to one purchase bill and open it again |
 | Clean-up of bill scans | More than a day after choosing a scan for a bill that was never saved, upload another scan; confirm the scans on saved bills still open (the ERP's log says how many unused files were removed) |
 | Ring builder quote request | Send one request and confirm it arrives in Admin, Inquiries and Leads |
+| Certificate register (Admin, Certificates) | Add one certificate with its PDF and the SKU of its product; look the report number up at `/verify-certificate` on the storefront, follow "View product" and download the PDF |
+| Journal guides edited in the Admin (Admin, Journal) | Change the text of one guide and publish one new guide; confirm both on the storefront's Journal and the new one in `/sitemap.xml` |
+| Staff-issued gift card in the ERP | Issue one card paid in cash and one "Not paid: given by the shop", and spend both. Confirm in the ERP that the paid card arrived as an advance and was set off against its sale, that the free card was booked to "Gift Cards & Goodwill Given", and that both invoices are settled |
+| Custom piece sold from an enquiry | Press "Create sale" on one enquiry in Admin, Inquiries, add the custom piece with its price and record the sale; confirm the invoice names the piece and the enquiry is Closed |
+| Enquiry status (Admin, Inquiries) | Change the status of one enquiry and confirm it is still changed after the page is reloaded (this never worked before the fix) |
+| Review decision e-mail | Approve one review and reject another with a staff note; confirm each customer gets one e-mail and that the note is not in it |
 
 ## 3. What the software does not do yet
 
@@ -54,19 +60,20 @@ under the module named.
 | No courier connection: staff type the tracking number, and every valid pincode is told delivery is available | Orders and invoices |
 | A made-to-order order does not raise the workshop job in the ERP; staff raise the challan by hand | Made-to-order pieces |
 | The software records the money paid back on a closed savings plan but does not pay it | Treasure Chest savings plan |
-| A design enquiry cannot be turned into a quote or an order from its screen | Custom design and builder |
 
 ### Fine for now
 
 | Gap | Module |
 |---|---|
 | Admin stock transfers and stock takes are not sent to the ERP, which keeps its own stock | Stores and stock |
-| A staff-issued gift card leaves that part of an invoice open in the ERP | Gift cards |
+| A gift card that staff issued before the Admin asked how it was paid for (it carries no payment mode) still leaves that part of an invoice open in the ERP | Gift cards |
 | A gift card spent, restored and spent again by another customer needs a manual transfer in the ERP | Gift cards |
-| A customer is not told when a review is approved or rejected | Reviews |
-| The counter-sale search shows the main stock figure only; a shop's own count is checked when the sale is saved | Counter sale |
+| The search results on the counter-sale screen show the main stock figure; a shop's own count shows once the piece is on the bill | Counter sale |
+| A custom piece sold at the counter is taxed at the default GST rate and printed under HSN 7113, whatever it is | Counter sale |
 | The software records the refund of a counter sale but does not move the money; staff hand it back the way it was paid | Counter sale |
-| A new journal guide needs a developer, and the sitemap's list of guides is a second copy | Journal (buying guides) |
+| A design enquiry becomes a sale only as a counter sale, for money staff have already taken; the software sends the customer no quote and no payment link for it | Custom design and builder |
+| If every journal guide is deleted, the six original guides come back when the store API next restarts | Journal (buying guides) |
+| The certificate file goes through the product-photo upload: only the Admin screen checks that it is a PDF or a picture of 10 MB or less, and a photo of a report is processed like a product photo, so a PDF is the better upload | Certificates and verification |
 | The newsletter box stores addresses, but nothing sends a newsletter | Notifications |
 | A bill form left open more than 24 hours after its scan was chosen can be saved pointing at a scan that was already cleared; "View scan" then says the scan is no longer on file | ERP purchases |
 | GST returns are produced as files to upload; e-invoice is switched off until a provider is chosen | ERP GST and e-invoice |
@@ -80,8 +87,6 @@ are listed at the end of each file under [technical/](technical/).
 
 | Proposal | What it needs | Where it is argued |
 |---|---|---|
-| Compare the production store schema with the code to find leftover columns | The owner's permission to read table and column names (no data) on the server. Still waiting for that permission | [database/review.md](database/review.md), section 4.3 |
-| Record certificates, or remove the certificate lookup | A product decision: are certificates issued often enough to keep a register? | [database/review.md](database/review.md), section 4.4 |
 | Slim the `products` table | Wait until idols, strands or sets are actually listed | [database/review.md](database/review.md), section 4.1 |
 | Fold the store and the ERP into one backend | A long rewrite; not recommended before there are sales | [BACKEND_CONSOLIDATION.md](BACKEND_CONSOLIDATION.md) |
 
@@ -92,16 +97,9 @@ days, large is a week or more. Items are in the order the developer would take t
 
 | Item | Needs from the owner first | Size |
 |---|---|---|
-| Compare the production store schema with the code | A yes to reading table and column names (no data) on the server | Small |
-| Certificates: a screen to record them, or remove the lookup | The decision | Small |
-| Courier connection: tracking numbers, pincode check, delivery dates | Which courier or aggregator the shop uses, and an account with API access | Medium |
-| Turn a design enquiry into a quote or an order from its screen | Nothing | Medium |
+| Courier connection: tracking numbers, pincode check, delivery dates | Which courier or aggregator the shop uses, and an account with API access. The owner has not chosen a courier yet | Medium |
 | Raise the workshop job in the ERP from a made-to-order order | How the shop wants it to work: who the karigar is chosen by, and when the metal is issued | Medium |
-| Record how a staff-issued gift card was paid (cash, UPI, or given free) so the ERP can close the invoice it later pays | The rule for a card given free: discount or marketing expense | Small |
-| Tell the customer when a review is approved or rejected | The wording of the two messages | Small |
-| Show a shop's own stock in the counter-sale search | Nothing | Small |
 | Send newsletters to the addresses the storefront collects | What to send and how often; confirmation that the addresses were collected with consent to be mailed | Medium |
-| Edit journal guides in the Admin instead of in code | Nothing | Medium |
 | Pay back a closed savings plan through the payment gateway | Razorpay KYC done, and a decision on whether refunds go to the original payment or to a bank account | Medium |
 | Send Admin stock transfers and stock takes to the ERP | A decision on which system is the master for stock by location | Large |
 | E-invoice and e-way bill | An account with an e-invoice provider (GSP) and its credentials | Medium |

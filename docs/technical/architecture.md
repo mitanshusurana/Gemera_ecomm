@@ -109,7 +109,7 @@ Notes on the diagram:
 | SMTP | [EmailService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/EmailService.java), [mailer.py](../../projects/erp-backend/app/core/mailer.py) | Customer e-mail; ERP documents and reminders |
 | WhatsApp Cloud API | [MetaWhatsAppProvider.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/notification/MetaWhatsAppProvider.java) | Template messages to customers |
 | SMS (MSG91 Flow API or a generic HTTP endpoint) | [HttpSmsProvider.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/notification/HttpSmsProvider.java) | SMS to customers |
-| Cloudflare R2 (S3 API) | [S3StorageServiceImpl.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/S3StorageServiceImpl.java) | Product photos, videos, repair photos |
+| Cloudflare R2 (S3 API) | [S3StorageServiceImpl.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/S3StorageServiceImpl.java); [CertificateService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CertificateService.java) reads a stored certificate PDF back from the bucket's public address | Product photos, videos, repair photos, certificate reports |
 | Metal spot price (provider chosen by the `metalRateProvider` setting: `GOLD_API_FREE` or `GOLDAPI_IO`) and USD/INR (two FX feeds, then the `usdRate` setting) | [MetalRateService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/MetalRateService.java) | Daily rate board and metal-rate pricing |
 | Meta Graph API (Instagram and Facebook publishing) | [MetaSocialPublisher.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/social/MetaSocialPublisher.java) | Publishing approved social posts |
 | e-invoice GSP (NIC IRP flow) | [nic_provider.py](../../projects/erp-backend/app/einvoice/nic_provider.py) | IRN and e-way bill for ERP sales invoices |
@@ -218,7 +218,8 @@ Notes on the diagram:
   characters stops the application at start-up.
 - The role's permissions are fixed in `StaffPermissions`: `dashboard.read`, `orders.read`, `products.read`,
   `products.write`, `stock.read`, `leads.read`, `leads.write`, `social.write`.
-- One endpoint excludes the role by name: `DELETE /api/v1/admin/leads/{id}`.
+- Three places exclude the role by name: `DELETE /api/v1/admin/leads/{id}`, and every endpoint of the
+  certificate register (`/api/v1/admin/certificates`) and of the journal editor (`/api/v1/admin/journal`).
 - What the key is used for is in [docs/AUTOMATION.md](../AUTOMATION.md).
 
 ### ERP
@@ -252,7 +253,7 @@ The store API never calls the ERP inside an order transaction. It writes an outb
 | `CREDIT_NOTE` (return) | `ReturnService` via `enqueueReturnCreditNote` | A return (RMA) is resolved | `POST /api/v1/integrations/ecommerce/credit-notes` |
 | `OLD_GOLD_PURCHASE` | `ExchangeService` via `enqueueOldGoldPurchase` | An old gold exchange request is credited | `POST /api/v1/integrations/ecommerce/old-gold-purchases` |
 | `ADVANCE` (installment) | `TreasurePlanService` via `enqueueAdvance` | A Treasure plan installment is paid | `POST /api/v1/integrations/ecommerce/advances` |
-| `ADVANCE` (gift card sale) | `GiftCardService` via `enqueueGiftCardSale` | A gift card bought on the storefront is paid. Cards issued by staff, for old gold or for a return are not queued | `POST /api/v1/integrations/ecommerce/advances` |
+| `ADVANCE` (gift card sale) | `GiftCardService` via `enqueueGiftCardSale` | A gift card bought on the storefront is paid, or staff issue a card and record that it was paid for in cash, by UPI, by card or by bank transfer. Cards the shop gives away (`FREE`), staff-issued cards with no payment mode, and cards for old gold or for a return are not queued | `POST /api/v1/integrations/ecommerce/advances` |
 | `ADVANCE_REFUND` | `TreasurePlanService` via `enqueueAdvanceRefund` | Staff close a Treasure plan and record an amount paid back | `POST /api/v1/integrations/ecommerce/advance-refunds` |
 
 Files: [ErpSyncService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ErpSyncService.java),
@@ -282,8 +283,8 @@ Idempotency:
   `TRS-<account id>-CLOSE` for the refund of a closed Treasure plan.
 - ERP side: each handler looks for the shop's document number first and answers `already_recorded: true`
   instead of posting twice. Sales match on `invoice_no`; credit notes, advances and advance refunds on the
-  journal `reference_no`; old gold purchases on `vendor_inv_no`. A replayed sale also posts a receipt or a
-  set-off that was still missing.
+  journal `reference_no`; old gold purchases on `vendor_inv_no`. A replayed sale also posts a receipt, a
+  set-off or a gift card write-off that was still missing.
 - Sales are recorded under the shop's own invoice number through `external_invoice_no`; the bridge never
   allocates an ERP series number.
 
@@ -294,10 +295,12 @@ What the sale payload says about payment (`ErpSyncService.salePayload`), and wha
 | `payment` | Money was taken for this sale: through Razorpay, or at the counter (`mode` is `Cash`, `UPI`, `Card` or `Bank transfer`, with the order's `paymentReference`). The amount is the invoice total less every set-off below | A receipt: Dr the money account, Cr the customer |
 | `exchange_credit` | The order used a gift card issued for old gold | A zero-sum set-off against the old-gold purchase credit on the customer |
 | `advance_applied` | The order used a matured Treasure plan (reference `TRS-<account id>`) | A zero-sum set-off against the advance receipts on the customer |
-| `gift_card_applied` | The order used a gift card bought on the storefront (with the card's buyer as `holder`) or store credit issued for a return (no `holder`); reference `GC-<card code>` | `_apply_gift_card`: when the holder is a different party, a journal first moves the credit from the holder to the buyer of the sale; then a zero-sum set-off settles the invoice |
+| `gift_card_applied` | The order used a gift card that was paid for: bought on the storefront (with the card's buyer as `holder`), or issued by staff against a counter payment (the `holder` is the person the card was made out to). Also store credit issued for a return (no `holder`). Reference `GC-<card code>` | `_apply_gift_card`: when the holder is a different party, a journal first moves the credit from the holder to the buyer of the sale; then a zero-sum set-off settles the invoice |
+| `gift_card_given` | The order used a gift card staff issued as given by the shop (`paymentMode` `FREE`); `amount` and reference `GC-<card code>` | `_write_off_gift_card`: a journal (Dr the expense ledger `DISC-001` "Gift Cards & Goodwill Given", Cr the customer) for the amount, capped at what is outstanding, and the invoice is marked settled by it. GST on the sale is unchanged. The ledger is created on first use |
 
-- A gift card is never reported as a payment. A card issued by staff sends no block at all, so that part of
-  the invoice stays open in the ERP for the accountant.
+- A gift card is never reported as a payment. A card staff issued with no payment mode (every such card
+  issued before the Admin form asked how it was paid for) sends no block at all, so that part of the invoice
+  stays open in the ERP for the accountant.
 - The money account follows the mode (`is_cash_mode` and `_money_account_id` in `integrations.py`): mode
   `Cash` goes to the company's cash ledger (the first active account of type Cash by code); every other mode,
   and cash when no cash ledger exists, goes to the settlement account (`ECOMMERCE_SETTLEMENT_ACCOUNT_CODE`,
@@ -330,7 +333,7 @@ Store API start-up tasks:
 
 | Class | When | What it does |
 |---|---|---|
-| [DataInitializer](../../projects/store-api/src/main/java/com/jewelry/backend/config/DataInitializer.java) | every start | Creates the admin user if missing, seeds the category tree (create-if-missing), calls `EmailTemplateSeeder.seed()` |
+| [DataInitializer](../../projects/store-api/src/main/java/com/jewelry/backend/config/DataInitializer.java) | every start | Creates the admin user if missing, seeds the category tree (create-if-missing), calls `EmailTemplateSeeder.seed()` (creates missing e-mail templates, then corrects two listed sentences in stored templates that still hold them exactly) and `JournalSeeder.seed()` (inserts the six journal guides when `journal_articles` is empty) |
 | [SchemaPatches](../../projects/store-api/src/main/java/com/jewelry/backend/config/SchemaPatches.java) | every start | Widens listed `varchar` columns to `TEXT` once |
 
 ERP:
@@ -421,6 +424,12 @@ The step-by-step commands are in [DEPLOYMENT_GUIDE.md](../../DEPLOYMENT_GUIDE.md
 - A gift card that was spent, restored by a cancelled order and then spent by a different customer: the ERP
   moves the credit from the card's buyer a second time, although the cancellation left it on the first
   customer. That case needs a manual transfer between the parties in the ERP.
+- A gift card that staff issued with no payment mode still sends no block with the sale it pays, so that
+  part of the invoice stays open in the ERP. The Admin form now always asks; the cards issued before it did
+  are the ones affected.
+- The storefront's journal pages need the store API at render time. With the API unreachable an article
+  page answers 503 and the list page shows that the guides could not be loaded.
+- Emptying `journal_articles` brings the six seeded guides back at the next start of the store API.
 - A counter sale with a `storeId` reduces that shop's `product_stocks` count; without one it reduces
   `Product.stock` (the warehouse quantity).
 - A bill scan no purchase bill points at is deleted by a later upload once it is 24 hours old. A bill form

@@ -131,7 +131,10 @@ public class CertificateService {
     }
 
     private Product productWithReport(String normalized) {
-        List<Product> products = productRepository.findByLabReportNumberNormalized(normalized);
+        // A draft is not on sale yet, so its report number is not public either.
+        List<Product> products = productRepository.findByLabReportNumberNormalized(normalized).stream()
+                .filter(p -> !Boolean.FALSE.equals(p.getPublished()))
+                .toList();
         if (products.isEmpty()) {
             throw new EntityNotFoundException("Certificate not found");
         }

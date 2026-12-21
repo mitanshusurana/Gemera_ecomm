@@ -78,18 +78,20 @@ An order moves through fixed steps: pending payment, paid (or confirmed for cash
 Not finished: no courier is connected; staff type the tracking number and courier name. The first delivery estimate is always seven days after the order.
 
 ### Counter sale
-A sale made in the shop and paid on the spot. Staff scan or search the pieces, may change the price charged and take a rupee discount off the bill, enter the customer's name and mobile number, and choose cash, UPI, card or bank transfer. It is saved as an ordinary order marked as a counter sale: no shipping, stock reduced, `DELIVERED` at once, or `PAID` with a due date when a piece is made to order. The customer needs no account; when the e-mail matches one, the sale shows in that customer's orders and earns loyalty points. For Rs 2,00,000 or more a PAN is required and cash is refused. The GST invoice (same number series as web orders) and the ERP entry follow as for a web order, and the ERP banks cash in the cash ledger.
+A sale made in the shop and paid on the spot. Staff scan or search the pieces, may change the price charged and take a rupee discount off the bill, enter the customer's name and mobile number, and choose cash, UPI, card or bank transfer. A piece that is not in the catalogue, made for this customer, is added as a custom piece: a description, which is printed on the invoice, a price, and the days needed to make it if it is not ready. The sale is saved as an ordinary order marked as a counter sale: no shipping, stock reduced, `DELIVERED` at once, or `PAID` with a due date when a piece is made to order or a custom piece is still to be made. The customer needs no account; when the e-mail matches one, the sale shows in that customer's orders and earns loyalty points. For Rs 2,00,000 or more a PAN is required and cash is refused. The GST invoice (same number series as web orders) and the ERP entry follow as for a web order, and the ERP banks cash in the cash ledger.
 
 | Row | Detail |
 |---|---|
 | Customer sees | None (the printed or downloaded GST invoice; the order in `/account` when the e-mail matches an account) |
-| Staff use | Admin `/orders/counter` ([counter-sale.component.ts](../../projects/admin/src/app/pages/counter-sale/counter-sale.component.ts)), menu entry "Counter sale"; afterwards the order is in Admin `/orders` with a "Counter" mark |
+| Staff use | Admin `/orders/counter` ([counter-sale.component.ts](../../projects/admin/src/app/pages/counter-sale/counter-sale.component.ts)), menu entry "Counter sale", or "Create sale" on an enquiry in Admin `/inquiries`; afterwards the order is in Admin `/orders` with a "Counter" mark |
 | Runs on | [AdminCounterSaleController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminCounterSaleController.java), [CounterSaleService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CounterSaleService.java); invoice and ERP entry as in Orders and invoices |
 | Needs before it works | The `orders.write` permission (`ADMIN`, `MANAGER`, `SALES`); the invoice settings listed under Orders and invoices; an active cash account in the ERP's chart of accounts (without one, cash sales are banked in the settlement account). |
 
-Staff choose where the pieces come from: the main stock, or one of the shops, whose own count then goes down and which gets the pieces back if the sale is refunded or returned. A refund of a counter sale is paid over the counter the way the sale was paid; the software records it and the ERP takes the money out of the cash ledger (cash) or the bank (UPI, card, bank transfer).
+Staff choose where the pieces come from: the main stock, or one of the shops, whose own count then goes down and which gets the pieces back if the sale is refunded or returned. Each piece on the bill shows how many the chosen place holds, and a quantity above that is marked before the sale is saved. A refund of a counter sale is paid over the counter the way the sale was paid; the software records it and the ERP takes the money out of the cash ledger (cash) or the bank (UPI, card, bank transfer).
 
-Not finished: the search on the counter-sale screen shows the main stock figure only; a shop's own count is checked when the sale is recorded. The software records the refund of a counter sale but does not move the money: staff hand it back.
+A sale opened with "Create sale" on a design enquiry arrives with the customer's name, phone and e-mail and the idea as the description of a custom piece. Recording it closes the enquiry.
+
+Not finished: the search results on the counter-sale screen show the main stock figure whichever shop is chosen; the shop's own count shows once the piece is on the bill. A custom piece is always taxed at the default GST rate (`taxRateDefault`) and printed under HSN 7113; staff cannot choose another rate or code for it, and it has no cost price for the margin reports. The software records the refund of a counter sale but does not move the money: staff hand it back.
 
 ### Returns
 A customer asks to return pieces from a delivered order within the return window. Staff approve or reject, record what came back and in what condition, then settle by refund, store credit or a replacement order. Each return has an `RMA-` number and sends a credit note to the ERP.
@@ -134,7 +136,7 @@ Customers book a store visit, a try-at-home visit or a video call in a time slot
 | Needs before it works | At least one store. `appointmentSlotMinutes`, `appointmentOpenHour`, `appointmentCloseHour`, `appointmentMaxPerSlot`, `appointmentLeadHours` (defaults exist). |
 
 ### Gift cards
-A gift card is a balance with a code, valid for 12 months. Customers buy one for Rs 500 to Rs 1,00,000; staff can issue or disable one. Store credit from a return or an old-gold exchange is also a gift card. When a bought card is paid, its sale goes to the ERP as money received in advance from the buyer. When an order is paid with a bought card or with return store credit, the ERP sets that amount off against the sale (moving the credit from the card's buyer to the buyer of the piece when they differ); an old-gold card is set off as exchange credit.
+A gift card is a balance with a code, valid for 12 months. Customers buy one for Rs 500 to Rs 1,00,000; staff can issue or disable one. When staff issue a card the form asks how it was paid for: cash, UPI, card or bank transfer (the last three with a reference), or "Not paid: given by the shop". Store credit from a return or an old-gold exchange is also a gift card. When a card is paid for, online or at the counter, its sale goes to the ERP as money received in advance: from the buyer of an online card, and in the name the card was made out to for a card issued by staff. When an order is paid with such a card or with return store credit, the ERP sets that amount off against the sale (moving the credit from the card's holder to the buyer of the piece when they differ); an old-gold card is set off as exchange credit. A card the shop gave away brings in no money: when it is spent, the ERP books the amount as an expense under "Gift Cards & Goodwill Given" and marks the invoice settled by it.
 
 | Row | Detail |
 |---|---|
@@ -143,7 +145,7 @@ A gift card is a balance with a code, valid for 12 months. Customers buy one for
 | Runs on | [GiftCardController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/GiftCardController.java), [AdminGiftCardController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminGiftCardController.java), [GiftCardService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/GiftCardService.java) |
 | Needs before it works | Razorpay keys for purchase; e-mail (`MAIL_*`) to deliver the code; the ERP link for the entries in the books. |
 
-Not finished: a card issued by staff carries no money the ERP knows of, so the part of an invoice it pays stays open in the ERP for the accountant. A card that was spent, restored by a cancelled order and then spent by a different customer needs a transfer between the two customers entered by hand in the ERP.
+Not finished: a card that staff issued before the form asked how it was paid for carries no payment mode, so the part of an invoice it pays still stays open in the ERP for the accountant. The form does not ask who paid for a card issued at the counter; the ERP books the money in the name the card was made out to. A card that was spent, restored by a cancelled order and then spent by a different customer needs a transfer between the two customers entered by hand in the ERP.
 
 ### Treasure Chest savings plan
 A gold savings plan: the customer pays a fixed amount for 11 months and the shop adds one month as a bonus. Each instalment is also counted as grams of 24K gold at that day's rate. A matured plan is spent at checkout at the rupee balance or the gram value, whichever is higher. When staff close a plan early they record what was paid back to the customer: the amount, bank transfer, UPI or cash, the reference and a note. The amount cannot be more than what the customer paid in and has not spent, and the bonus is not paid out. The plan keeps the closing date and these details, and the refund goes to the ERP.
@@ -178,18 +180,18 @@ A signed-in customer saves pieces to a wishlist kept on their account. Compare p
 | Needs before it works | Nothing extra |
 
 ### Reviews
-A customer with a delivered order for a piece can rate it and write one review. A new review is pending and hidden. Staff approve it, reject it with an optional note for staff, or delete it; only approved reviews show on the product page. Reviews written before moderation existed count as approved. Each staff action is written to the audit log.
+A customer with a delivered order for a piece can rate it and write one review. A new review is pending and hidden. Staff approve it, reject it with an optional note for staff, or delete it; only approved reviews show on the product page. When a review is approved or rejected the customer gets one e-mail saying so, with a link to the product page; the staff note is never sent, and a customer who has switched e-mail off gets none. Reviews written before moderation existed count as approved. Each staff action is written to the audit log.
 
 | Row | Detail |
 |---|---|
-| Customer sees | Review list and form on `/products/:id` ([product-detail.ts](../../projects/storefront/src/app/pages/product-detail.ts)); after sending, a message that the review will appear once it has been approved |
+| Customer sees | Review list and form on `/products/:id` ([product-detail.ts](../../projects/storefront/src/app/pages/product-detail.ts)); after sending, a message that the review will appear once it has been approved; an e-mail when staff approve or reject it |
 | Staff use | Admin `/reviews` ([review-list.component.ts](../../projects/admin/src/app/pages/reviews/review-list.component.ts)): filter by status, approve, reject, delete. The screen shows the reviewer's name only, no contact details |
 | Runs on | [ReviewController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/ReviewController.java), [AdminReviewController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminReviewController.java), [ReviewService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ReviewService.java) |
-| Needs before it works | The `reviews.write` permission for the staff who moderate (`ADMIN`, `MANAGER`, `SALES`, `SUPPORT`). |
+| Needs before it works | The `reviews.write` permission for the staff who moderate (`ADMIN`, `MANAGER`, `SALES`, `SUPPORT`); e-mail (`MAIL_*`) for the decision message. |
 
 A customer whose review was rejected may write a new one, which replaces it and waits for approval.
 
-Not finished: the customer is not told that a review was approved or rejected.
+Not finished: the wording of the two decision e-mails is fixed in the code; staff cannot change it in the Admin, and the message goes by e-mail only, not by WhatsApp or SMS. A customer whose review is deleted is not told.
 
 ### B2B quotes (RFQ)
 A request for quote lets a buyer ask for a price on several pieces at once, with quantities and target prices. Staff answer with a quoted total. Accepting it creates an order for that total and opens payment. When a quoted piece is made to order, the order gets the same due date as a made-to-order order from the website.
@@ -202,38 +204,44 @@ A request for quote lets a buyer ask for a price on several pieces at once, with
 | Needs before it works | A customer account (the buyer must sign in); Razorpay keys. |
 
 ### Custom design and builder
-Two ways to ask for something made for the customer. Both end as an enquiry for staff; neither takes a payment. The builder has four steps: jewellery type, a loose stone from the shop's real stock, design choices (setting style, metal, size, engraving), and a review. "Request a quote for this design" sends the choices with the stone's SKU and link to staff; "Ask on WhatsApp" opens a chat with the same design written out. Only the stone has a price; the workshop quotes the setting, metal and making. The design form sends an idea, as long as the customer likes, and a picture to staff.
+Two ways to ask for something made for the customer. Both end as an enquiry for staff; neither takes a payment on the website. Once the design and the price are agreed, staff press "Create sale" on the enquiry: the counter sale opens with the customer and the idea filled in as a custom piece, and recording the sale closes the enquiry (see Counter sale). The builder has four steps: jewellery type, a loose stone from the shop's real stock, design choices (setting style, metal, size, engraving), and a review. "Request a quote for this design" sends the choices with the stone's SKU and link to staff; "Ask on WhatsApp" opens a chat with the same design written out. Only the stone has a price; the workshop quotes the setting, metal and making. The design form sends an idea, as long as the customer likes, and a picture to staff.
 
 | Row | Detail |
 |---|---|
 | Customer sees | `/builder` ([builder.ts](../../projects/storefront/src/app/pages/builder.ts)), `/custom-design` ([custom-design.ts](../../projects/storefront/src/app/pages/custom-design.ts)) |
-| Staff use | Admin `/inquiries` ([inquiry-list.component.ts](../../projects/admin/src/app/pages/inquiries/inquiry-list.component.ts)); each enquiry, from the form or the builder, is also added to Admin `/leads` |
-| Runs on | [CustomInquiryController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/CustomInquiryController.java), [CustomInquiryService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CustomInquiryService.java); the builder reads the catalogue and the categories through [ProductController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/ProductController.java) and keeps its option lists in [builder.service.ts](../../projects/storefront/src/app/services/builder.service.ts) |
+| Staff use | Admin `/inquiries` ([inquiry-list.component.ts](../../projects/admin/src/app/pages/inquiries/inquiry-list.component.ts)): set the status (Pending, Reviewed, Contacted, Closed) and "Create sale"; each enquiry, from the form or the builder, is also added to Admin `/leads` |
+| Runs on | [CustomInquiryController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/CustomInquiryController.java), [CustomInquiryService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CustomInquiryService.java); the sale through [CounterSaleService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CounterSaleService.java); the builder reads the catalogue and the categories through [ProductController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/ProductController.java) and keeps its option lists in [builder.service.ts](../../projects/storefront/src/app/services/builder.service.ts) |
 | Needs before it works | Published, in-stock products in a category whose item type is `LOOSE_GEMSTONE` for the builder's stone step; the WhatsApp enquiry number for "Ask on WhatsApp"; photo storage (`R2_*`) for the picture attached to the design form. |
 
-Not finished: the builder does not create an order; the quote is agreed with staff outside the software. The builder looks for stones in the newest 1,000 published products only. An enquiry cannot be turned into a quote or order from its screen.
+Until the fix of December 2026, changing the status of an enquiry never worked: the software looked the enquiry up by the wrong kind of id and never found it. Only the four statuses above are accepted.
+
+Not finished: the builder does not create an order; the quote is agreed with staff outside the software. The builder looks for stones in the newest 1,000 published products only. An enquiry becomes a sale only as a counter sale, for money staff have already taken: the software sends the customer no written quote and no payment link for it. "Create sale" needs the counter-sale permission (`orders.write`), which `SUPPORT` does not hold although it can see the button. The order does not record which enquiry it came from.
 
 ### Journal (buying guides)
-Six short guides for buyers of gemstones: how weight is quoted, how to judge an emerald, ruby and sapphire treatments, choosing a yellow sapphire, what a lab report tells you, and caring for gemstone jewellery. They give general gemmology only: no prices and no claims about the shop's stock. The text is part of the storefront's code, not entered in the Admin.
+Short guides for buyers of gemstones. Staff write them in the Admin: a title, the address word (slug), a topic, a reading time, a summary and the text. A guide is a draft until it is published; only published guides show on the storefront and in the sitemap. The text is plain: a line that starts with `## ` is a heading and a blank line separates paragraphs. The shop starts with six guides: how weight is quoted, how to judge an emerald, ruby and sapphire treatments, choosing a yellow sapphire, what a lab report tells you, and caring for gemstone jewellery. Guides give general gemmology only: no prices, no claims about the shop's stock, and no promise that a stone is certified.
 
 | Row | Detail |
 |---|---|
 | Customer sees | `/journal` ([journal.ts](../../projects/storefront/src/app/pages/journal.ts)), `/journal/:slug` ([journal-article.ts](../../projects/storefront/src/app/pages/journal-article.ts)); "Journal" link in the footer |
-| Staff use | None |
-| Runs on | [journal-articles.ts](../../projects/storefront/src/app/core/journal-articles.ts) in the storefront; no API |
-| Needs before it works | Nothing |
+| Staff use | Admin `/journal` ([journal-list.component.ts](../../projects/admin/src/app/pages/journal/journal-list.component.ts)), menu entry "Journal": write, edit, publish or unpublish, delete |
+| Runs on | [JournalController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/JournalController.java), [AdminJournalController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminJournalController.java), [JournalService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/JournalService.java); the six starting guides come from [JournalSeeder.java](../../projects/store-api/src/main/java/com/jewelry/backend/config/JournalSeeder.java) |
+| Needs before it works | The `products.write` permission for the staff who write (`ADMIN`, `MANAGER`, `INVENTORY`). |
 
-Not finished: adding or changing a guide needs a developer and a release. The sitemap's list of guides is a second copy kept by hand (see Product feeds and sitemap).
+Not finished: a guide holds headings and paragraphs only, with no pictures, links or lists. If every guide is deleted, the six starting guides come back the next time the store API restarts; unpublish a guide to hide it and keep the text. Edits to guides are not written to the audit log. When the store API cannot be reached, the Journal pages cannot show the guides.
 
 ### Certificates and verification
-A customer types a lab report number and sees the stone's details. The answer comes from the certificate records, or from the product that carries that report number. Stone grading and certificate links also show on the product page.
+A customer types a lab report number and sees the details the shop holds for that report, under the heading "Report on record". Staff keep a register of certificates in the Admin: the laboratory, the report number, the date, the stone's details, the report itself as a PDF or a picture, and the product it belongs to. The answer comes from the register first, or, when no certificate is registered under the number, from the product that carries that report number. "Download PDF" gives the uploaded report when it is a PDF; otherwise it gives a one-page summary that says it is the shop's own record and not the laboratory's document. Stone grading and certificate links also show on the product page. A piece is described as certified only when it carries a certificate; for the rest the shop's line is "We can arrange any lab certification you need."
 
 | Row | Detail |
 |---|---|
 | Customer sees | `/verify-certificate` ([verify-certificate.ts](../../projects/storefront/src/app/pages/verify-certificate.ts)) |
-| Staff use | Certificate lab, report number and image on the Admin product form (`/products/edit/:id`) |
-| Runs on | [CertificateController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/CertificateController.java), [CertificateService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CertificateService.java) |
-| Needs before it works | A lab report number on the product. There is no separate screen to enter certificate records. |
+| Staff use | Admin `/certificates` ([certificate-list.component.ts](../../projects/admin/src/app/pages/certificates/certificate-list.component.ts)), menu entry "Certificates": search by report number, add, edit, delete, upload the report, link a product by its SKU. Certificate lab, report number and image also remain on the Admin product form (`/products/edit/:id`) |
+| Runs on | [CertificateController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/CertificateController.java), [AdminCertificateController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminCertificateController.java), [CertificateService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CertificateService.java) |
+| Needs before it works | A certificate in the register, or a lab report number on the product. The `products.write` permission for the staff who keep the register (`ADMIN`, `MANAGER`, `INVENTORY`). Photo storage (`R2_*`) for the report file. |
+
+Each change to the register is written to the audit log.
+
+Not finished: the report file goes through the same upload as product photos. Only the Admin screen checks that it is a PDF, JPEG, PNG or WebP of 10 MB or less; the server does not. A photo of a report is processed like a product photo, which can change how it looks, so a PDF is the better upload. The rule that no two report numbers differ only in capitals is kept by the software, not by the database. The verify page still calls the record a "Digital Asset" in the shop's "certificate archive", also when no certificate is registered and the answer came from a product.
 
 ### Stores and stock
 Stores are the shop's physical locations. Stock is held as one warehouse quantity per product (what web orders sell from, and counter sales unless a shop is chosen) plus a count per store. Numbered transfers move pieces between places; a stock take counts a location and corrects the figures when closed.
@@ -287,6 +295,8 @@ One service sends every customer message for orders, returns, repairs, old gold,
 | Runs on | [NotificationService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/notification/NotificationService.java), [AdminNotificationController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminNotificationController.java), [NotificationPreferenceController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/NotificationPreferenceController.java), [StockNotificationController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/StockNotificationController.java) |
 | Needs before it works | E-mail: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`. WhatsApp: `WHATSAPP_PROVIDER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, and templates approved in the WhatsApp Business account. SMS: `SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_ID`. |
 
+The "order delivered" e-mail no longer says that every piece comes with a certificate; it says "We can arrange any lab certification you need." The "return approved" e-mail asks the customer to send back "any certificate that came with it". The e-mail texts are stored in the shop's database when the API first starts; a stored text that still holds one of the two old sentences exactly is corrected at the next start, and a text that has been rewritten is left alone. The e-mail about a review decision (see Reviews) is sent directly, not through this service, and by e-mail only.
+
 Not finished: the newsletter box stores the address, but there is no screen to write or send a newsletter.
 
 ### Leads and social (growth)
@@ -302,7 +312,7 @@ Leads is a list of possible buyers with a stage from New to Won or Lost; staff s
 Not finished: WhatsApp status posts are copied and posted by hand.
 
 ### Product feeds and sitemap
-Feeds are live lists of published products that Google Merchant Center and the Meta catalogue (Instagram and Facebook shops, WhatsApp catalogue) fetch on their own. The sitemap lists the storefront's pages for search engines: the home page, the catalogue, the service pages (builder, custom design, gold rate, gift card, savings plan, old-gold exchange, repairs, appointments, stores), the journal and its six guides, and the published products. A product is in the feeds when it is published and has a price, photo, name and SKU, and is not marked as excluded.
+Feeds are live lists of published products that Google Merchant Center and the Meta catalogue (Instagram and Facebook shops, WhatsApp catalogue) fetch on their own. The sitemap lists the storefront's pages for search engines: the home page, the catalogue, the service pages (builder, custom design, gold rate, gift card, savings plan, old-gold exchange, repairs, appointments, stores), the journal and each published guide, and the published products. A product is in the feeds when it is published and has a price, photo, name and SKU, and is not marked as excluded.
 
 | Row | Detail |
 |---|---|
@@ -311,7 +321,7 @@ Feeds are live lists of published products that Google Merchant Center and the M
 | Runs on | [FeedController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/FeedController.java), [FeedService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/FeedService.java), [SitemapController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/SitemapController.java) |
 | Needs before it works | `FRONTEND_URL` (product links in the feeds and sitemap); a Merchant Center account and a Meta catalogue pointed at the feed addresses. |
 
-Not finished: the sitemap's list of journal guides is typed into the store API by hand and repeats the storefront's list; a guide added in one place and not the other is missing from the sitemap.
+The sitemap reads the journal guides from the same list staff edit in the Admin, so a guide enters the sitemap when it is published and leaves it when it is unpublished or deleted.
 
 ### Analytics
 Sales, margin, customers and stock figures for a chosen period, with a comparison to the period before: by category, item type, metal, purity, state and payment method, top products, slow and low stock, and a CSV export. Margin uses the cost price saved on each order line.
@@ -334,7 +344,7 @@ One screen holds the shop's contact details, tax rates, invoice details, currenc
 | Needs before it works | Nothing extra. Only `ADMIN` can save changes. |
 
 ### ERP link (web sales into the books)
-The store API sends every invoice (web order, counter sale, repair), refund, savings-plan instalment, gift card sale, early-closure refund of a savings plan and old-gold purchase to the ERP, and retries on a timer, up to 30 times, until the ERP accepts it. The ERP records a sale under the shop's own invoice number and refuses it if its own GST calculation differs. Money taken as cash goes to the ERP's cash ledger; every other payment goes to the settlement (bank) account. The refund of a counter sale, which staff hand back over the counter, leaves the same ledger the sale was banked in. What a customer pays with a gift card, old-gold credit or a savings plan is set off against credit already in the books, not banked again.
+The store API sends every invoice (web order, counter sale, repair), refund, savings-plan instalment, gift card sale, early-closure refund of a savings plan and old-gold purchase to the ERP, and retries on a timer, up to 30 times, until the ERP accepts it. The ERP records a sale under the shop's own invoice number and refuses it if its own GST calculation differs. Money taken as cash goes to the ERP's cash ledger; every other payment goes to the settlement (bank) account. The refund of a counter sale, which staff hand back over the counter, leaves the same ledger the sale was banked in. What a customer pays with a gift card, old-gold credit or a savings plan is set off against credit already in the books, not banked again. A gift card staff issue against money taken at the counter is sent like one bought online. A gift card the shop gave away is the exception: no money came in for it, so the ERP books what it pays as an expense, in the ledger "Gift Cards & Goodwill Given" (`DISC-001`), which it creates the first time one is spent.
 
 | Row | Detail |
 |---|---|
@@ -343,7 +353,7 @@ The store API sends every invoice (web order, counter sale, repair), refund, sav
 | Runs on | [ErpSyncService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ErpSyncService.java) on the shop side; [integrations.py](../../projects/erp-backend/app/api/v1/integrations.py) on the ERP side |
 | Needs before it works | `ERP_BASE_URL` and `ERP_API_KEY` on the store API; the same key as `ECOMMERCE_API_KEY` on the ERP; `ECOMMERCE_SETTLEMENT_ACCOUNT_CODE`; an active cash account in the ERP's chart of accounts for cash taken at the counter; an ERP material code on each product whose sale should reduce ERP stock. |
 
-Not finished: a gift card issued by staff leaves the part of the invoice it paid open in the ERP. A gift card that was spent, restored by a cancelled order and spent again by a different customer needs a transfer between the two customers entered by hand in the ERP.
+Not finished: a gift card that staff issued before the form asked how it was paid for still leaves the part of the invoice it paid open in the ERP. A gift card that was spent, restored by a cancelled order and spent again by a different customer needs a transfer between the two customers entered by hand in the ERP.
 
 ## 2. The ERP: books, stock and tax
 
@@ -530,7 +540,7 @@ Environment variables are set on the server and never written in this repository
 | SMS | `SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER_ID`, `SMS_TEMPLATE_ID`, `SMS_ENDPOINT` | store API, [HttpSmsProvider.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/notification/HttpSmsProvider.java) | SMS messages (e-mail still goes) |
 | WhatsApp messages | `WHATSAPP_PROVIDER`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_DEFAULT_LANGUAGE`; template names in Admin, Settings, Messaging | store API, [MetaWhatsAppProvider.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/notification/MetaWhatsAppProvider.java) | WhatsApp messages (e-mail still goes) |
 | WhatsApp enquiry number | Settings field `whatsappNumber`; fallback `WHATSAPP_NUMBER` | storefront, [whatsapp-enquiry.service.ts](../../projects/storefront/src/app/services/whatsapp-enquiry.service.ts) | WhatsApp buttons open no chat |
-| Photo and file storage (Cloudflare R2) | `R2_ACCESS_KEY`, `R2_SECRET_KEY`, `R2_ENDPOINT`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | store API, [S3StorageServiceImpl.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/S3StorageServiceImpl.java) | The API does not start; no product photos or repair and design pictures |
+| Photo and file storage (Cloudflare R2) | `R2_ACCESS_KEY`, `R2_SECRET_KEY`, `R2_ENDPOINT`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | store API, [S3StorageServiceImpl.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/S3StorageServiceImpl.java) | The API does not start; no product photos, repair and design pictures or certificate files |
 | Gold price feed | Settings on Admin, Metal rates: `metalRateProvider`, `metalRateDutyPct`, `metalRatePremiumPct`, `metalRateAutoLockHour`; `GOLDAPI_KEY` only for the `GOLDAPI_IO` provider | store API, [MetalRateService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/MetalRateService.java) | The default feed needs no key. When the feed cannot be reached the board shows indicative fallback figures and the automatic lock is skipped |
 | Meta social posting | `META_SOCIAL_ACCESS_TOKEN`, `META_INSTAGRAM_USER_ID`, `META_FACEBOOK_PAGE_ID`, `API_URL` | store API, [MetaSocialPublisher.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/social/MetaSocialPublisher.java) | Approved Instagram and Facebook posts wait in the queue |
 | Automation key | `AUTOMATION_API_KEY` (32 or more characters) | store API, [AutomationKeyFilter.java](../../projects/store-api/src/main/java/com/jewelry/backend/security/AutomationKeyFilter.java) | The three shop-side automated teams cannot sign in |

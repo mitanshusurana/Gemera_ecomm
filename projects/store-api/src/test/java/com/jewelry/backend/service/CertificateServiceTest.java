@@ -337,6 +337,16 @@ class CertificateServiceTest {
     }
 
     @Test
+    void aDraftProductsReportNumberIsNotAnswered() {
+        Product draft = productWithReport("IGI", "IGI-888");
+        draft.setPublished(false);
+        when(products.findByLabReportNumberNormalized("IGI-888")).thenReturn(List.of(draft));
+
+        assertThatThrownBy(() -> service.getCertificateDetail("IGI-888"))
+                .isInstanceOf(jakarta.persistence.EntityNotFoundException.class);
+    }
+
+    @Test
     void downloadStillAnswersForAProductReportNumber() {
         when(products.findByLabReportNumberNormalized("IGI-777"))
                 .thenReturn(List.of(productWithReport("IGI", "IGI-777")));

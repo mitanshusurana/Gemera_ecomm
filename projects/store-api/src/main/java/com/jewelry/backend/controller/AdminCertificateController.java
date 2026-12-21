@@ -35,7 +35,7 @@ public class AdminCertificateController {
     CertificateService certificateService;
 
     @GetMapping
-    @PreAuthorize("@access.has('products.write')")
+    @PreAuthorize("@access.has('products.write') and @access.currentRole() != 'AUTOMATION'")
     @Operation(summary = "List registered certificates, newest first; search matches part of the report number")
     public ResponseEntity<Page<CertificateDTO>> list(
             @RequestParam(required = false) String search,
@@ -45,28 +45,28 @@ public class AdminCertificateController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("@access.has('products.write')")
+    @PreAuthorize("@access.has('products.write') and @access.currentRole() != 'AUTOMATION'")
     @Operation(summary = "One registered certificate")
     public ResponseEntity<CertificateDTO> get(@PathVariable UUID id) {
         return ResponseEntity.ok(certificateService.get(id));
     }
 
     @PostMapping
-    @PreAuthorize("@access.has('products.write')")
+    @PreAuthorize("@access.has('products.write') and @access.currentRole() != 'AUTOMATION'")
     @Operation(summary = "Register a certificate (lab and report number required; 409 when the number is already registered)")
     public ResponseEntity<CertificateDTO> create(@RequestBody CertificateDTO request) {
         return ResponseEntity.status(201).body(certificateService.create(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@access.has('products.write')")
+    @PreAuthorize("@access.has('products.write') and @access.currentRole() != 'AUTOMATION'")
     @Operation(summary = "Update a certificate (replaces every editable field)")
     public ResponseEntity<CertificateDTO> update(@PathVariable UUID id, @RequestBody CertificateDTO request) {
         return ResponseEntity.ok(certificateService.update(id, request));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@access.has('products.write')")
+    @PreAuthorize("@access.has('products.write') and @access.currentRole() != 'AUTOMATION'")
     @Operation(summary = "Delete a certificate from the register")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         certificateService.delete(id);

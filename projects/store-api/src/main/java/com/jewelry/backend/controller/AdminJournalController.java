@@ -23,7 +23,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/admin/journal")
 @Tag(name = "Admin Journal", description = "Admin API for writing and publishing the Journal's buying guides")
-@PreAuthorize("@access.has('products.write')")
+@PreAuthorize("@access.has('products.write') and @access.currentRole() != 'AUTOMATION'")
 public class AdminJournalController {
 
     @Autowired

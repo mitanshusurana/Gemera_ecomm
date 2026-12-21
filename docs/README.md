@@ -32,7 +32,7 @@ Start here. Each document says who it is for.
 
 | Document | Covers |
 |---|---|
-| [Store database](database/store-db.md) | The 55 tables behind the storefront and admin, grouped by business area, with relationship diagrams |
+| [Store database](database/store-db.md) | The 56 tables behind the storefront and admin, grouped by business area, with relationship diagrams |
 | [ERP database](database/erp-db.md) | The 52 tables behind the books, with the rules the database itself enforces |
 | [Design review](database/review.md) | Whether there are too many tables: what was measured, what was removed, what was left and why |
 

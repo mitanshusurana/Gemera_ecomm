@@ -54,7 +54,9 @@ endpoint, permission, setting or feature, update the matching table under `docs/
 same pull request. The database documents are generated: after changing a JPA entity run
 `python scripts/docs/store_db.py`, after adding an ERP migration run `python scripts/docs/erp_db.py`, and commit the
 result. Customer-facing text never says a stone is certified unless that product carries a certificate; the house
-line is "We can arrange any lab certification you need."
+line is "We can arrange any lab certification you need." The same holds for e-mail templates and journal guides.
+Guides are general, conservative gemmology: no prices, no claims about this shop's stock, and astrological use
+described as tradition, never as a result.
 
 ## Git hygiene
 

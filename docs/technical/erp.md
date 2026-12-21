@@ -147,8 +147,8 @@ What each bridge endpoint in `integrations.py` writes. The store side of the sam
 
 | Endpoint | Posting |
 |---|---|
-| `POST /integrations/ecommerce/sales` | The sales invoice under the shop's number. With a `payment` block, a receipt. With `exchange_credit`, `advance_applied` or `gift_card_applied`, a zero-sum set-off journal on the customer that marks the invoice settled by that amount |
-| `POST /integrations/ecommerce/advances` | An on-account receipt (Dr bank or cash, Cr customer) with reference `ADV/<shop reference>`. Used for Treasure plan installments and for the sale of a gift card (`GC-<card code>`), whose customer is the card's buyer |
+| `POST /integrations/ecommerce/sales` | The sales invoice under the shop's number. With a `payment` block, a receipt. With `exchange_credit`, `advance_applied` or `gift_card_applied`, a zero-sum set-off journal on the customer that marks the invoice settled by that amount. With `gift_card_given`, an expense journal that settles the invoice by that amount |
+| `POST /integrations/ecommerce/advances` | An on-account receipt (Dr bank or cash, Cr customer) with reference `ADV/<shop reference>`. Used for Treasure plan installments and for the sale of a gift card (`GC-<card code>`), whose customer is the card's buyer, or for a card issued by shop staff the person it was made out to |
 | `POST /integrations/ecommerce/advance-refunds` | A payment (Dr customer, Cr bank or cash) with reference `ADVREF/<shop reference>`: a Treasure plan closed early. Answers `already_recorded` when the reference was posted before |
 | `POST /integrations/ecommerce/old-gold-purchases` | The reverse-charge purchase of a customer's old gold or silver |
 | `POST /integrations/ecommerce/credit-notes` | The credit note, and a refund payment (Dr customer, Cr bank or cash) for the part that went back to the customer in money (`refund_paid`): through the gateway, or over the counter for a counter sale, which names how in `refund_mode` |
@@ -165,8 +165,21 @@ What each bridge endpoint in `integrations.py` writes. The store side of the sam
   `<invoice no>/GCX/<card reference>` first moves the credit from the holder to the buyer. The set-off
   (reference `<invoice no>/GC/<card reference>`) is capped at what is still outstanding on the invoice. Both
   are skipped when their reference already exists, so a replayed sale posts nothing twice.
-- A card issued by staff arrives with no block, so that part of the invoice stays open until the accountant
-  settles it.
+- A card issued by shop staff against a counter payment arrives like a bought card: its sale as an advance
+  (mode `Cash`, `UPI`, `Card` or `Bank transfer`, so cash goes to the cash ledger) and its use as
+  `gift_card_applied`.
+- A card the shop gave away arrives as `gift_card_given` (`BridgeGiftCardGiven`: `amount` and `reference`).
+  Nothing was received for it, so `_write_off_gift_card()` neither banks it nor sets it off against a
+  credit. It posts a journal, Dr the expense ledger `DISC-001` "Gift Cards & Goodwill Given", Cr the
+  customer, with reference `<invoice no>/GCF/<card reference>`, and marks the invoice settled by that
+  amount. The amount is capped at what is still outstanding, GST on the sale is unchanged, and a reference
+  that already exists posts nothing, so a replayed sale is safe.
+- `_gift_cards_given_account_id()` creates `DISC-001` the first time it is needed, as an Expense account
+  with a debit balance in the Selling & Distribution group (`SELLING`), or in `EXPENSE` when the company has
+  no such group. With neither group the request answers 400 and no write-off is posted; the invoice is
+  already recorded by then, and a replay of the sale tries the write-off again.
+- A card staff issued before the shop's form asked how it was paid for arrives with no block, so that part
+  of the invoice stays open until the accountant settles it.
 
 ### Bill scans
 
@@ -255,7 +268,7 @@ file, and covers the clean-up: the 24-hour grace period, a file on a bill kept h
 another company's files left alone, a refused upload clearing nothing, a failed clean-up not failing the
 upload, and `purchase_invoices` being the only table with an `attachment_url` column.
 `test_ecommerce_bridge.py` and `test_company_settings_and_bank_accounts.py` cover the bridge's payload models
-(including `refund_mode` on a credit note) and its choice of money account.
+(including `refund_mode` on a credit note and `gift_card_given` on a sale) and its choice of money account.
 
 ## 4. Migrations
 
@@ -442,9 +455,16 @@ the request for other roles. To add a screen, add the `page.tsx` and one entry i
   that: a second column holding an attachment URL must be added to its `NOT EXISTS` check.
 - The refund payment of a counter sale is a ledger entry only. The bridge posts it from the cash or
   settlement ledger; the money itself is handed back by shop staff.
-- A gift card issued by shop staff reaches the bridge with no set-off block, so that part of the web invoice
-  stays open. A card that was spent, restored by a cancelled order and then spent by a different customer
-  needs a manual journal to move the credit between the two parties.
+- A gift card that shop staff issued before the shop's form asked how it was paid for reaches the bridge
+  with no block, so that part of the web invoice stays open. A card that was spent, restored by a cancelled
+  order and then spent by a different customer needs a manual journal to move the credit between the two
+  parties.
+- The ledger `DISC-001` is created by the bridge, not by a migration, so it is absent from a company's chart
+  of accounts until the first free gift card is spent. Its code and name are fixed in
+  `GIFT_CARDS_GIVEN_ACCOUNT`; a company that already uses `DISC-001` for something else gets these postings
+  on that account.
+- The gift card write-off is covered by a test of its payload model and of the account's type only; the
+  posting itself has not run against a database in the test suite.
 - `GSTIN_API_KEY` and `SUREPASS_TOKEN` are read with `os.environ` in `parties.py`, not through `Settings`,
   so they do not appear in `GET /settings/runtime`.
 - The Sidebar entry "Audit Trail" links to `/reports`; the reports page chooses its tab from component state,

@@ -108,9 +108,9 @@ import { CertificateDetail } from '../core/models';
                   <img *ngIf="result()?.imageUrl" [src]="result()?.imageUrl" alt="Certificate" class="w-full h-full object-cover">
                   <span *ngIf="!result()?.imageUrl" class="text-4xl">💎</span>
                 </div>
-                <p class="font-semibold text-[#1d1d1f] mb-1">Digital Asset</p>
+                <p class="font-semibold text-[#1d1d1f] mb-1">Report</p>
                 <p *ngIf="result()?.productName" class="text-xs text-[#1d1d1f] mb-1">{{ result()?.productName }}</p>
-                <p class="text-xs text-[#6e6e73] mb-4">Stored in our certificate archive</p>
+                <p class="text-xs text-[#6e6e73] mb-4">From our records</p>
                 <a
                   *ngIf="result()?.productId"
                   [routerLink]="['/products', result()?.productId]"

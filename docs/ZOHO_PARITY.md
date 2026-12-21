@@ -132,8 +132,9 @@ Zoho Books lists about 90. Those that matter here:
 Karigar job work (issue, receive, wastage), manufacturing orders and the production account, gemstone lots,
 memo/jangad, weight and purity on every line, reverse charge on old gold, bills from GSTR-2B rows, the storefront
 bridge that records web orders and counter sales under the shop's invoice number, banks counter cash in the cash
-ledger and takes the refund of a counter sale out of the same ledger, books gift card sales and savings-plan
-instalments as advances, and posts the refund of a savings plan closed early.
+ledger and takes the refund of a counter sale out of the same ledger, books gift card sales (online, or taken
+by staff at the counter) and savings-plan instalments as advances, books a gift card the shop gave away as an
+expense when it is spent, and posts the refund of a savings plan closed early.
 
 ## Batches
 
