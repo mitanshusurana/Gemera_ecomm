@@ -18,7 +18,7 @@ Conventions:
   each table, and `tests/test_check_constraint_vocabularies.py` keeps the code in step with them.
 - Every posting to `journal_lines` must balance; `tests/test_ledger_invariant.py` guards that.
 
-56 tables are described here, in 10 groups. "Since" is the migration that added a column after the
+52 tables are described here, in 10 groups. "Since" is the migration that added a column after the
 table was first created.
 
 | Group | Tables |
@@ -28,9 +28,9 @@ table was first created.
 | [Parties](#parties) | `parties` |
 | [Items and inventory](#items-and-inventory) | `materials`, `products`, `units_of_measure`, `stock_locations`, `stock_batches`, `stock_ledger_entries`, `bom_headers`, `bom_lines` |
 | [Sales](#sales) | `order_documents`, `order_document_lines`, `sales_invoices`, `sales_invoice_lines`, `credit_notes`, `approval_memos`, `approval_memo_lines`, `recurring_profiles` |
-| [Purchases and expenses](#purchases-and-expenses) | `purchase_invoices`, `purchase_invoice_lines`, `debit_notes`, `expenses`, `document_attachments` |
-| [Payments and banking](#payments-and-banking) | `payment_receipts`, `payment_allocations`, `bank_statement_lines`, `bank_rules`, `reconciliation_matches` |
-| [Job work and manufacturing](#job-work-and-manufacturing) | `job_work_orders`, `job_work_challans`, `job_work_challan_lines`, `job_work_receipts`, `job_work_receipt_lines`, `production_orders`, `production_consumption_entries`, `production_output_entries`, `production_wastage_entries` |
+| [Purchases and expenses](#purchases-and-expenses) | `purchase_invoices`, `purchase_invoice_lines`, `expenses`, `document_attachments` |
+| [Payments and banking](#payments-and-banking) | `bank_statement_lines`, `bank_rules`, `reconciliation_matches` |
+| [Job work and manufacturing](#job-work-and-manufacturing) | `job_work_challans`, `job_work_challan_lines`, `job_work_receipts`, `job_work_receipt_lines`, `production_orders`, `production_consumption_entries`, `production_output_entries`, `production_wastage_entries` |
 | [Tax and compliance](#tax-and-compliance) | `gst_output_tax_register`, `itc_register`, `rcm_liability_register`, `gstr2b_entries`, `einvoice_documents`, `einvoice_log`, `tds_tcs_register` |
 | [Audit and mail](#audit-and-mail) | `audit_log`, `email_log` |
 
@@ -1001,9 +1001,6 @@ erDiagram
     MATERIALS ||--o{ PURCHASE_INVOICE_LINES : material_id
     UNITS_OF_MEASURE ||--o{ PURCHASE_INVOICE_LINES : uom_id
     STOCK_LEDGER_ENTRIES ||--o{ PURCHASE_INVOICE_LINES : stock_entry_id
-    FISCAL_YEARS ||--o{ DEBIT_NOTES : fiscal_year_id
-    PURCHASE_INVOICES ||--o{ DEBIT_NOTES : original_invoice_id
-    PARTIES ||--o{ DEBIT_NOTES : party_id
     FISCAL_YEARS ||--o{ EXPENSES : fiscal_year_id
     ACCOUNTS ||--o{ EXPENSES : expense_account_id
     ACCOUNTS ||--o{ EXPENSES : paid_through_account_id
@@ -1100,31 +1097,6 @@ First created in migration 0001.
 | `stock_entry_id` | bigint | Link to `stock_ledger_entries` |
 | `making_charges` | numeric(18, 2) | Required. Default 0. Since 0002 |
 
-### `debit_notes`
-
-First created in migration 0001.
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid | Primary key. Default uuid_generate_v4(). Required |
-| `company_id` | uuid | Link to `companies`. Required |
-| `fiscal_year_id` | uuid | Link to `fiscal_years`. Required |
-| `dn_no` | varchar(30) | Required |
-| `dn_date` | date | Required |
-| `original_invoice_id` | uuid | Link to `purchase_invoices`. Required |
-| `party_id` | uuid | Link to `parties`. Required |
-| `reason` | text | Required |
-| `amount` | numeric(18, 2) | Required |
-| `gst_reversal` | numeric(14, 2) | Default 0. Required |
-| `status` | varchar(20) | Default 'Draft'. Required |
-| `journal_entry_id` | uuid |  |
-| `created_at` | timestamp with time zone | Default clock_timestamp(). Required |
-| `created_by` | uuid | Link to `users`. Required |
-
-Rules:
-
-- Unique together: `company_id`, `fiscal_year_id`, `dn_no`
-
 ### `expenses`
 
 First created in migration 0014.
@@ -1180,63 +1152,12 @@ Money received and paid, imported bank statements and their reconciliation.
 
 ```mermaid
 erDiagram
-    FISCAL_YEARS ||--o{ PAYMENT_RECEIPTS : fiscal_year_id
-    PARTIES ||--o{ PAYMENT_RECEIPTS : party_id
-    ACCOUNTS ||--o{ PAYMENT_RECEIPTS : bank_account_id
-    JOURNAL_ENTRIES ||--o{ PAYMENT_RECEIPTS : journal_entry_id
-    PAYMENT_RECEIPTS ||--o{ PAYMENT_ALLOCATIONS : payment_id
     JOURNAL_ENTRY_LINES ||--o{ BANK_STATEMENT_LINES : reconciled_entry_line_id
     ACCOUNTS ||--o{ BANK_RULES : account_id
     PARTIES ||--o{ BANK_RULES : party_id
     JOURNAL_ENTRY_LINES ||--o{ RECONCILIATION_MATCHES : book_entry_line_id
     ACCOUNTS ||--o{ RECONCILIATION_MATCHES : bank_account_id
 ```
-
-### `payment_receipts`
-
-First created in migration 0001.
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid | Primary key. Default uuid_generate_v4(). Required |
-| `company_id` | uuid | Link to `companies`. Required |
-| `fiscal_year_id` | uuid | Link to `fiscal_years`. Required |
-| `voucher_no` | varchar(30) | Required |
-| `voucher_date` | date | Required |
-| `voucher_type` | varchar(20) | Required |
-| `party_id` | uuid | Link to `parties`. Required |
-| `bank_account_id` | uuid | Link to `accounts`. Required |
-| `payment_mode` | varchar(20) | Required |
-| `cheque_no` | varchar(30) |  |
-| `cheque_date` | date |  |
-| `bank_ref_no` | varchar(50) |  |
-| `amount` | numeric(18, 2) | Required |
-| `tds_deducted` | numeric(14, 2) | Default 0. Required |
-| `narration` | text |  |
-| `is_reconciled` | boolean | Default FALSE. Required |
-| `reconciled_at` | timestamp with time zone |  |
-| `journal_entry_id` | bigint | Link to `journal_entries` |
-| `created_at` | timestamp with time zone | Default clock_timestamp(). Required |
-| `created_by` | uuid | Link to `users`. Required |
-
-Rules:
-
-- Unique together: `company_id`, `fiscal_year_id`, `voucher_no`
-- `chk_payment_mode`: `payment_mode IN ('Cash', 'Cheque', 'NEFT', 'RTGS', 'UPI', 'IMPS', 'DD', 'Online')`
-- `chk_voucher_type`: `voucher_type IN ('Receipt', 'Payment')`
-
-### `payment_allocations`
-
-First created in migration 0001.
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid | Primary key. Default uuid_generate_v4(). Required |
-| `payment_id` | uuid | Link to `payment_receipts`. Required |
-| `invoice_type` | varchar(20) | Required |
-| `invoice_id` | uuid | Required |
-| `allocated_amount` | numeric(18, 2) | Required |
-| `created_at` | timestamp with time zone | Default clock_timestamp(). Required |
 
 ### `bank_statement_lines`
 
@@ -1305,8 +1226,6 @@ Metal and stones sent to karigars, pieces received back, and production runs.
 
 ```mermaid
 erDiagram
-    PRODUCTION_ORDERS ||--o{ JOB_WORK_ORDERS : production_order_id
-    PARTIES ||--o{ JOB_WORK_ORDERS : artisan_id
     FISCAL_YEARS ||--o{ JOB_WORK_CHALLANS : fiscal_year_id
     PARTIES ||--o{ JOB_WORK_CHALLANS : job_worker_id
     SALES_INVOICES ||--o{ JOB_WORK_CHALLANS : deemed_supply_invoice_id
@@ -1337,37 +1256,6 @@ erDiagram
     MATERIALS ||--o{ PRODUCTION_WASTAGE_ENTRIES : material_id
     UNITS_OF_MEASURE ||--o{ PRODUCTION_WASTAGE_ENTRIES : uom_id
 ```
-
-### `job_work_orders`
-
-First created in migration 0001.
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | uuid | Primary key. Default uuid_generate_v4(). Required |
-| `company_id` | uuid | Link to `companies`. Required |
-| `production_order_id` | uuid | Link to `production_orders` |
-| `jw_order_no` | varchar(30) | Required |
-| `order_date` | date | Required |
-| `artisan_id` | uuid | Link to `parties`. Required |
-| `is_artisan_registered` | boolean | Default FALSE. Required |
-| `work_description` | text |  |
-| `material_issued_date` | date |  |
-| `material_received_date` | date |  |
-| `making_charges` | numeric(14, 2) |  |
-| `gst_on_making` | numeric(14, 2) |  |
-| `is_rcm` | boolean | Default FALSE. Required |
-| `rcm_liability` | numeric(14, 2) |  |
-| `status` | varchar(20) | Default 'Open'. Required |
-| `completed_at` | timestamp with time zone |  |
-| `delivery_challan_no` | varchar(30) |  |
-| `remarks` | text |  |
-| `created_at` | timestamp with time zone | Default clock_timestamp(). Required |
-| `created_by` | uuid | Link to `users`. Required |
-
-Rules:
-
-- Unique together: `company_id`, `jw_order_no`
 
 ### `job_work_challans`
 

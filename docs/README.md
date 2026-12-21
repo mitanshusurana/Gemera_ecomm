@@ -2,6 +2,8 @@
 
 Start here. Each document says who it is for.
 
+**[What is pending](PENDING.md)** is the one list of everything not done: the owner's tasks, what to check after the last release, what the software does not do yet, and proposals waiting for a decision.
+
 ## Business
 
 | Document | Read it to learn |
@@ -31,7 +33,8 @@ Start here. Each document says who it is for.
 | Document | Covers |
 |---|---|
 | [Store database](database/store-db.md) | The 55 tables behind the storefront and admin, grouped by business area, with relationship diagrams |
-| [ERP database](database/erp-db.md) | The 56 tables behind the books, with the rules the database itself enforces |
+| [ERP database](database/erp-db.md) | The 52 tables behind the books, with the rules the database itself enforces |
+| [Design review](database/review.md) | Whether there are too many tables: what was measured, what was removed, what was left and why |
 
 Both are generated from the code so they cannot drift from it:
 

@@ -34,11 +34,11 @@ DOMAINS = [
      ["order_documents", "order_document_lines", "sales_invoices", "sales_invoice_lines", "credit_notes",
       "approval_memos", "approval_memo_lines", "recurring_profiles"]),
     ("Purchases and expenses", "Supplier bills, debit notes and expenses.",
-     ["purchase_invoices", "purchase_invoice_lines", "debit_notes", "expenses", "document_attachments"]),
+     ["purchase_invoices", "purchase_invoice_lines", "expenses", "document_attachments"]),
     ("Payments and banking", "Money received and paid, imported bank statements and their reconciliation.",
-     ["payment_receipts", "payment_allocations", "bank_statement_lines", "bank_rules", "reconciliation_matches"]),
+     ["bank_statement_lines", "bank_rules", "reconciliation_matches"]),
     ("Job work and manufacturing", "Metal and stones sent to karigars, pieces received back, and production runs.",
-     ["job_work_orders", "job_work_challans", "job_work_challan_lines", "job_work_receipts", "job_work_receipt_lines",
+     ["job_work_challans", "job_work_challan_lines", "job_work_receipts", "job_work_receipt_lines",
       "production_orders", "production_consumption_entries", "production_output_entries",
       "production_wastage_entries"]),
     ("Tax and compliance", "GST registers, GSTR-2B matching, e-invoices, and TDS and TCS.",
@@ -117,7 +117,8 @@ def apply_constraint(table, c):
 def replay():
     tables, opaque = {}, 0
     for path in sorted(SQL_DIR.glob("*.sql")):
-        for raw in pglast.parse_sql(path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for raw in pglast.parse_sql(text):
             st = raw.stmt
             kind = type(st).__name__
             if kind == "CreateStmt":
@@ -178,6 +179,13 @@ def replay():
                         col["comment"] = st.comment or ""
             elif kind == "DoStmt":
                 opaque += 1
+        # A DO block that drops a table when it is empty (0020) still removes it
+        # from the design: the drop is written as EXECUTE 'DROP TABLE caratloop.x'.
+        dropped = re.findall(r"EXECUTE\s+'DROP TABLE (?:IF EXISTS )?caratloop\.(\w+)'", text)
+        for name in dropped:
+            tables.pop(name, None)
+        if dropped:
+            opaque -= 1
     return tables, opaque
 
 
