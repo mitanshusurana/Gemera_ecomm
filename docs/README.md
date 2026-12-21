@@ -2,7 +2,7 @@
 
 Start here. Each document says who it is for.
 
-**[What is pending](PENDING.md)** is the one list of everything not done: the owner's tasks, what to check after the last release, what the software does not do yet, and proposals waiting for a decision.
+**[What is pending](PENDING.md)** is the one list of everything not done: the owner's tasks, what to check after the last release, what the software does not do yet, proposals waiting for a decision, and what each open item needs before work on it can start.
 
 ## Business
 

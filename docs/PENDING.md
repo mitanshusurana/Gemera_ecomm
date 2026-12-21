@@ -1,9 +1,12 @@
 # What is pending
 
-One list of everything that is not done, as of 21 December 2026. It has four parts: what only the owner can do,
-what to check after the last release, what the software still does not do, and proposals waiting for a decision.
-The detail behind each line is in the document linked beside it. When an item is finished, remove it here and
-from that document in the same pull request.
+One list of everything that is not done, as of 21 December 2026. It has five parts: what only the owner can do,
+what to check after the last release, what the software still does not do, proposals waiting for a decision,
+and what each open item needs before work on it can start. The detail behind each line is in the document
+linked beside it. When an item is finished, remove it here and from that document in the same pull request.
+
+Nothing in sections 3 to 5 is being worked on. The owner and the developer agreed on 21 December 2026 to take
+these up later; section 5 is the place to start when they do.
 
 ## 1. For the owner
 
@@ -20,6 +23,8 @@ These need a person with the business's accounts, money or stock. No code is wai
 | Set `BACKUP_PASSPHRASE` on both servers | Off-site backups stay switched off without it ([deploy/README.md](../deploy/README.md)) |
 | Rotate the automation key together with the developer | It is due for a change, and the server and the scheduled agents must switch at the same moment |
 | Check the trust badges on the home page ("100% BIS Hallmarked", "Insured Delivery") and the founding year on the About page | They are claims only the owner can confirm; edit them in Admin, Settings |
+| Add the shops in Admin, Stores | The store list is empty. Until a shop exists, the store locator shows nothing, appointments have no store to book, and a counter sale cannot be taken from a shop's own stock |
+| Decide the questions in section 4 | Two are waiting only for a yes or no |
 
 ## 2. To check after the last release
 
@@ -79,3 +84,26 @@ are listed at the end of each file under [technical/](technical/).
 | Record certificates, or remove the certificate lookup | A product decision: are certificates issued often enough to keep a register? | [database/review.md](database/review.md), section 4.4 |
 | Slim the `products` table | Wait until idols, strands or sets are actually listed | [database/review.md](database/review.md), section 4.1 |
 | Fold the store and the ERP into one backend | A long rewrite; not recommended before there are sales | [BACKEND_CONSOLIDATION.md](BACKEND_CONSOLIDATION.md) |
+
+## 5. What each open item needs before work can start
+
+For the day these are taken up. "Size" is the developer's rough estimate: small is a day or less, medium is a few
+days, large is a week or more. Items are in the order the developer would take them.
+
+| Item | Needs from the owner first | Size |
+|---|---|---|
+| Compare the production store schema with the code | A yes to reading table and column names (no data) on the server | Small |
+| Certificates: a screen to record them, or remove the lookup | The decision | Small |
+| Courier connection: tracking numbers, pincode check, delivery dates | Which courier or aggregator the shop uses, and an account with API access | Medium |
+| Turn a design enquiry into a quote or an order from its screen | Nothing | Medium |
+| Raise the workshop job in the ERP from a made-to-order order | How the shop wants it to work: who the karigar is chosen by, and when the metal is issued | Medium |
+| Record how a staff-issued gift card was paid (cash, UPI, or given free) so the ERP can close the invoice it later pays | The rule for a card given free: discount or marketing expense | Small |
+| Tell the customer when a review is approved or rejected | The wording of the two messages | Small |
+| Show a shop's own stock in the counter-sale search | Nothing | Small |
+| Send newsletters to the addresses the storefront collects | What to send and how often; confirmation that the addresses were collected with consent to be mailed | Medium |
+| Edit journal guides in the Admin instead of in code | Nothing | Medium |
+| Pay back a closed savings plan through the payment gateway | Razorpay KYC done, and a decision on whether refunds go to the original payment or to a bank account | Medium |
+| Send Admin stock transfers and stock takes to the ERP | A decision on which system is the master for stock by location | Large |
+| E-invoice and e-way bill | An account with an e-invoice provider (GSP) and its credentials | Medium |
+| Slim the `products` table | Idols, strands or sets actually listed, so real usage decides which fields stay | Medium |
+| Fold the store and the ERP into one backend | Sales that justify a rewrite of months | Large |
