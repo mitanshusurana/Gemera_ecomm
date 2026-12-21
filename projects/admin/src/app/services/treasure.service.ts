@@ -30,6 +30,22 @@ export interface TreasureAccount {
   userId: string | null;
   customerName: string | null;
   customerEmail: string | null;
+  /** Early closure: what the shop paid back, as staff recorded it. */
+  closedAt?: string | null;
+  settlementAmount?: number | null;
+  settlementMode?: string | null;
+  settlementReference?: string | null;
+  settlementNote?: string | null;
+  /** The most that can be recorded as paid back: paid in, less what was spent. */
+  refundableAmount?: number | null;
+}
+
+/** What the shop paid back when it closed a plan; the transfer itself is made outside the software. */
+export interface TreasureCloseRequest {
+  refundAmount?: number | null;
+  refundMode?: 'BANK_TRANSFER' | 'UPI' | 'CASH' | null;
+  refundReference?: string | null;
+  note?: string | null;
 }
 
 @Injectable({
@@ -53,7 +69,7 @@ export class TreasureService {
     return this.http.post<TreasureAccount>(`${this.apiUrl}/accounts/${encodeURIComponent(id)}/skip`, {});
   }
 
-  closePlan(id: string): Observable<TreasureAccount> {
-    return this.http.post<TreasureAccount>(`${this.apiUrl}/accounts/${encodeURIComponent(id)}/close`, {});
+  closePlan(id: string, settlement: TreasureCloseRequest = {}): Observable<TreasureAccount> {
+    return this.http.post<TreasureAccount>(`${this.apiUrl}/accounts/${encodeURIComponent(id)}/close`, settlement);
   }
 }

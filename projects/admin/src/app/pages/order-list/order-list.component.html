@@ -41,7 +41,14 @@
             </thead>
             <tbody class="divide-y divide-gray-200 bg-surface">
               <tr *ngFor="let order of orders">
-                <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-ink sm:pl-6">{{ order.orderNumber || (order.id | slice:0:8) }}</td>
+                <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-ink sm:pl-6">
+                  {{ order.orderNumber || (order.id | slice:0:8) }}
+                  <span *ngIf="order['channel'] === 'COUNTER'" class="ml-1 inline-flex rounded-full bg-gray-100 px-2 text-[11px] font-medium text-gray-700">Counter</span>
+                  <!-- A made-to-order piece still with the workshop: shown until the order ships. -->
+                  <div *ngIf="order['dispatchBy'] && (order.status === 'PAID' || order.status === 'PROCESSING')" class="mt-1">
+                    <span class="inline-flex rounded-full bg-amber-100 px-2 text-[11px] font-semibold text-amber-900">To make &middot; due {{ order['dispatchBy'] | date:'d MMM' }}</span>
+                  </div>
+                </td>
                 <td class="whitespace-nowrap px-3 py-4 text-sm text-ink">
                   <div>{{ customerOf(order) }}</div>
                   <div *ngIf="order.customerEmail" class="text-xs text-ink/60">{{ order.customerEmail }}</div>

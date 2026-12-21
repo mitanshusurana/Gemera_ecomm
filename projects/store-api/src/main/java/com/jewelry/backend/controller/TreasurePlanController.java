@@ -145,7 +145,9 @@ public class TreasurePlanController {
     @PostMapping("/accounts/{id}/close")
     @Operation(summary = "Close Plan (Admin)")
     @PreAuthorize("@access.has('treasure.write')")
-    public ResponseEntity<TreasureChestAccountDTO> closePlan(@PathVariable UUID id) {
-        return ResponseEntity.ok(dto(treasurePlanService.closePlan(id)));
+    public ResponseEntity<TreasureChestAccountDTO> closePlan(
+            @PathVariable UUID id,
+            @RequestBody(required = false) com.jewelry.backend.dto.TreasureCloseRequest body) {
+        return ResponseEntity.ok(dto(treasurePlanService.closePlan(id, body)));
     }
 }

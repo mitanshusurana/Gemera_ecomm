@@ -32,7 +32,7 @@ projects/storefront/
       interceptors/       auth.interceptor.ts, error.interceptor.ts
       guards/             auth.guard.ts
       pipes/              currency-convert.pipe.ts
-      core/               models, DTOs, constants, global error handler
+      core/               models, DTOs, constants, global error handler, journal-articles.ts (the buying guides)
 ```
 
 The Angular project name is `storefront` in [angular.json](../../angular.json). The build output is
@@ -43,7 +43,7 @@ Components under `components/`:
 
 | File | Role |
 |---|---|
-| `header.ts`, `footer.ts` | Fixed two-tier header (96px) and the footer; the footer reads company details from settings |
+| `header.ts`, `footer.ts` | Fixed two-tier header (96px) and the footer; the footer reads company details from settings and links to the journal |
 | `gold-rate-ticker.ts` | Today's metal rate strip |
 | `quick-view-modal.ts`, `size-guide-modal.ts`, `virtual-try-on.ts` | Product overlays; the try-on uses the device camera |
 | `appointment-slot-picker.ts` | Slot grid shared by the appointments page and the account panel |
@@ -63,9 +63,9 @@ Source: [app.routes.ts](../../projects/storefront/src/app/app.routes.ts). Every 
 | `/forgot-password` | `forgot-password.ts` | Request a password reset e-mail |  |
 | `/reset-password` | `reset-password.ts` | Set a new password from the e-mailed token |  |
 | `/products` | `products.ts` | Catalogue listing with filters, search, compare and wishlist actions |  |
-| `/products/:id` | `product-detail.ts` | Product detail: gallery, price, reviews, appointment and WhatsApp enquiry, back-in-stock request |  |
+| `/products/:id` | `product-detail.ts` | Product detail: gallery, price, approved reviews and the review form, appointment and WhatsApp enquiry, back-in-stock request |  |
 | `/p/:sku` | `sku-redirect.ts` | Target of the QR code on printed labels; looks the SKU up and redirects to `/products/:id` |  |
-| `/builder` | `builder.ts` | Jewellery builder ("Bespoke Jewelry Studio") with option lists from `BuilderService` |  |
+| `/builder` | `builder.ts` | Jewellery builder in four steps (type, stone from stock, design choices, review); ends in a quote request or a WhatsApp chat, not in the cart |  |
 | `/compare` | `compare.ts` | Side-by-side comparison of products in the compare list |  |
 | `/cart` | `cart.ts` | Shopping bag |  |
 | `/checkout` | `checkout.ts` | Address, payment (Razorpay or cash on delivery), coupons, gift card, loyalty points, Treasure plan |  |
@@ -90,14 +90,15 @@ Source: [app.routes.ts](../../projects/storefront/src/app/app.routes.ts). Every 
 | `/shipping` | (redirect) | Redirects to `/returns` |  |
 | `/cancellation` | (redirect) | Redirects to `/returns` |  |
 | `/terms` | `terms.ts` | Terms and conditions |  |
-| `/journal` | `journal.ts` | Journal page with static articles |  |
+| `/journal` | `journal.ts` | Journal: the list of buying guides |  |
+| `/journal/:slug` | `journal-article.ts` | One buying guide; an unknown slug shows "not found" and answers 404 when rendered on the server |  |
 | `/custom-design` | `custom-design.ts` | Custom design inquiry form |  |
 | `/repairs` | `repairs.ts` | Repair and service catalogue with the request form |  |
 | `/repairs/track` | `repair-track.ts` | Track a repair job by number and phone; approve the estimate and pay |  |
 | `/repairs/track/:jobNumber` | `repair-track.ts` | Same page with the job number in the URL |  |
 | `/**` | (redirect) | Any unknown path redirects to home |  |
 
-38 route entries: 35 pages, 3 redirects (including the wildcard), 3 guarded.
+39 route entries: 36 pages, 3 redirects (including the wildcard), 3 guarded.
 
 `authGuard` ([auth.guard.ts](../../projects/storefront/src/app/guards/auth.guard.ts)) checks
 `AuthService.isAuthenticated()` and otherwise redirects to `/login?returnUrl=<url>`. Only three routes use
@@ -121,7 +122,7 @@ read `environment.apiUrl` directly. The access rule for each path is in the endp
 | `email-notification.service.ts` | `POST /email/subscribe` |
 | `exchange.service.ts` | `GET /exchange/quote`, `POST /exchange/requests`, `GET /exchange/requests/mine`, `POST /exchange/requests/{id}/cancel`, `GET /exchange/requests/track/{requestNumber}` |
 | `gift-card.service.ts` | `POST /gift-cards/purchase`, `POST /gift-cards/{giftCardId}/confirm`, `GET /gift-cards/{code}/balance` |
-| `inquiry.service.ts` | `POST /inquiries` |
+| `inquiry.service.ts` | `POST /inquiries` (the custom-design form and the builder's quote request) |
 | `loyalty.service.ts` | `GET /loyalty/me` |
 | `metal-rate.service.ts` | `GET /metal-prices/today`, `GET /metal-prices/history` |
 | `notification-preference.service.ts` | `GET /users/me/notification-preferences`, `PUT /users/me/notification-preferences` |
@@ -147,19 +148,36 @@ Services with no HTTP calls of their own:
 | Service | Role |
 |---|---|
 | `api-config.service.ts` | Holds `environment.apiUrl` and builds endpoint URLs |
-| `builder.service.ts` | Static option lists for the jewellery builder page |
+| `builder.service.ts` | The jewellery builder's selections (type, stone, style, metal, size, engraving, current step) and its static option lists. Styles, metals and sizes carry no price |
 | `category-label.service.ts` | Maps category system names to display names, using `ProductService.getCategories()` |
 | `compare.service.ts` | In-memory compare list |
 | `history.service.ts` | Recently viewed products in `localStorage` (browser only) |
 | `razorpay-checkout.service.ts` | Loads the Razorpay checkout script and opens the payment modal |
 | `seo.service.ts` | Title, meta, Open Graph and JSON-LD tags; clears page-scoped tags on navigation |
 | `toast.service.ts` | Toast queue |
-| `whatsapp-enquiry.service.ts` | Builds `wa.me` links with the current product or order as context |
+| `whatsapp-enquiry.service.ts` | Builds `wa.me` links with the current product or order as context; a product context can carry extra `notes` lines, which the builder uses for the design choices |
 
 `cart.service.ts` keeps a guest cart in `localStorage` (key `guest_cart`) and only calls the API for a
 signed-in customer. `currency.service.ts` converts displayed prices with the `usdRate`, `eurRate` and
 `gbpRate` settings; it makes one third-party call to guess the visitor's currency, and only after cookie
 consent.
+
+The builder ([builder.ts](../../projects/storefront/src/app/pages/builder.ts)) finds its stones in the
+browser. The API has no item-type filter, so the page reads the published catalogue with
+`ProductService.getProducts` (newest first, pages of 100, at most 10 pages) and the category tree with
+`getCategories()`. It keeps the products whose category has the item type `LOOSE_GEMSTONE` and that are not
+sold out. "Request a quote for this design" is one `POST /inquiries`. Its `concept` text is composed to fit
+the 255 characters of the `custom_inquiries.concept` column: the choices, then the stone's name (shortened
+when needed), SKU and product URL. "Ask on WhatsApp" builds a `wa.me` link with the same choices. Nothing is
+added to the cart.
+
+The journal has no API. [journal-articles.ts](../../projects/storefront/src/app/core/journal-articles.ts)
+holds the six guides as typed data. `journal.ts` lists them and `journal-article.ts` renders one by slug,
+with `Article` and breadcrumb JSON-LD.
+
+`review.service.ts` posts a review and reads a product's reviews. The API returns approved reviews only and
+stores a new review as pending, so `product-detail.ts` does not add a submitted review to the list; it tells
+the customer the review will appear once it has been approved.
 
 ## 4. Interceptors and guards
 
@@ -194,6 +212,9 @@ Session state: `AuthService` stores the access token under `authToken` and the r
   means the shell was served.
 - [app.routes.server.ts](../../projects/storefront/src/app/app.routes.server.ts) renders every route on the
   server (`RenderMode.Server`); nothing is prerendered at build time.
+- A page can set the HTTP status of its server render through Angular's `RESPONSE_INIT` token.
+  [journal-article.ts](../../projects/storefront/src/app/pages/journal-article.ts) does: an unknown slug
+  answers 404. In the browser the token is absent and the page only shows its "not found" text.
 - Code that touches `window`, `document` or `localStorage` must check the platform first
   (`isPlatformBrowser` or a `typeof` test). `AuthService`, `HistoryService`, `RazorpayCheckoutService` and
   `WhatsappEnquiryService` show the pattern.
@@ -268,9 +289,19 @@ These come from [AGENTS.md](../../AGENTS.md); that file is the authority.
 
 - [chat-widget.ts](../../projects/storefront/src/app/components/chat-widget.ts) has no backend. It answers
   from canned options and a fixed reply after a timer.
-- [journal.ts](../../projects/storefront/src/app/pages/journal.ts) and
-  [builder.service.ts](../../projects/storefront/src/app/services/builder.service.ts) use content written in
-  the source file, not data from the API.
+- The journal guides ([journal-articles.ts](../../projects/storefront/src/app/core/journal-articles.ts)) and
+  the builder's option lists
+  ([builder.service.ts](../../projects/storefront/src/app/services/builder.service.ts)) are written in the
+  source, not read from the API. A new guide needs a release.
+- The sitemap is built by the store API, which repeats the journal slugs by hand
+  (`SitemapController.java`). A guide added to `journal-articles.ts` must be added there too.
+- The builder reads at most 1,000 products (10 pages of 100, newest first) to find loose stones. A stone
+  older than that is not offered.
+- `custom_inquiries.concept` is a `varchar(255)`. The builder composes its text to fit, but the free-text
+  field on [custom-design.ts](../../projects/storefront/src/app/pages/custom-design.ts) has no length limit,
+  so a longer description is refused by the API.
+- A customer whose review was rejected sees "You have already reviewed this product" on a second try; the
+  form does not say the first review was rejected.
 - [seo.service.ts](../../projects/storefront/src/app/services/seo.service.ts) builds canonical links, Open Graph
   URLs and structured data from the address the shop is served from (the browser's origin, or the request's
   origin during SSR). It also honours a `site.baseUrl` setting, but `GET /api/v1/settings` does not return that

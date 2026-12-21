@@ -421,7 +421,11 @@ def test_the_seller_state_comes_from_the_company_row_not_the_setting(module):
 def test_the_bridge_settles_into_the_default_bank_when_the_setting_names_none():
     src = io.open(ROOT / "app" / "api" / "v1" / "integrations.py", encoding="utf-8").read()
     assert "_account_id(db, company_id, settings.ECOMMERCE_SETTLEMENT_ACCOUNT_CODE)" not in src
-    assert src.count("await _settlement_account_id(db, company_id)") == 3
+    # Receipts, advances and advance refunds pick the ledger by payment mode
+    # (cash to the cash ledger); that helper and the credit-note refund both
+    # end at the settlement account, which falls back to the default bank.
+    assert src.count("await _money_account_id(db, company_id, ") == 3
+    assert src.count("await _settlement_account_id(db, company_id)") == 2
     assert "default_bank_account_id(db, company_id)" in src
 
 

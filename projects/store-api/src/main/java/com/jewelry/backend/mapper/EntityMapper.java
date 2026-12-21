@@ -605,6 +605,9 @@ public class EntityMapper {
         dto.setPaymentMethod(order.getPaymentMethod());
         dto.setShippingMethod(order.getShippingMethod());
         dto.setRazorpayOrderId(order.getRazorpayOrderId());
+        dto.setChannel(order.getChannel());
+        dto.setPaymentReference(order.getPaymentReference());
+        dto.setDispatchBy(order.getDispatchBy());
 
         if (order.getItems() != null) {
             dto.setItems(order.getItems().stream().map(this::toOrderItemDTO).collect(Collectors.toList()));
@@ -700,6 +703,7 @@ public class EntityMapper {
                 : (item.getProduct() == null ? null : item.getProduct().getName()));
         dto.setQuantity(item.getQuantity());
         dto.setPrice(item.getPrice());
+        dto.setMakingDays(item.getMakingDays() != null && item.getMakingDays() > 0 ? item.getMakingDays() : null);
 
         // OrderItem also has embedded options.
         // Need to check OrderItem entity again if it has same structure.
@@ -825,6 +829,11 @@ public class EntityMapper {
         dto.setNextDueDate(account.getNextDueDate());
         dto.setBonusAmount(com.jewelry.backend.service.TreasurePlanService.bonusAmount(account));
         dto.setMaturityAmount(com.jewelry.backend.service.TreasurePlanService.maturityAmount(account));
+        dto.setClosedAt(account.getClosedAt());
+        dto.setSettlementAmount(account.getSettlementAmount());
+        dto.setSettlementMode(account.getSettlementMode());
+        dto.setSettlementReference(account.getSettlementReference());
+        dto.setSettlementNote(account.getSettlementNote());
         return dto;
     }
 

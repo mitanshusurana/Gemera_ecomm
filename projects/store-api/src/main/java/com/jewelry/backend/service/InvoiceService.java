@@ -633,6 +633,12 @@ public class InvoiceService {
             parts.add("Treasure plan " + IndianMoney.rs(order.getTreasureAmount()));
         }
         if (parts.isEmpty()) {
+            // A sale paid at the counter says how: "Cash Rs 4,010" or "UPI 4123... Rs 4,010".
+            String counterMode = ErpSyncService.counterPaymentMode(order.getPaymentMethod());
+            if (counterMode != null) {
+                String reference = notBlank(order.getPaymentReference()) ? " " + order.getPaymentReference().trim() : "";
+                return counterMode + reference + " " + IndianMoney.rs(order.getTotal());
+            }
             return isCashOnDelivery(order) ? "Cash on delivery" : "Paid " + IndianMoney.rs(order.getTotal());
         }
         return String.join("; ", parts);

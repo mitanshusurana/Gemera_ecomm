@@ -69,6 +69,10 @@
         <span class="material-symbols-outlined text-xl">shopping_bag</span>
         Orders
       </a>
+      <a *ngIf="can('orders.write')" routerLink="/orders/counter" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: true}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
+        <span class="material-symbols-outlined text-xl">point_of_sale</span>
+        Counter sale
+      </a>
       <a *ngIf="can('orders.write')" routerLink="/returns" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
         <span class="material-symbols-outlined text-xl">assignment_return</span>
         Returns
@@ -88,6 +92,10 @@
       <a *ngIf="can('inquiries.write')" routerLink="/inquiries" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
         <span class="material-symbols-outlined text-xl">draw</span>
         Inquiries
+      </a>
+      <a *ngIf="can('reviews.write')" routerLink="/reviews" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
+        <span class="material-symbols-outlined text-xl">rate_review</span>
+        Reviews
       </a>
       <a *ngIf="can('leads.read')" routerLink="/leads" routerLinkActive="!text-amber-400 !bg-slate-700/60" [routerLinkActiveOptions]="{exact: false}" class="flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700 transition-colors text-sm font-medium">
         <span class="material-symbols-outlined text-xl">person_search</span>

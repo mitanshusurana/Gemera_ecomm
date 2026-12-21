@@ -55,6 +55,7 @@ How a request is handled:
 | `costing.py`, `stock.py` | Weighted-average cost of stock; availability checks before an outward movement |
 | `money.py`, `pagination.py`, `terms.py`, `aging.py` | Decimal helpers, list paging, payment terms and due dates, age buckets |
 | `company.py`, `bank_accounts.py` | Company master and bank/cash account rules |
+| `attachments.py` | Rules for stored bill scans, without the database: the 5 MB limit, the type check on the file's leading bytes, file-name clean-up, the download header, and which `attachment_url` values count as a stored scan |
 | `mailer.py` | SMTP sending for documents and reminders |
 | `runtime_config.py` | The non-secret view of the configuration shown on the Settings page |
 
@@ -101,9 +102,9 @@ any prefix set on the `APIRouter` inside the module. "Endpoints" counts the rout
 | [vouchers.py](../../projects/erp-backend/app/api/v1/vouchers.py) | `router` | `/api/v1/vouchers` | 10 | Receipt, payment, contra, journal, credit note and debit note vouchers; open invoices; voucher list and detail |
 | [banking.py](../../projects/erp-backend/app/api/v1/banking.py) | `router` | `/api/v1/banking` | 8 | Bank accounts, statement import, reconciliation matching, suggestions, BRS report, booking a statement line |
 | [books.py](../../projects/erp-backend/app/api/v1/books.py) | `router` | `/api/v1/books` | 3 | Day book, cash book, bank book |
-| [purchases.py](../../projects/erp-backend/app/api/v1/purchases.py) | `router` | `/api/v1/purchases` | 4 | Purchase invoices: create, list, read, amend |
+| [purchases.py](../../projects/erp-backend/app/api/v1/purchases.py) | `router` | `/api/v1/purchases` | 4 | Purchase invoices: create, list, read, amend. `attachment_url` keeps only the URL of a stored scan |
 | [job_work.py](../../projects/erp-backend/app/api/v1/job_work.py) | `router` | `/api/v1/job-work` | 9 | Job work challans, receipts, deemed supply, karigar statement, overdue list, ITC-04 |
-| [integrations.py](../../projects/erp-backend/app/api/v1/integrations.py) | `router` | `/api/v1/integrations` | 4 | The e-commerce bridge: sales, credit notes, old gold purchases, advances |
+| [integrations.py](../../projects/erp-backend/app/api/v1/integrations.py) | `router` | `/api/v1/integrations` | 5 | The e-commerce bridge: sales, credit notes, old gold purchases, advances, advance refunds |
 | [approval_memos.py](../../projects/erp-backend/app/api/v1/approval_memos.py) | `router` | `/api/v1/approval-memos` | 7 | Approval memos (jangad): create, list, aging, return, convert to invoice, cancel |
 | [einvoice.py](../../projects/erp-backend/app/api/v1/einvoice.py) | `router` | `/api/v1/gst` | 8 | e-invoice (IRN) for invoices and credit notes; e-way bill; generate and cancel |
 | [users.py](../../projects/erp-backend/app/api/v1/users.py) | `router` | `/api/v1/users` | 4 | User accounts: list, create, amend, reset password |
@@ -121,8 +122,9 @@ any prefix set on the `APIRouter` inside the module. "Endpoints" counts the rout
 | [recurring.py](../../projects/erp-backend/app/api/v1/recurring.py) | `router` | `/api/v1/recurring` | 5 | Recurring profiles: list, create, pause or resume, advance, run due now |
 | [mail.py](../../projects/erp-backend/app/api/v1/mail.py) | `router` | `/api/v1/mail` | 7 | E-mail an invoice, order or statement; overdue reminders; mail log and status |
 | [controls.py](../../projects/erp-backend/app/api/v1/controls.py) | `router` | `/api/v1/controls` | 8 | Lock date, budgets and bank rules |
+| [attachments.py](../../projects/erp-backend/app/api/v1/attachments.py) | `router` | `/api/v1` (no prefix; the paths start with `/attachments`) | 2 | Stored bill scans: upload and download |
 
-32 `include_router` calls, 31 modules, 184 endpoints.
+33 `include_router` calls, 32 modules, 187 endpoints.
 
 `GET /health` is defined in [main.py](../../projects/erp-backend/app/main.py), outside `/api/v1`.
 
@@ -135,6 +137,54 @@ Authorisation on these routers:
   reversing, opening balances, users and company settings, `CAN_READ_FULL_AUDIT` for the full audit trail.
 - `integrations` uses the shared key in `X-Api-Key` instead of a user. Its postings are recorded under a
   service user created on first use.
+- `attachments`: the upload needs `CAN_POST`; the download is open to any signed-in user of the company that
+  uploaded the file.
+
+### Bridge postings
+
+What each bridge endpoint in `integrations.py` writes. The store side of the same flow is in
+[architecture.md](architecture.md), section 4.
+
+| Endpoint | Posting |
+|---|---|
+| `POST /integrations/ecommerce/sales` | The sales invoice under the shop's number. With a `payment` block, a receipt. With `exchange_credit`, `advance_applied` or `gift_card_applied`, a zero-sum set-off journal on the customer that marks the invoice settled by that amount |
+| `POST /integrations/ecommerce/advances` | An on-account receipt (Dr bank or cash, Cr customer) with reference `ADV/<shop reference>`. Used for Treasure plan installments and for the sale of a gift card (`GC-<card code>`), whose customer is the card's buyer |
+| `POST /integrations/ecommerce/advance-refunds` | A payment (Dr customer, Cr bank or cash) with reference `ADVREF/<shop reference>`: a Treasure plan closed early. Answers `already_recorded` when the reference was posted before |
+| `POST /integrations/ecommerce/old-gold-purchases` | The reverse-charge purchase of a customer's old gold or silver |
+| `POST /integrations/ecommerce/credit-notes` | The credit note, and a refund payment for the part that went back through the gateway (`refund_paid`) |
+
+- Money side: `is_cash_mode()` is true only for the mode `Cash`. `_money_account_id()` then returns the
+  company's cash ledger (the first active account of type Cash by code). Every other mode, and cash when the
+  company has no cash ledger, uses the settlement account: `ECOMMERCE_SETTLEMENT_ACCOUNT_CODE`, else the
+  default bank account. Receipts, advances and advance refunds follow this rule. The refund payment of a
+  credit note always uses the settlement account.
+- Gift cards: `_apply_gift_card()` settles the part of a sale paid with a bought card or with return store
+  credit. When the payload names a `holder` who is not the buyer of the sale, a journal with reference
+  `<invoice no>/GCX/<card reference>` first moves the credit from the holder to the buyer. The set-off
+  (reference `<invoice no>/GC/<card reference>`) is capped at what is still outstanding on the invoice. Both
+  are skipped when their reference already exists, so a replayed sale posts nothing twice.
+- A card issued by staff arrives with no block, so that part of the invoice stays open until the accountant
+  settles it.
+
+### Bill scans
+
+- `POST /api/v1/attachments?file_name=<name>` stores one file. The request body is the file itself, not a
+  multipart form, with its type in `Content-Type`. The limit is 5 MB; a larger body is refused with 413, by
+  its declared length before anything is read, or while the stream is counted.
+- The type is decided from the file's leading bytes and must match the declared type: PDF, JPEG, PNG or
+  WebP. Anything else is refused with 415. The file name is rebuilt from safe characters and given the
+  extension of the verified type.
+- The file is stored in PostgreSQL, in `caratloop.document_attachments` (migration 0019), so the nightly
+  database dump ([deploy/README.md](../../deploy/README.md)) covers it. The table has no audit trigger, because the trigger would copy every file into
+  the audit log. The API has no update and no delete.
+- The answer carries `url`, always `/api/v1/attachments/<uuid>`. A purchase bill keeps only that value in
+  `attachment_url`: `CreatePurchaseInvoiceRequest` turns any other text into NULL, including the invented
+  `/uploads/...` paths that older bills hold.
+- `GET /api/v1/attachments/{id}` returns the file to a signed-in user of the same company, with
+  `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`. Another company's id answers 404,
+  the same as an id that does not exist.
+- On the Purchases page the scan is uploaded as soon as it is chosen, and "View scan" fetches it through
+  `attachmentsApi.download` as a blob, because a plain link would not send the `Authorization` header.
 
 ## 3. Guards on ledger postings
 
@@ -187,10 +237,15 @@ re-creates the constraint with the new value, and the code that writes it. The t
 Related offline guards in the same suite: `test_schema_covers_queries.py`,
 `test_inserts_supply_mandatory_columns.py` and `test_sql_parses.py` check the inline SQL against the
 migration files, and `test_money_responses_are_decimal.py` checks that money leaves the API as `Decimal`.
+`test_attachments.py` compares the file types the API accepts with `chk_attachment_content_type` on
+`document_attachments.content_type`, and checks that the API offers no way to change or remove a stored file.
+`test_ecommerce_bridge.py` and `test_company_settings_and_bank_accounts.py` cover the bridge's payload models
+and its choice of money account.
 
 ## 4. Migrations
 
-Alembic owns the schema. There are 18 revisions today.
+Alembic owns the schema. There are 19 revisions today. The newest, `0019_document_attachments`, adds the
+table that holds bill scans.
 
 - Each revision is a pair: a Python file in
   [migrations/versions](../../projects/erp-backend/migrations/versions) and an SQL file with the same number
@@ -227,7 +282,7 @@ pip install -r requirements.txt pglast
 python -m pytest -q
 ```
 
-- The suite is 60 test files under [tests](../../projects/erp-backend/tests). It needs no database:
+- The suite is 61 test files under [tests](../../projects/erp-backend/tests). It needs no database:
   `conftest.py` provides `StubSession`, which records executed statements and replays queued results.
 - `pglast` is needed by the tests that parse SQL. It is not in `requirements.txt`; CI installs it separately.
 - [tests/test_migrations_integration.py](../../projects/erp-backend/tests/test_migrations_integration.py) is
@@ -296,7 +351,7 @@ Generated from the `page.tsx` files and the `navigation` array in
 | `/orders` | `(dashboard)/orders/page.tsx` | Quotes & Orders (Operations) | `mailApi`, `ordersApi` |
 | `/outstanding` | `(dashboard)/outstanding/page.tsx` | Outstanding (Books) | `ledgerApi`, `reportsApi` |
 | `/parties` | `(dashboard)/parties/page.tsx` | Parties (Masters) | `partiesApi` |
-| `/purchases` | `(dashboard)/purchases/page.tsx` | Purchases (Operations) | `gstr2bApi`, `ordersApi`, `recurringApi`; `apiClient` directly |
+| `/purchases` | `(dashboard)/purchases/page.tsx` | Purchases (Operations) | `attachmentsApi`, `gstr2bApi`, `ordersApi`, `recurringApi`; `apiClient` directly |
 | `/recurring` | `(dashboard)/recurring/page.tsx` | Recurring (Operations) | `bankingApi`, `expensesApi`, `ordersApi`, `recurringApi`; `apiClient` directly |
 | `/reports` | `(dashboard)/reports/page.tsx` | Reports (Admin); Audit Trail (Admin) | `insightsApi`; `apiClient` directly |
 | `/sales` | `(dashboard)/sales/page.tsx` | Sales (Operations) | `mailApi`, `ordersApi`; `apiClient` directly |
@@ -328,9 +383,12 @@ the request for other roles. To add a screen, add the `page.tsx` and one entry i
   browser to `/`.
 - Calls are grouped in exported objects named after the backend area: `partiesApi`, `ledgerApi`,
   `vouchersApi`, `reportsApi`, `insightsApi`, `expensesApi`, `ordersApi`, `recurringApi`, `mailApi`,
-  `controlsApi`, `bankingApi`, `fiscalYearsApi`, `gstr2bApi`, `booksApi`, `purchasesApi`, `gstExportApi`,
-  `itemsApi`, `einvoiceApi`, `approvalMemosApi`, `usersApi`, `authApi`, `companyApi`, `bankAccountsApi`,
-  `settingsApi`, `lotsApi`, `locationsApi`, `jobWorkApi`, `productionApi`.
+  `controlsApi`, `bankingApi`, `fiscalYearsApi`, `gstr2bApi`, `booksApi`, `purchasesApi`, `attachmentsApi`,
+  `gstExportApi`, `itemsApi`, `einvoiceApi`, `approvalMemosApi`, `usersApi`, `authApi`, `companyApi`,
+  `bankAccountsApi`, `settingsApi`, `lotsApi`, `locationsApi`, `jobWorkApi`, `productionApi`.
+- `attachmentsApi` sends the file as the raw request body and reads a download as a blob. Beside it,
+  `attachmentId()` returns the id in a stored-scan URL, or null for any other text, so a bill is never linked
+  to a scan that does not exist.
 - In production Caddy routes `/api/v1/*` to the API. Elsewhere the rewrite in
   [next.config.js](../../projects/erp-frontend/next.config.js) forwards it to `INTERNAL_BACKEND_URL`.
 
@@ -357,7 +415,16 @@ the request for other roles. To add a screen, add the `page.tsx` and one entry i
   validated at start-up; the seed script must be run once.
 - `nic_provider.py` documents what is not implemented: direct IRP access without a GSP (the RSA/AES layer),
   "get IRN details by IRN", "get e-way bill details" and IRN generation with an e-way bill in one call.
-- The `R2_*` settings in `config.py` are not read by any other module.
+- The `R2_*` settings in `config.py` are not read by any other module. Bill scans go into PostgreSQL, which
+  makes the database and its nightly dump larger with every scan.
+- A bill scan is uploaded as soon as it is chosen. A scan that is replaced, or chosen for a bill that is never
+  saved, stays in `document_attachments`; there is no delete endpoint and no clean-up job.
+- Only purchase bills can carry a scan. Sales invoices, expenses and vouchers cannot.
+- The bridge posts no money for the refund of a counter sale (`refund_paid` is 0); the cash handed back is
+  entered as a payment voucher by hand.
+- A gift card issued by shop staff reaches the bridge with no set-off block, so that part of the web invoice
+  stays open. A card that was spent, restored by a cancelled order and then spent by a different customer
+  needs a manual journal to move the credit between the two parties.
 - `GSTIN_API_KEY` and `SUREPASS_TOKEN` are read with `os.environ` in `parties.py`, not through `Settings`,
   so they do not appear in `GET /settings/runtime`.
 - The Sidebar entry "Audit Trail" links to `/reports`; the reports page chooses its tab from component state,

@@ -35,7 +35,18 @@ public class SitemapController {
         String baseUrl = com.jewelry.backend.service.FeedService.trimSlash(frontendUrl);
 
         // Static routes
-        String[] staticRoutes = {"", "/products", "/about", "/contact", "/login"};
+        // The journal slugs repeat the list in the storefront's
+        // core/journal-articles.ts: an article added there is added here too.
+        String[] staticRoutes = {"", "/products", "/about", "/contact", "/login",
+                "/builder", "/custom-design", "/gold-rate", "/gift-card", "/treasure", "/exchange",
+                "/repairs", "/appointments", "/stores",
+                "/journal",
+                "/journal/carat-ratti-and-cents-gemstone-weight",
+                "/journal/how-to-judge-an-emerald-panna",
+                "/journal/ruby-and-sapphire-treatments",
+                "/journal/how-to-choose-a-yellow-sapphire-pukhraj",
+                "/journal/natural-synthetic-imitation-and-lab-reports",
+                "/journal/caring-for-gemstone-jewellery"};
         for (String route : staticRoutes) {
             xml.append("  <url>\n");
             xml.append("    <loc>").append(baseUrl).append(route).append("</loc>\n");

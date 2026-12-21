@@ -64,6 +64,9 @@ public class GiftCardService {
     @Autowired
     EmailService emailService;
 
+    @Autowired
+    ErpSyncService erpSyncService;
+
     @Value("${app.frontend-url:http://localhost:4200}")
     private String frontendUrl;
 
@@ -169,6 +172,12 @@ public class GiftCardService {
             card.setRazorpayPaymentId(razorpayPaymentId);
         }
         GiftCard saved = giftCardRepository.save(card);
+
+        // The money for the card is in: tell the ERP (an advance from the buyer).
+        // Queued in this transaction; delivery happens later and cannot fail the purchase.
+        if (erpSyncService != null) {
+            erpSyncService.enqueueGiftCardSale(saved);
+        }
 
         sendRecipientEmail(saved);
         sendPurchaserReceipt(saved);

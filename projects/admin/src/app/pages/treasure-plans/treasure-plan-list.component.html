@@ -160,7 +160,40 @@
             {{ confirmClose ? 'Confirm: close this plan' : 'Close plan' }}
           </button>
           <button *ngIf="confirmClose" type="button" (click)="confirmClose = false" class="ml-3 text-sm text-ink/70 hover:underline">Cancel</button>
-          <p class="text-xs text-ink/60 mt-1">A closed plan refuses further payments; settle the balance with the customer outside the site.</p>
+          <p class="text-xs text-ink/60 mt-1">A closed plan refuses further payments and can no longer be spent. Pay the customer back by bank transfer, UPI or cash, then record it here so it reaches the books.</p>
+
+          <div *ngIf="confirmClose" class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gray-50 border border-ink/10 rounded-md p-3">
+            <div>
+              <label for="refundAmount" class="block text-xs font-medium text-ink">Amount paid back (Rs)</label>
+              <input id="refundAmount" type="number" min="0" [max]="a.refundableAmount || 0" step="0.01" [(ngModel)]="refundAmount" placeholder="0" class="mt-1 w-full h-9 px-2 rounded-md border border-gray-300 text-sm">
+              <p class="text-[11px] text-ink/60 mt-1">Up to Rs {{ a.refundableAmount || 0 | number:'1.0-2' }}: what the customer paid in and has not spent. The bonus is not paid out. Leave empty if nothing was paid back.</p>
+            </div>
+            <div>
+              <label for="refundMode" class="block text-xs font-medium text-ink">Paid by</label>
+              <select id="refundMode" [(ngModel)]="refundMode" class="mt-1 w-full h-9 px-2 rounded-md border border-gray-300 text-sm bg-white">
+                <option value="BANK_TRANSFER">Bank transfer</option>
+                <option value="UPI">UPI</option>
+                <option value="CASH">Cash</option>
+              </select>
+            </div>
+            <div>
+              <label for="refundReference" class="block text-xs font-medium text-ink">Bank or UPI reference</label>
+              <input id="refundReference" type="text" maxlength="100" [(ngModel)]="refundReference" class="mt-1 w-full h-9 px-2 rounded-md border border-gray-300 text-sm">
+            </div>
+            <div>
+              <label for="closeNote" class="block text-xs font-medium text-ink">Note</label>
+              <input id="closeNote" type="text" maxlength="300" [(ngModel)]="closeNote" class="mt-1 w-full h-9 px-2 rounded-md border border-gray-300 text-sm">
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="a.status === 'CLOSED' && a.closedAt" class="border-t border-ink/10 pt-4 text-sm text-ink">
+          <p class="font-medium">Closed on {{ a.closedAt | date:'d MMM y' }}</p>
+          <p *ngIf="a.settlementAmount; else nothingPaidBack" class="text-ink/80">
+            Paid back Rs {{ a.settlementAmount | number:'1.0-2' }} by {{ a.settlementMode === 'BANK_TRANSFER' ? 'bank transfer' : (a.settlementMode || '') | lowercase }}<span *ngIf="a.settlementReference"> (reference {{ a.settlementReference }})</span>.
+          </p>
+          <ng-template #nothingPaidBack><p class="text-ink/80">Nothing was recorded as paid back.</p></ng-template>
+          <p *ngIf="a.settlementNote" class="text-xs text-ink/60 mt-1">{{ a.settlementNote }}</p>
         </div>
       </div>
     </div>

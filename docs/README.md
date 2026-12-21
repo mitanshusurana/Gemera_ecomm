@@ -31,7 +31,7 @@ Start here. Each document says who it is for.
 | Document | Covers |
 |---|---|
 | [Store database](database/store-db.md) | The 55 tables behind the storefront and admin, grouped by business area, with relationship diagrams |
-| [ERP database](database/erp-db.md) | The 55 tables behind the books, with the rules the database itself enforces |
+| [ERP database](database/erp-db.md) | The 56 tables behind the books, with the rules the database itself enforces |
 
 Both are generated from the code so they cannot drift from it:
 

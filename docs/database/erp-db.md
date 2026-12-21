@@ -18,7 +18,7 @@ Conventions:
   each table, and `tests/test_check_constraint_vocabularies.py` keeps the code in step with them.
 - Every posting to `journal_lines` must balance; `tests/test_ledger_invariant.py` guards that.
 
-55 tables are described here, in 10 groups. "Since" is the migration that added a column after the
+56 tables are described here, in 10 groups. "Since" is the migration that added a column after the
 table was first created.
 
 | Group | Tables |
@@ -28,7 +28,7 @@ table was first created.
 | [Parties](#parties) | `parties` |
 | [Items and inventory](#items-and-inventory) | `materials`, `products`, `units_of_measure`, `stock_locations`, `stock_batches`, `stock_ledger_entries`, `bom_headers`, `bom_lines` |
 | [Sales](#sales) | `order_documents`, `order_document_lines`, `sales_invoices`, `sales_invoice_lines`, `credit_notes`, `approval_memos`, `approval_memo_lines`, `recurring_profiles` |
-| [Purchases and expenses](#purchases-and-expenses) | `purchase_invoices`, `purchase_invoice_lines`, `debit_notes`, `expenses` |
+| [Purchases and expenses](#purchases-and-expenses) | `purchase_invoices`, `purchase_invoice_lines`, `debit_notes`, `expenses`, `document_attachments` |
 | [Payments and banking](#payments-and-banking) | `payment_receipts`, `payment_allocations`, `bank_statement_lines`, `bank_rules`, `reconciliation_matches` |
 | [Job work and manufacturing](#job-work-and-manufacturing) | `job_work_orders`, `job_work_challans`, `job_work_challan_lines`, `job_work_receipts`, `job_work_receipt_lines`, `production_orders`, `production_consumption_entries`, `production_output_entries`, `production_wastage_entries` |
 | [Tax and compliance](#tax-and-compliance) | `gst_output_tax_register`, `itc_register`, `rcm_liability_register`, `gstr2b_entries`, `einvoice_documents`, `einvoice_log`, `tds_tcs_register` |
@@ -1010,6 +1010,7 @@ erDiagram
     PARTIES ||--o{ EXPENSES : vendor_id
     JOURNAL_ENTRIES ||--o{ EXPENSES : journal_entry_id
     JOURNAL_ENTRIES ||--o{ EXPENSES : reversal_entry_id
+    DOCUMENT_ATTACHMENTS
 ```
 
 ### `purchase_invoices`
@@ -1152,6 +1153,26 @@ Rules:
 - Unique together: `company_id`, `expense_no`
 - `chk_expense_amount`: `amount > 0`
 - `chk_expense_status`: `status IN ('Posted', 'Reversed')`
+
+### `document_attachments`
+
+First created in migration 0019.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | Primary key. Default uuid_generate_v4() |
+| `company_id` | uuid | Link to `companies`. Required |
+| `file_name` | varchar(160) | Required |
+| `content_type` | varchar(40) | Required |
+| `size_bytes` | integer | Required |
+| `content` | bytea | Required |
+| `uploaded_by` | uuid | Link to `users`. Required |
+| `created_at` | timestamptz | Required. Default clock_timestamp() |
+
+Rules:
+
+- `chk_attachment_content_type`: `content_type IN ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')`
+- `chk_attachment_size`: `size_bytes > 0 AND size_bytes = octet_length(content)`
 
 ## Payments and banking
 

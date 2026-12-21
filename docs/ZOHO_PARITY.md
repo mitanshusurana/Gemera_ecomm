@@ -54,7 +54,7 @@ Status: **Done**, **Partial** (usable, gaps listed), **Missing**, **N/A**.
 | Expenses | `/expenses`: expense ledger, paid through cash or bank, vendor, reference; reversal | Done (batch 2); no GST credit on an expense by design |
 | Recurring expenses | Recurring: posts itself on the due date, catches up missed periods | Done (batch 4) |
 | Purchase orders | Quotes & Orders: numbered PO/, becomes a purchase bill | Done (batch 3) |
-| Bills | Purchase register: weight and purity, RCM on old gold, ITC register, TDS sections, amendment by reverse and repost | Done; the bill scan field records only a file name, the file itself is not stored |
+| Bills | Purchase register: weight and purity, RCM on old gold, ITC register, TDS sections, amendment by reverse and repost; a scan of the supplier's bill (PDF, JPEG, PNG or WebP, up to 5 MB) stored with the bill and opened with "View scan" | Done; a scan that is replaced or never saved on a bill is not cleaned up |
 | Bills from GSTR-2B | Create a bill from a 2B row, prefilled | Done (beyond Zoho Books) |
 | Recurring bills | Recurring: the bill opens as a Repeat when due; "Repeat" on any bill | Done (batch 4) |
 | Payments made | Payment voucher, applied to a bill or on account | Done |
@@ -121,7 +121,7 @@ Zoho Books lists about 90. Those that matter here:
 
 | Zoho Books | ERP | Status |
 |---|---|---|
-| Documents inbox | A purchase bill has a scan field, but only the file name is recorded | Not done |
+| Documents inbox | A purchase bill keeps its scan in the ERP database (`/api/v1/attachments`, migration 0019). No inbox for files not yet tied to a bill, and no scans on other documents | Partial |
 | Users and roles | Seven roles, user management | Done |
 | Invoice templates | One GST tax-invoice print layout | Partial |
 | Automation (workflow rules, schedules) | Recurring documents; reminders on demand | Partial: no general rule engine |
@@ -131,7 +131,9 @@ Zoho Books lists about 90. Those that matter here:
 
 Karigar job work (issue, receive, wastage), manufacturing orders and the production account, gemstone lots,
 memo/jangad, weight and purity on every line, reverse charge on old gold, bills from GSTR-2B rows, the storefront
-bridge that records web orders under the shop's invoice number.
+bridge that records web orders and counter sales under the shop's invoice number, banks counter cash in the cash
+ledger, books gift card sales and savings-plan instalments as advances, and posts the refund of a savings plan
+closed early.
 
 ## Batches
 
@@ -152,6 +154,7 @@ The ERP also moved from a dark to a light theme with batch 6.
 - Direct GST filing, e-invoice and live bank feeds: each needs a paid outside provider.
 - A payment link on the invoice: needs the gateway's KYC.
 - Schedule III formats, business ratios, a customer portal, a general workflow engine.
+- A documents inbox, scans on documents other than purchase bills, and clean-up of scans no bill points at.
 
 ## How the batches were checked
 

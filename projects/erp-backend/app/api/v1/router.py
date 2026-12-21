@@ -53,3 +53,5 @@ from app.api.v1 import mail  # noqa: E402  (e-mailing invoices, quotes, statemen
 api_router.include_router(mail.router,        prefix="/mail",      tags=["E-mail"])
 from app.api.v1 import controls  # noqa: E402  (lock date, budgets, bank rules)
 api_router.include_router(controls.router,    prefix="/controls",  tags=["Accountant's Controls"])
+from app.api.v1 import attachments  # noqa: E402  (stored bill scans)
+api_router.include_router(attachments.router, prefix="",          tags=["Attachments"])

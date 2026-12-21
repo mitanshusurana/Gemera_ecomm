@@ -30,6 +30,10 @@ public class OrderItem extends BaseEntity {
     // reports survive later cost changes; null when the cost was unknown.
     private BigDecimal unitCost;
 
+    // Making time in days when the piece was made to order at the time of
+    // purchase (ProductRulesService.makingDays); null or 0 for a stocked piece.
+    private Integer makingDays;
+
     // Copy options from CartItem
     @Embedded
     private CartItem.CartItemOptions options;

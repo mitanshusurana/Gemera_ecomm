@@ -146,6 +146,11 @@ export const routes: Routes = [
     loadComponent: () => import("./pages/journal").then(m => m.JournalComponent)
   },
   {
+    // One buying guide; the articles are typed data in core/journal-articles.ts.
+    path: "journal/:slug",
+    loadComponent: () => import("./pages/journal-article").then(m => m.JournalArticleComponent)
+  },
+  {
     path: "custom-design",
     loadComponent: () => import("./pages/custom-design").then(m => m.CustomDesignComponent)
   },

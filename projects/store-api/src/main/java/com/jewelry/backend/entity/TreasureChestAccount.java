@@ -47,4 +47,14 @@ public class TreasureChestAccount extends BaseEntity {
     @Column(precision = 12, scale = 4)
     private BigDecimal redeemedGrams; // how many grams that consumed
     private UUID redeemedOrderId; // the latest order it was applied to
+
+    // Early closure (TreasurePlanService.closePlan): when the plan was closed
+    // and what the shop paid back to the customer. The payment itself is made
+    // outside the software; these fields record it and it is sent to the ERP.
+    private java.time.LocalDateTime closedAt;
+    private BigDecimal settlementAmount;
+    private String settlementMode; // BANK_TRANSFER | UPI | CASH
+    private String settlementReference;
+    @Column(length = 500)
+    private String settlementNote;
 }
