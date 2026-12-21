@@ -147,7 +147,7 @@ export const routes: Routes = [
     loadComponent: () => import("./pages/journal").then(m => m.JournalComponent)
   },
   {
-    // One buying guide; the articles are typed data in core/journal-articles.ts.
+    // One buying guide; staff write the guides in the Admin and the store API serves them.
     path: "journal/:slug",
     loadComponent: () => import("./pages/journal-article").then(m => m.JournalArticleComponent)
   },

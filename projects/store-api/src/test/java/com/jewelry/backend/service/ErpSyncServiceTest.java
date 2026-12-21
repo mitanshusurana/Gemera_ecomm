@@ -295,6 +295,66 @@ class ErpSyncServiceTest {
     }
 
     @Test
+    void staffIssuedCardPaidAtTheCounterIsSetOffLikeABoughtCard() throws Exception {
+        Order order = order();
+        order.setAppliedGiftCard("CLSTAFF0000002");
+        order.setGiftCardAmount(new BigDecimal("1000"));
+        GiftCard card = new GiftCard();
+        card.setCode("CLSTAFF0000002");
+        card.setSource(GiftCard.SOURCE_ADMIN);
+        card.setPaymentMode("UPI");
+        card.setRecipientName("Meera Shah");
+        card.setRecipientEmail("Meera@Example.test");
+        when(giftCardRepository.findByCodeIgnoreCase("CLSTAFF0000002")).thenReturn(Optional.of(card));
+
+        JsonNode body = salePayload(order, invoice(order, "0", "10350"));
+        JsonNode applied = body.get("gift_card_applied");
+        assertThat(applied.get("reference").asText()).isEqualTo("GC-CLSTAFF0000002");
+        assertThat(applied.get("holder").get("name").asText()).isEqualTo("Meera Shah");
+        assertThat(applied.get("holder").get("email").asText()).isEqualTo("meera@example.test");
+        assertThat(body.has("gift_card_given")).isFalse();
+        assertThat(body.get("payment").get("amount").decimalValue()).isEqualByComparingTo("9350.00");
+    }
+
+    @Test
+    void cardTheShopGaveAwayTravelsAsGivenNotAsMoney() throws Exception {
+        Order order = order();
+        order.setAppliedGiftCard("CLSTAFF0000003");
+        order.setGiftCardAmount(new BigDecimal("1000"));
+        GiftCard card = new GiftCard();
+        card.setCode("CLSTAFF0000003");
+        card.setSource(GiftCard.SOURCE_ADMIN);
+        card.setPaymentMode("free");
+        when(giftCardRepository.findByCodeIgnoreCase("CLSTAFF0000003")).thenReturn(Optional.of(card));
+
+        JsonNode body = salePayload(order, invoice(order, "0", "10350"));
+        assertThat(body.has("gift_card_applied")).isFalse();
+        assertThat(body.get("gift_card_given").get("amount").decimalValue()).isEqualByComparingTo("1000.00");
+        assertThat(body.get("gift_card_given").get("reference").asText()).isEqualTo("GC-CLSTAFF0000003");
+        assertThat(body.get("payment").get("amount").decimalValue()).isEqualByComparingTo("9350.00");
+        assertThat(service.enqueueGiftCardSale(card)).as("no money was taken, so nothing is banked").isEmpty();
+    }
+
+    @Test
+    void staffIssuedCardPaidInCashQueuesACashAdvance() throws Exception {
+        GiftCard card = new GiftCard();
+        card.setCode("CLSTAFF0000004");
+        card.setSource(GiftCard.SOURCE_ADMIN);
+        card.setPaymentMode("CASH");
+        card.setInitialAmount(new BigDecimal("2000"));
+        card.setRecipientName("Meera Shah");
+        card.setRecipientEmail("meera@example.test");
+        when(eventRepository.findByReferenceAndEventType("GC-CLSTAFF0000004", ErpSyncEvent.TYPE_ADVANCE))
+                .thenReturn(Optional.empty());
+        when(eventRepository.save(any(ErpSyncEvent.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        JsonNode body = json.readTree(service.enqueueGiftCardSale(card).orElseThrow().getPayload());
+        assertThat(body.get("mode").asText()).isEqualTo("Cash");
+        assertThat(body.get("amount").decimalValue()).isEqualByComparingTo("2000.00");
+        assertThat(body.get("customer").get("name").asText()).isEqualTo("Meera Shah");
+    }
+
+    @Test
     void counterSaleReportsItsPaymentModeAndReference() throws Exception {
         Order order = order();
         order.setRazorpayPaymentId(null);

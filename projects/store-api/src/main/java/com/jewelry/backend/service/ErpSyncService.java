@@ -214,14 +214,36 @@ public class ErpSyncService {
     }
 
     /**
-     * Records the sale of a gift card bought on the storefront as an advance
-     * receipt: money taken before any sale exists. Only PURCHASE cards carry
-     * money; cards issued by staff, for old gold or for a return are not
-     * queued. Idempotent per card.
+     * True when money was taken for the card: one bought on the storefront, or
+     * one issued by staff and paid for at the counter. Cards the shop gave
+     * away, cards for old gold and store credit for a return carry no money.
+     */
+    static boolean giftCardWasPaidFor(GiftCard card) {
+        if (card == null) {
+            return false;
+        }
+        if (GiftCard.SOURCE_PURCHASE.equals(card.getSource())) {
+            return true;
+        }
+        return GiftCard.SOURCE_ADMIN.equals(card.getSource()) && counterPaymentMode(card.getPaymentMode()) != null;
+    }
+
+    /** True for a card issued by staff and marked as given away by the shop. */
+    static boolean giftCardWasGiven(GiftCard card) {
+        return card != null && GiftCard.SOURCE_ADMIN.equals(card.getSource())
+                && GiftCardService.PAYMENT_FREE.equalsIgnoreCase(card.getPaymentMode() == null ? "" : card.getPaymentMode().trim());
+    }
+
+    /**
+     * Records the sale of a gift card as an advance receipt: money taken
+     * before any sale exists. Queued for a card bought on the storefront and
+     * for one staff issued against a counter payment; never for a card the
+     * shop gave away, one for old gold or store credit for a return.
+     * Idempotent per card.
      */
     @Transactional(rollbackFor = Exception.class)
     public Optional<ErpSyncEvent> enqueueGiftCardSale(GiftCard card) {
-        if (card == null || !GiftCard.SOURCE_PURCHASE.equals(card.getSource()) || !notBlank(card.getCode())
+        if (!giftCardWasPaidFor(card) || !notBlank(card.getCode())
                 || card.getInitialAmount() == null || card.getInitialAmount().signum() <= 0) {
             return Optional.empty();
         }
@@ -603,6 +625,8 @@ public class ErpSyncService {
         BigDecimal cardAmount = exchangeCredit != null || order.getGiftCardAmount() == null
                 ? BigDecimal.ZERO : money(order.getGiftCardAmount()).max(BigDecimal.ZERO);
         Map<String, Object> giftCardApplied = cardAmount.signum() > 0 ? giftCardApplied(order, cardAmount) : null;
+        Map<String, Object> giftCardGiven = cardAmount.signum() > 0 && giftCardApplied == null
+                ? giftCardGiven(order, cardAmount) : null;
 
         Map<String, Object> payment = null;
         if (!InvoiceService.isCashOnDelivery(order)) {
@@ -636,7 +660,7 @@ public class ErpSyncService {
                 .add(roundOff.signum() > 0 ? roundOff : BigDecimal.ZERO);
         body.put("other_charges", money(otherCharges));
         body.put("totals", totals);
-        if (exchangeCredit != null || advanceApplied != null || giftCardApplied != null) {
+        if (exchangeCredit != null || advanceApplied != null || giftCardApplied != null || giftCardGiven != null) {
             // Settled wholly by exchange credit / advance / gift card: no payment block at all.
             if (payment != null) {
                 body.put("payment", payment);
@@ -649,6 +673,9 @@ public class ErpSyncService {
             }
             if (giftCardApplied != null) {
                 body.put("gift_card_applied", giftCardApplied);
+            }
+            if (giftCardGiven != null) {
+                body.put("gift_card_given", giftCardGiven);
             }
         } else {
             body.put("payment", payment);
@@ -821,24 +848,55 @@ public class ErpSyncService {
             return null;
         }
         GiftCard card = found.get();
-        boolean purchased = GiftCard.SOURCE_PURCHASE.equals(card.getSource());
-        if (!purchased && !GiftCard.SOURCE_RETURN.equals(card.getSource())) {
+        boolean paidFor = giftCardWasPaidFor(card);
+        if (!paidFor && !GiftCard.SOURCE_RETURN.equals(card.getSource())) {
             return null;
         }
         Map<String, Object> applied = new LinkedHashMap<>();
         applied.put("amount", amount);
         applied.put("reference", giftCardReference(card.getCode() == null ? order.getAppliedGiftCard() : card.getCode()));
-        if (purchased && notBlank(card.getPurchaserEmail())) {
+        if (paidFor && notBlank(giftCardPayerEmail(card))) {
             applied.put("holder", giftCardBuyer(card));
         }
         return applied;
     }
 
-    /** Customer block for the buyer of a gift card: only the e-mail is known. */
+    /**
+     * {amount, reference} when the order was (partly) paid with a card the
+     * shop gave away: the ERP books that part as an expense and settles the
+     * invoice by it. Null for every other card.
+     */
+    private Map<String, Object> giftCardGiven(Order order, BigDecimal amount) {
+        if (!notBlank(order.getAppliedGiftCard())) {
+            return null;
+        }
+        Optional<GiftCard> found = giftCardRepository.findByCodeIgnoreCase(order.getAppliedGiftCard().trim());
+        if (found.isEmpty() || !giftCardWasGiven(found.get())) {
+            return null;
+        }
+        Map<String, Object> given = new LinkedHashMap<>();
+        given.put("amount", amount);
+        given.put("reference", giftCardReference(found.get().getCode() == null ? order.getAppliedGiftCard() : found.get().getCode()));
+        return given;
+    }
+
+    /**
+     * Whose money the card is: the buyer of a card bought online, or the
+     * person a staff-issued card was made out to (the counter takes no other
+     * detail of who paid).
+     */
+    private static String giftCardPayerEmail(GiftCard card) {
+        String email = GiftCard.SOURCE_PURCHASE.equals(card.getSource()) ? card.getPurchaserEmail() : card.getRecipientEmail();
+        return email == null ? null : email.trim().toLowerCase();
+    }
+
+    /** Customer block for whoever paid for a gift card: the e-mail, and the name when staff typed one. */
     private static Map<String, Object> giftCardBuyer(GiftCard card) {
-        String email = card.getPurchaserEmail() == null ? null : card.getPurchaserEmail().trim().toLowerCase();
+        String email = giftCardPayerEmail(card);
+        boolean staffIssued = GiftCard.SOURCE_ADMIN.equals(card.getSource());
         Map<String, Object> customer = new LinkedHashMap<>();
-        customer.put("name", notBlank(email) ? email : "Gift card buyer");
+        customer.put("name", staffIssued && notBlank(card.getRecipientName()) ? card.getRecipientName().trim()
+                : (notBlank(email) ? email : "Gift card buyer"));
         customer.put("email", notBlank(email) ? email : null);
         customer.put("phone", null);
         customer.put("gstin", null);
@@ -853,13 +911,15 @@ public class ErpSyncService {
     /** Body for POST /api/v1/integrations/ecommerce/advances: the sale of one gift card. */
     private String giftCardSalePayload(GiftCard card, String reference) {
         boolean gateway = notBlank(card.getRazorpayPaymentId());
+        String counterMode = counterPaymentMode(card.getPaymentMode());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("external_ref", reference);
         body.put("customer", giftCardBuyer(card));
         body.put("amount", money(card.getInitialAmount()));
         body.put("date", LocalDate.now(InvoiceService.INDIA).toString());
-        body.put("mode", gateway ? "Razorpay" : "Cash");
-        body.put("reference", gateway ? card.getRazorpayPaymentId().trim() : null);
+        body.put("mode", gateway ? "Razorpay" : (counterMode != null ? counterMode : "Cash"));
+        body.put("reference", gateway ? card.getRazorpayPaymentId().trim()
+                : (notBlank(card.getPaymentReference()) ? card.getPaymentReference().trim() : null));
         body.put("scheme", "Gift card " + card.getCode());
         return toJson(body);
     }

@@ -303,3 +303,28 @@ def test_a_counter_refund_names_how_the_money_went_back():
     # A web order's credit note carries no mode and leaves the settlement account.
     web = BridgeCreditNoteRequest(external_ref="ORD-1", invoice_no="WEB/2", amount="1", reason="r", date="2026-12-21")
     assert web.refund_mode is None and not is_cash_mode(web.refund_mode)
+
+
+def test_a_gift_card_the_shop_gave_away_is_an_expense_not_a_receipt():
+    import io
+    import pathlib
+
+    from app.api.v1.integrations import (
+        GIFT_CARDS_GIVEN_ACCOUNT, BridgeCustomer, BridgeGiftCardGiven, BridgeSaleRequest,
+    )
+
+    sale = BridgeSaleRequest(
+        external_ref="ORD-3", invoice_no="WEB/2026-27/00003", invoice_date="2026-12-21",
+        customer=BridgeCustomer(name="Buyer"), lines=[line("10000")],
+        totals=BridgeTotals(taxable="10000", cgst="150", sgst="150", grand_total="10300"),
+        payment={"mode": "Razorpay", "reference": "pay_1", "amount": "9300"},
+        gift_card_given={"amount": "1000", "reference": "GC-CLSTAFF0000001"},
+    )
+    assert sale.gift_card_given.amount == Decimal("1000")
+    with pytest.raises(Exception):
+        BridgeGiftCardGiven(amount="0", reference="GC-X")
+    assert GIFT_CARDS_GIVEN_ACCOUNT[0] == "DISC-001"
+    src = io.open(pathlib.Path(__file__).resolve().parents[1] / "app" / "api" / "v1" / "integrations.py",
+                  encoding="utf-8").read()
+    # Booked as an expense of account type Expense with a debit balance, never through a bank ledger.
+    assert "'D', 'Expense'" in src and "/GCF/" in src

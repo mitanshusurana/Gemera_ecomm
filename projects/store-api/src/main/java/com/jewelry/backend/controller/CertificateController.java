@@ -26,7 +26,7 @@ public class CertificateController {
     }
 
     @GetMapping("/{reportNumber}/download")
-    @Operation(summary = "Download Certificate PDF")
+    @Operation(summary = "Download the registered certificate's PDF as stored, or a one-page summary of the record when no PDF is stored")
     public ResponseEntity<byte[]> downloadCertificate(@PathVariable String reportNumber) {
         byte[] pdf = certificateService.downloadCertificate(reportNumber);
         return ResponseEntity.ok()

@@ -33,6 +33,9 @@ public class DataInitializer {
     @Autowired
     EmailTemplateSeeder emailTemplateSeeder;
 
+    @Autowired
+    JournalSeeder journalSeeder;
+
     @Value("${app.admin.email}")
     private String adminEmail;
 
@@ -45,6 +48,7 @@ public class DataInitializer {
             initAdmin();
             initCategories();
             emailTemplateSeeder.seed();
+            journalSeeder.seed();
         };
     }
 

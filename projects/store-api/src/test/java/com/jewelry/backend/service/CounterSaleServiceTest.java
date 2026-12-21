@@ -52,7 +52,7 @@ class CounterSaleServiceTest {
 
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
         when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
-        when(cartService.taxRateFor(any(Product.class))).thenReturn(new BigDecimal("0.03"));
+        when(cartService.taxRateFor(any())).thenReturn(new BigDecimal("0.03")); // any() also matches the null product of a custom piece
 
         service = new CounterSaleService();
         service.orderRepository = orderRepository;
@@ -209,6 +209,46 @@ class CounterSaleServiceTest {
         unknown.setStoreId(UUID.randomUUID());
         assertThatThrownBy(() -> service.create(unknown, "staff@example.test"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("store");
+    }
+
+    @Test
+    void aCustomPieceIsSoldFromItsDescriptionAndClosesItsEnquiry() {
+        com.jewelry.backend.repository.CustomInquiryRepository inquiries =
+                mock(com.jewelry.backend.repository.CustomInquiryRepository.class);
+        com.jewelry.backend.entity.CustomInquiry inquiry = new com.jewelry.backend.entity.CustomInquiry();
+        UUID inquiryId = UUID.randomUUID();
+        when(inquiries.findById(inquiryId)).thenReturn(Optional.of(inquiry));
+        service.customInquiryRepository = inquiries;
+
+        CounterSaleRequest.Line line = new CounterSaleRequest.Line();
+        line.setDescription("  Emerald ring in 18K gold, made to the customer's sketch  ");
+        line.setUnitPrice(new BigDecimal("40000"));
+        line.setMakingDays(20);
+        CounterSaleRequest request = new CounterSaleRequest();
+        request.setCustomerName("Farah Khan");
+        request.setCustomerPhone("9000000010");
+        request.setLines(List.of(line));
+        request.setPaymentMode("UPI");
+        request.setInquiryId(inquiryId);
+
+        Order order = service.create(request, "staff@example.test");
+
+        OrderItem item = order.getItems().get(0);
+        assertThat(item.getProduct()).isNull();
+        assertThat(item.getDescription()).isEqualTo("Emerald ring in 18K gold, made to the customer's sketch");
+        assertThat(item.getPrice()).isEqualByComparingTo("40000.00");
+        assertThat(item.getMakingDays()).isEqualTo(20);
+        assertThat(order.getStatus()).as("still to be made").isEqualTo("PAID");
+        assertThat(order.getDispatchBy()).isEqualTo(LocalDate.now().plusDays(20));
+        assertThat(order.getTotal()).isEqualByComparingTo("41200.00");
+        assertThat(inquiry.getStatus()).isEqualTo("CLOSED");
+        verify(inquiries).save(inquiry);
+
+        CounterSaleRequest.Line bare = new CounterSaleRequest.Line();
+        bare.setUnitPrice(new BigDecimal("100"));
+        request.setLines(List.of(bare));
+        assertThatThrownBy(() -> service.create(request, "staff@example.test"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Describe");
     }
 
     @Test

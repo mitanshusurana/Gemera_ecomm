@@ -20,4 +20,6 @@ public class GiftCardDTO {
     private String status;
     private LocalDateTime expiresAt;
     private LocalDateTime createdAt;
+    /** Staff-issued cards only: CASH, UPI, CARD, BANK_TRANSFER or FREE; null when not recorded. */
+    private String paymentMode;
 }

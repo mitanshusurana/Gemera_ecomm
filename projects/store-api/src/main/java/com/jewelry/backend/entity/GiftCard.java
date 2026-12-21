@@ -45,6 +45,14 @@ public class GiftCard extends BaseEntity {
 
     private String issuedBy; // admin email when issued offline, otherwise null
 
+    // A card issued by staff: how it was paid for. CASH, UPI, CARD or
+    // BANK_TRANSFER when money was taken at the counter (booked in the ERP as
+    // an advance, like a card bought online); FREE when the shop gave it away
+    // (booked as an expense when it is spent). Null on cards issued before
+    // this was asked, and on every other kind of card.
+    private String paymentMode;
+    private String paymentReference;
+
     @Column(columnDefinition = "TEXT")
     private String note; // admin-only
 

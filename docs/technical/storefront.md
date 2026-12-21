@@ -32,7 +32,7 @@ projects/storefront/
       interceptors/       auth.interceptor.ts, error.interceptor.ts
       guards/             auth.guard.ts
       pipes/              currency-convert.pipe.ts
-      core/               models, DTOs, constants, global error handler, journal-articles.ts (the buying guides)
+      core/               models, DTOs, constants, global error handler
 ```
 
 The Angular project name is `storefront` in [angular.json](../../angular.json). The build output is
@@ -70,7 +70,7 @@ Source: [app.routes.ts](../../projects/storefront/src/app/app.routes.ts). Every 
 | `/cart` | `cart.ts` | Shopping bag |  |
 | `/checkout` | `checkout.ts` | Address, payment (Razorpay or cash on delivery), coupons, gift card, loyalty points, Treasure plan |  |
 | `/track-order` | `track-order.ts` | Order tracking by order number or id | `authGuard` |
-| `/verify-certificate` | `verify-certificate.ts` | Certificate lookup by report number, with PDF download |  |
+| `/verify-certificate` | `verify-certificate.ts` | Lab report lookup by report number: "Report on record" with the details held, a link to the product when there is one, and "Download PDF" |  |
 | `/gift-card` | `gift-card.ts` | Buy a gift card and check a balance |  |
 | `/exchange` | `exchange.ts` | Old gold exchange: live estimate, request form, tracking by request number and phone |  |
 | `/wishlist` | `wishlist.ts` | The customer's wishlist |  |
@@ -90,8 +90,8 @@ Source: [app.routes.ts](../../projects/storefront/src/app/app.routes.ts). Every 
 | `/shipping` | (redirect) | Redirects to `/returns` |  |
 | `/cancellation` | (redirect) | Redirects to `/returns` |  |
 | `/terms` | `terms.ts` | Terms and conditions |  |
-| `/journal` | `journal.ts` | Journal: the list of buying guides |  |
-| `/journal/:slug` | `journal-article.ts` | One buying guide; an unknown slug shows "not found" and answers 404 when rendered on the server |  |
+| `/journal` | `journal.ts` | Journal: the list of published buying guides, read from the store API |  |
+| `/journal/:slug` | `journal-article.ts` | One buying guide, read from the store API; an unknown slug or a draft shows "not found" and answers 404 when rendered on the server, and a failed API call answers 503 |  |
 | `/custom-design` | `custom-design.ts` | Custom design inquiry form |  |
 | `/repairs` | `repairs.ts` | Repair and service catalogue with the request form |  |
 | `/repairs/track` | `repair-track.ts` | Track a repair job by number and phone; approve the estimate and pay |  |
@@ -125,6 +125,7 @@ read `environment.apiUrl` directly. The access rule for each path is in the endp
 | `exchange.service.ts` | `GET /exchange/quote`, `POST /exchange/requests`, `GET /exchange/requests/mine`, `POST /exchange/requests/{id}/cancel`, `GET /exchange/requests/track/{requestNumber}` |
 | `gift-card.service.ts` | `POST /gift-cards/purchase`, `POST /gift-cards/{giftCardId}/confirm`, `GET /gift-cards/{code}/balance` |
 | `inquiry.service.ts` | `POST /inquiries` (the custom-design form and the builder's quote request) |
+| `journal.service.ts` | `GET /journal`, `GET /journal/{slug}` |
 | `loyalty.service.ts` | `GET /loyalty/me` |
 | `metal-rate.service.ts` | `GET /metal-prices/today`, `GET /metal-prices/history` |
 | `notification-preference.service.ts` | `GET /users/me/notification-preferences`, `PUT /users/me/notification-preferences` |
@@ -140,7 +141,7 @@ read `environment.apiUrl` directly. The access rule for each path is in the endp
 | `treasure.service.ts` | `GET /treasure/config`, `POST /treasure/enroll`, `GET /treasure/account`, `POST /treasure/account/installments/order`, `POST /treasure/account/installments/{installmentId}/confirm`, `GET /treasure/account/installments`, `GET /treasure/accounts/{accountId}/redeemable` |
 | `wishlist.service.ts` | `GET /users/wishlist`, `POST /users/wishlist`, `DELETE /users/wishlist/{productId}` |
 
-23 service files make HTTP calls; 95 distinct calls.
+24 service files make HTTP calls; 97 distinct calls.
 
 One page calls the API without a service: `pages/product-detail.ts` posts to `/notifications/stock` for the
 "notify me when back in stock" form.
@@ -174,13 +175,35 @@ the stone's name (shortened only when needed), SKU and product URL. The `custom_
 `TEXT`; the free-text form at `/custom-design` sends its text whole. "Ask on WhatsApp" builds a `wa.me` link
 with the same choices. Nothing is added to the cart.
 
-The journal has no API. [journal-articles.ts](../../projects/storefront/src/app/core/journal-articles.ts)
-holds the six guides as typed data. `journal.ts` lists them and `journal-article.ts` renders one by slug,
-with `Article` and breadcrumb JSON-LD.
+The journal reads the store API. Staff write the guides in the Admin, and
+[journal.service.ts](../../projects/storefront/src/app/services/journal.service.ts) fetches the published
+ones; the file `core/journal-articles.ts`, which held six guides as typed data, is gone.
+
+- `journal.ts` lists the guides from `GET /journal`, newest first, and writes the `ItemList` JSON-LD once the
+  list has arrived. It shows a line of its own while loading, when the call fails, and when no guide is
+  published.
+- `journal-article.ts` follows the slug in the route. A slug that could not be a real one (anything but
+  lower-case letters, digits and single hyphens) is "not found" without a call; otherwise it asks
+  `GET /journal/{slug}`. A 404 shows "We could not find that guide"; any other failure shows "We could not
+  load that guide". A found guide gets `Article` and breadcrumb JSON-LD; a guide without a summary uses its
+  title as the description.
+- A guide's body is plain text. `parseJournalBody()` in `journal.service.ts` splits it into sections: a
+  line that starts with `## ` is a heading, a blank line ends a paragraph, and lines with no blank line
+  between them are joined. The template prints headings and paragraphs by interpolation only, never as
+  HTML, so mark-up typed into a guide is shown as typed.
+- "More guides" at the foot of an article offers up to three other published guides, taken from
+  `GET /journal`; the block is left out when that list cannot be read or holds no other guide.
 
 `review.service.ts` posts a review and reads a product's reviews. The API returns approved reviews only and
 stores a new review as pending, so `product-detail.ts` does not add a submitted review to the list; it tells
-the customer the review will appear once it has been approved.
+the customer the review will appear once it has been approved. The decision itself reaches the customer by
+e-mail from the store API, not through the storefront.
+
+The verify page ([verify-certificate.ts](../../projects/storefront/src/app/pages/verify-certificate.ts))
+heads a found report "Report on record", not "Verified Authentic": the shop holds the details, the
+laboratory is the one that can confirm the grading. "Download PDF" fetches
+`GET /certificates/{reportNumber}/download`, which returns the uploaded report when it is a PDF and
+otherwise a one-page summary of the record.
 
 ## 4. Interceptors and guards
 
@@ -216,8 +239,10 @@ Session state: `AuthService` stores the access token under `authToken` and the r
 - [app.routes.server.ts](../../projects/storefront/src/app/app.routes.server.ts) renders every route on the
   server (`RenderMode.Server`); nothing is prerendered at build time.
 - A page can set the HTTP status of its server render through Angular's `RESPONSE_INIT` token.
-  [journal-article.ts](../../projects/storefront/src/app/pages/journal-article.ts) does: an unknown slug
-  answers 404. In the browser the token is absent and the page only shows its "not found" text.
+  [journal-article.ts](../../projects/storefront/src/app/pages/journal-article.ts) does: an unknown slug or
+  a draft answers 404, and a guide that could not be fetched (the API is down or answers with an error)
+  answers 503, so a search engine does not drop a real guide because of a passing fault. In the browser the
+  token is absent and the page only shows its "not found" or "could not load" text.
 - Code that touches `window`, `document` or `localStorage` must check the platform first
   (`isPlatformBrowser` or a `typeof` test). `AuthService`, `HistoryService`, `RazorpayCheckoutService` and
   `WhatsappEnquiryService` show the pattern.
@@ -292,17 +317,18 @@ These come from [AGENTS.md](../../AGENTS.md); that file is the authority.
 
 - [chat-widget.ts](../../projects/storefront/src/app/components/chat-widget.ts) has no backend. It answers
   from canned options and a fixed reply after a timer.
-- The journal guides ([journal-articles.ts](../../projects/storefront/src/app/core/journal-articles.ts)) and
-  the builder's option lists
+- The builder's option lists
   ([builder.service.ts](../../projects/storefront/src/app/services/builder.service.ts)) are written in the
-  source, not read from the API. A new guide needs a release.
-- The sitemap is built by the store API, which repeats the journal slugs by hand
-  (`SitemapController.java`). A guide added to `journal-articles.ts` must be added there too.
+  source, not read from the API.
+- The journal depends on the store API at render time. When the API cannot be reached, an article page
+  answers 503 during SSR and shows "We could not load that guide"; the list page shows that the guides could
+  not be loaded but still answers 200.
+- A journal guide can hold headings and paragraphs only: no pictures, links, lists or emphasis.
 - The builder reads at most 1,000 products (10 pages of 100, newest first) to find loose stones. A stone
   older than that is not offered.
-- The review form does not tell a customer that a review was approved or rejected. After a rejection the
-  customer may send a new review; while a review is pending or approved a second one is answered "You have
-  already reviewed this product".
+- The storefront itself shows a customer nothing about a review's decision; the store API e-mails it. After
+  a rejection the customer may send a new review; while a review is pending or approved a second one is
+  answered "You have already reviewed this product".
 - [seo.service.ts](../../projects/storefront/src/app/services/seo.service.ts) builds canonical links, Open Graph
   URLs and structured data from the address the shop is served from (the browser's origin, or the request's
   origin during SSR). It also honours a `site.baseUrl` setting, but `GET /api/v1/settings` does not return that

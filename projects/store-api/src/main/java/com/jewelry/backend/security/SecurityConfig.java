@@ -170,6 +170,8 @@ public class SecurityConfig {
           .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/repairs/*/invoice").permitAll()
           .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/inquiries").permitAll()
           .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/reviews/**").permitAll()
+          // The Journal's published buying guides are public reading.
+          .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/journal", "/api/v1/journal/**").permitAll()
           // Shopping channels and search engines fetch these without signing in.
           .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/feeds/**", "/api/v1/sitemap.xml").permitAll()
           .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").hasRole("ADMIN")

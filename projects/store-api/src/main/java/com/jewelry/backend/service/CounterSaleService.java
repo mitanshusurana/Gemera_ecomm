@@ -79,8 +79,61 @@ public class CounterSaleService {
     @Autowired
     StockService stockService;
 
-    /** One priced line, after the product was locked and checked. */
-    private record Priced(Product product, int quantity, BigDecimal unitPrice, BigDecimal value) {
+    @Autowired
+    com.jewelry.backend.repository.CustomInquiryRepository customInquiryRepository;
+
+    /**
+     * One priced line. {@code product} is null for a custom piece (made for
+     * this customer, not in the catalogue), which carries its own description
+     * and making time instead.
+     */
+    private record Priced(Product product, String description, int quantity, BigDecimal unitPrice, BigDecimal value,
+                          int makingDays) {
+    }
+
+    private static final int MAX_DESCRIPTION = 250;
+
+    /**
+     * Validates one requested line and prices it. With {@code lock} the
+     * product row is locked for the stock change that follows; a quote reads
+     * it plainly.
+     */
+    private Priced price(CounterSaleRequest.Line line, boolean lock) {
+        if (line == null) {
+            throw new IllegalArgumentException("Every line needs a piece.");
+        }
+        int quantity = line.getQuantity() == null ? 1 : line.getQuantity();
+        if (quantity < 1) {
+            throw new IllegalArgumentException("Quantities must be at least 1.");
+        }
+        if (line.getProductId() == null) {
+            String description = clean(line.getDescription());
+            if (description == null) {
+                throw new IllegalArgumentException("Describe the custom piece: the description is printed on the invoice.");
+            }
+            if (description.length() > MAX_DESCRIPTION) {
+                description = description.substring(0, MAX_DESCRIPTION);
+            }
+            BigDecimal unitPrice = money(line.getUnitPrice());
+            if (unitPrice.signum() <= 0) {
+                throw new IllegalArgumentException("Enter the price charged for " + description + ".");
+            }
+            int making = line.getMakingDays() == null ? 0 : line.getMakingDays();
+            if (making < 0 || making > ProductRulesService.MAX_MAKING_DAYS) {
+                throw new IllegalArgumentException("Making time must be between 0 and "
+                        + ProductRulesService.MAX_MAKING_DAYS + " days.");
+            }
+            return new Priced(null, description, quantity, unitPrice, unitPrice.multiply(BigDecimal.valueOf(quantity)), making);
+        }
+        Product product = (lock ? productRepository.findByIdWithPessimisticWrite(line.getProductId())
+                : productRepository.findById(line.getProductId()))
+                .orElseThrow(() -> new EntityNotFoundException("Product not found"));
+        BigDecimal unitPrice = line.getUnitPrice() != null ? money(line.getUnitPrice()) : money(product.getPrice());
+        if (unitPrice.signum() <= 0) {
+            throw new IllegalArgumentException(product.getName() + " has no price; enter the price charged.");
+        }
+        return new Priced(product, product.getName(), quantity, unitPrice,
+                unitPrice.multiply(BigDecimal.valueOf(quantity)), ProductRulesService.makingDays(product));
     }
 
     /** What the customer is to be told before paying; nothing is saved to produce it. */
@@ -101,22 +154,9 @@ public class CounterSaleService {
         List<Priced> priced = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CounterSaleRequest.Line line : request.getLines()) {
-            if (line == null || line.getProductId() == null) {
-                throw new IllegalArgumentException("Every line needs a product.");
-            }
-            int quantity = line.getQuantity() == null ? 1 : line.getQuantity();
-            if (quantity < 1) {
-                throw new IllegalArgumentException("Quantities must be at least 1.");
-            }
-            Product product = productRepository.findById(line.getProductId())
-                    .orElseThrow(() -> new EntityNotFoundException("Product not found"));
-            BigDecimal unitPrice = line.getUnitPrice() != null ? money(line.getUnitPrice()) : money(product.getPrice());
-            if (unitPrice.signum() <= 0) {
-                throw new IllegalArgumentException(product.getName() + " has no price; enter the price charged.");
-            }
-            BigDecimal value = unitPrice.multiply(BigDecimal.valueOf(quantity));
-            subtotal = subtotal.add(value);
-            priced.add(new Priced(product, quantity, unitPrice, value));
+            Priced p = price(line, false);
+            subtotal = subtotal.add(p.value());
+            priced.add(p);
         }
         subtotal = money(subtotal);
         BigDecimal discount = request.getDiscount() == null ? BigDecimal.ZERO.setScale(2) : money(request.getDiscount());
@@ -173,28 +213,16 @@ public class CounterSaleService {
         BigDecimal subtotal = BigDecimal.ZERO;
         int makingDays = 0;
         for (CounterSaleRequest.Line line : request.getLines()) {
-            if (line == null || line.getProductId() == null) {
-                throw new IllegalArgumentException("Every line needs a product.");
-            }
-            int quantity = line.getQuantity() == null ? 1 : line.getQuantity();
-            if (quantity < 1) {
-                throw new IllegalArgumentException("Quantities must be at least 1.");
-            }
-            Product product = productRepository.findByIdWithPessimisticWrite(line.getProductId())
-                    .orElseThrow(() -> new EntityNotFoundException("Product not found"));
-            BigDecimal unitPrice = line.getUnitPrice() != null ? money(line.getUnitPrice()) : money(product.getPrice());
-            if (unitPrice.signum() <= 0) {
-                throw new IllegalArgumentException(product.getName() + " has no price; enter the price charged.");
-            }
+            Priced p = price(line, true);
+            Product product = p.product();
             // Main stock is checked here; a store's own count is checked when it is taken, below.
-            if (storeId == null && product.getStock() != null && product.getStock() < quantity) {
+            if (product != null && storeId == null && product.getStock() != null && product.getStock() < p.quantity()) {
                 throw new IllegalArgumentException("Only " + product.getStock() + " of " + product.getName()
-                        + " in stock; the sale asks for " + quantity + ".");
+                        + " in stock; the sale asks for " + p.quantity() + ".");
             }
-            BigDecimal value = unitPrice.multiply(BigDecimal.valueOf(quantity));
-            subtotal = subtotal.add(value);
-            makingDays = Math.max(makingDays, ProductRulesService.makingDays(product));
-            priced.add(new Priced(product, quantity, unitPrice, value));
+            subtotal = subtotal.add(p.value());
+            makingDays = Math.max(makingDays, p.makingDays());
+            priced.add(p);
         }
         subtotal = money(subtotal);
 
@@ -271,8 +299,8 @@ public class CounterSaleService {
             // A made-to-order piece has no stock anywhere. A sale at a store takes
             // from that store's count and refuses when it holds fewer; otherwise
             // the main stock goes down.
-            if (ProductRulesService.isMadeToOrder(p.product())) {
-                // nothing on a shelf to take
+            if (p.product() == null || ProductRulesService.isMadeToOrder(p.product())) {
+                // a custom or made-to-order piece: nothing on a shelf to take
             } else if (storeId != null) {
                 stockService.sellFromStore(p.product().getId(), storeId, p.quantity());
             } else if (p.product().getStock() != null) {
@@ -282,22 +310,38 @@ public class CounterSaleService {
             OrderItem item = new OrderItem();
             item.setOrder(saved);
             item.setProduct(p.product());
-            item.setDescription(p.product().getName());
+            item.setDescription(p.description());
             item.setQuantity(p.quantity());
             item.setPrice(p.unitPrice());
-            item.setUnitCost(p.product().getCostPrice());
-            item.setMakingDays(ProductRulesService.isMadeToOrder(p.product())
-                    ? ProductRulesService.makingDays(p.product()) : null);
+            item.setUnitCost(p.product() == null ? null : p.product().getCostPrice());
+            item.setMakingDays(p.makingDays() > 0 ? p.makingDays() : null);
             orderItemRepository.save(item);
             saved.getItems().add(item);
         }
 
+        closeInquiry(request.getInquiryId(), saved);
         loyaltyService.earnForOrder(saved);
         invoiceService.issueAfterCommit(saved);
         audit(staffEmail, "Counter sale " + saved.getOrderNumber() + ": " + priced.size() + " line(s), Rs "
                 + total.toPlainString() + ", " + mode + ".");
         LOGGER.info("Counter sale " + saved.getOrderNumber() + " recorded (" + saved.getStatus() + ", total " + total + ")");
         return saved;
+    }
+
+    /**
+     * The sale settles a custom-design enquiry: mark it closed so it leaves
+     * the open list. An enquiry that no longer exists is ignored; the sale
+     * stands either way.
+     */
+    private void closeInquiry(UUID inquiryId, Order order) {
+        if (inquiryId == null || customInquiryRepository == null) {
+            return;
+        }
+        customInquiryRepository.findById(inquiryId).ifPresent(inquiry -> {
+            inquiry.setStatus("CLOSED");
+            customInquiryRepository.save(inquiry);
+            LOGGER.info("Inquiry " + inquiryId + " closed by counter sale " + order.getOrderNumber());
+        });
     }
 
     private String addressJson(String name, String phone, String state) {

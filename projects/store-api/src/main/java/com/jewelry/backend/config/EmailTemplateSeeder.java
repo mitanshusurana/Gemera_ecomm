@@ -112,7 +112,7 @@ public class EmailTemplateSeeder {
                     """
                     <p style="margin:0 0 16px;font-size:16px;">Dear {{customerName}},</p>
                     <p style="margin:0 0 16px;">Order <strong>{{orderNumber}}</strong> has been delivered. We hope it brings you joy for years to come.</p>
-                    <p style="margin:0 0 16px;">Every Caratloop piece comes with lifetime cleaning and a certificate you can verify at any time on <a href="{{storefrontUrl}}/verify-certificate" style="color:#8a6d1f;">caratloop</a>.</p>
+                    <p style="margin:0 0 16px;">Every Caratloop piece comes with lifetime cleaning. We can arrange any lab certification you need.</p>
                     <p style="margin:0;">If anything is not as expected, reply to this email within 7 days and we will make it right.</p>
                     """,
                     List.of("orderNumber", "customerName", "storefrontUrl")),
@@ -368,7 +368,7 @@ public class EmailTemplateSeeder {
                       </tr></thead>
                       <tbody>{{itemsHtml}}</tbody>
                     </table>
-                    <p style="margin:0 0 16px;">Please send the piece back by insured courier, in its original packaging with the certificate, quoting <strong>{{rmaNumber}}</strong> on the parcel, or bring it to any Caratloop store.</p>
+                    <p style="margin:0 0 16px;">Please send the piece back by insured courier, in its original packaging with any certificate that came with it, quoting <strong>{{rmaNumber}}</strong> on the parcel, or bring it to any Caratloop store.</p>
                     <p style="margin:0 0 16px;padding:12px 16px;border-left:3px solid #c9a44c;background:#faf7f0;">{{resolutionText}}: <strong>{{refundAmount}}</strong>{{feeText}}</p>
                     <p style="margin:0;">Follow the return from <a href="{{storefrontUrl}}/account?tab=orders" style="color:#8a6d1f;">your account</a>.</p>
                     """,
@@ -446,6 +446,42 @@ public class EmailTemplateSeeder {
         }
         if (created > 0) {
             System.out.println("Email templates initialized: " + created + " created.");
+        }
+        correctStoredWording();
+    }
+
+    /**
+     * Templates are created once and then belong to the shop, so a correction
+     * to the seed text never reaches a database that already holds the
+     * template. These are sentences that must not stay in use; a stored
+     * template that still contains one exactly is corrected, and one that
+     * staff have rewritten is left alone.
+     */
+    static final List<String[]> WORDING_CORRECTIONS = List.of(
+            // A piece carries a certificate only when its product says so; the old line promised one on every order.
+            new String[] {ORDER_DELIVERED,
+                    "Every Caratloop piece comes with lifetime cleaning and a certificate you can verify at any time on "
+                            + "<a href=\"{{storefrontUrl}}/verify-certificate\" style=\"color:#8a6d1f;\">caratloop</a>.",
+                    "Every Caratloop piece comes with lifetime cleaning. We can arrange any lab certification you need."},
+            new String[] {RETURN_APPROVED,
+                    "in its original packaging with the certificate, quoting",
+                    "in its original packaging with any certificate that came with it, quoting"});
+
+    private void correctStoredWording() {
+        for (String[] fix : WORDING_CORRECTIONS) {
+            try {
+                emailTemplateRepository.findByName(fix[0]).ifPresent(template -> {
+                    String html = template.getHtmlContent();
+                    if (html != null && html.contains(fix[1])) {
+                        template.setHtmlContent(html.replace(fix[1], fix[2]));
+                        emailTemplateRepository.save(template);
+                        System.out.println("Email template " + fix[0] + ": wording corrected.");
+                    }
+                });
+            } catch (RuntimeException e) {
+                // A wording fix must never stop the shop from starting.
+                System.out.println("Email template " + fix[0] + ": wording could not be corrected: " + e.getMessage());
+            }
         }
     }
 

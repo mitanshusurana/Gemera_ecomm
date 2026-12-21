@@ -13,19 +13,19 @@ Code lives in `src/main/java/com/jewelry/backend`. File counts are for the curre
 | Package | Files | What it holds |
 |---|---|---|
 | (root) | 1 | `BackendApplication`: enables scheduling, caching and JPA auditing |
-| `controller` | 43 | REST endpoints. `Admin*` controllers and `AnalyticsController` live under `/api/v1/admin`. Some controllers (`OrderController`, `ProductController`, `RFQController`, `AppointmentController`, `ReturnController`, `TreasurePlanController`, `LoyaltyController`, `FeedController`) mix customer and staff methods |
-| `service` | 44 | Business logic, one class per area (see the table below) |
+| `controller` | 46 | REST endpoints. `Admin*` controllers and `AnalyticsController` live under `/api/v1/admin`. Some controllers (`OrderController`, `ProductController`, `RFQController`, `AppointmentController`, `ReturnController`, `TreasurePlanController`, `LoyaltyController`, `FeedController`) mix customer and staff methods |
+| `service` | 45 | Business logic, one class per area (see the table below) |
 | `service/notification` | 13 | `NotificationService` fans one event out to e-mail, WhatsApp and SMS; provider interfaces and implementations; two reminder jobs |
 | `service/social` | 3 | The social post queue, the Meta publisher and its job |
 | `service/growth` | 1 | `LeadService`: lead capture, de-duplication and the stage pipeline |
 | `pricing` | 4 | Pure price arithmetic, no Spring and no I/O (section 3) |
 | `security` | 7 | JWT filter and utilities, `SecurityConfig`, `StaffPermissions`, `AccessService`, `AutomationKeyFilter`, `RateLimitingFilter` |
-| `config` | 4 | `DataInitializer` (admin user, category tree), `EmailTemplateSeeder`, `SchemaPatches`, `OpenApiConfig` |
-| `entity` | 56 | JPA entities; `BaseEntity` supplies id and audit timestamps |
-| `repository` | 51 | Spring Data JPA repositories; `AnalyticsRepository` holds the aggregate queries |
+| `config` | 5 | `DataInitializer` (admin user, category tree), `EmailTemplateSeeder`, `JournalSeeder` (the first six journal guides), `SchemaPatches`, `OpenApiConfig` |
+| `entity` | 57 | JPA entities (56, one table each); `BaseEntity` supplies id and audit timestamps |
+| `repository` | 52 | Spring Data JPA repositories; `AnalyticsRepository` holds the aggregate queries |
 | `specification` | 1 | `ProductSpecifications`: the criteria filters for `GET /products`, including the `Visibility` enum |
 | `search` | 1 | `SearchSynonyms`: static synonym groups for product search (Hindi and trade names) |
-| `dto` | 90 | Request and response shapes |
+| `dto` | 92 | Request and response shapes |
 | `mapper` | 1 | `EntityMapper`: entity to DTO mapping. It leaves staff-only product fields null |
 | `exception` | 1 | `GlobalExceptionHandler` (section 5) |
 | `util` | 7 | `AmountInWords`, `IndianMoney`, `GstStateCodes`, `PhoneNumbers`, `ClientIp`, `EmailText`, `CustomMultipartFile` |
@@ -35,7 +35,7 @@ Main services:
 | Class | Area |
 |---|---|
 | `AuthService`, `RefreshTokenService`, `UserDetailsServiceImpl`, `UserService`, `StaffService` | Sign-in, tokens, customer profile, staff accounts |
-| `ProductService`, `ProductRulesService`, `StoreService`, `ReviewService`, `CertificateService` | Catalogue, item-type rules, stores, reviews and their moderation, certificates |
+| `ProductService`, `ProductRulesService`, `StoreService`, `ReviewService`, `CertificateService`, `JournalService` | Catalogue, item-type rules, stores, reviews and their moderation, the certificate register and its public lookup, the journal guides |
 | `MetalRateService`, `MetalRateBoardService`, `MetalRateAutoLockJob` | Metal feeds, the daily rate board, the auto-lock job |
 | `CartService`, `CouponService`, `GiftCardService`, `LoyaltyService`, `TreasurePlanService` | Cart totals and the things that reduce or pay them |
 | `OrderService`, `ManualOrderService`, `CounterSaleService`, `OrderCompletionService`, `PaymentService`, `PaymentWebhookService` | Orders, counter sales, Razorpay orders, verification, refunds, the webhook |
@@ -76,6 +76,16 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 | POST | `/api/v1/admin/categories` | staff: `categories.write` |  | `createCategory` | Create a category |
 | PUT | `/api/v1/admin/categories/{id}` | staff: `categories.write` |  | `updateCategory` | Update a category |
 | DELETE | `/api/v1/admin/categories/{id}` | staff: `categories.write` |  | `deleteCategory` | Delete a category |
+
+#### [AdminCertificateController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminCertificateController.java)
+
+| Method | Path | Access | Auto | Handler | Summary |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/certificates` | staff: `products.write`, not the automation role | no | `list` | List registered certificates, newest first; search matches part of the report number |
+| GET | `/api/v1/admin/certificates/{id}` | staff: `products.write`, not the automation role | no | `get` | One registered certificate |
+| POST | `/api/v1/admin/certificates` | staff: `products.write`, not the automation role | no | `create` | Register a certificate (lab and report number required; 409 when the number is already registered) |
+| PUT | `/api/v1/admin/certificates/{id}` | staff: `products.write`, not the automation role | no | `update` | Update a certificate (replaces every editable field) |
+| DELETE | `/api/v1/admin/certificates/{id}` | staff: `products.write`, not the automation role | no | `delete` | Delete a certificate from the register |
 
 #### [AdminController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminController.java)
 
@@ -134,6 +144,15 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 | GET | `/api/v1/admin/inventory/incomplete` | staff: `stock.read` | yes | `incomplete` | Products that fail their item-type rules, with the missing fields as labels (ordered by name, max 2000) |
 | PUT | `/api/v1/admin/inventory/erp-codes` | staff: `stock.write` |  | `mapErpCodes` | Bulk map SKUs to ERP material codes: body [{sku, erpMaterialCode}]; a blank code clears the mapping |
 | PUT | `/api/v1/admin/inventory/cost-prices` | staff: `products.write` | yes | `importCostPrices` | Bulk set landed cost per unit: body [{sku, costPrice}]; a null cost clears it |
+
+#### [AdminJournalController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminJournalController.java)
+
+| Method | Path | Access | Auto | Handler | Summary |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/journal` | staff: `products.write`, not the automation role | no | `list` | List every guide, drafts included, newest first |
+| POST | `/api/v1/admin/journal` | staff: `products.write`, not the automation role | no | `create` | Create a guide (400 when the slug is not valid or already exists) |
+| PUT | `/api/v1/admin/journal/{id}` | staff: `products.write`, not the automation role | no | `update` | Update a guide |
+| DELETE | `/api/v1/admin/journal/{id}` | staff: `products.write`, not the automation role | no | `delete` | Delete a guide for good |
 
 #### [AdminLeadController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/AdminLeadController.java)
 
@@ -312,7 +331,7 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 | Method | Path | Access | Auto | Handler | Summary |
 |---|---|---|---|---|---|
 | GET | `/api/v1/certificates/{reportNumber}` | public |  | `verifyCertificate` | Verify certificate: Certificate table first, then a product's lab report number |
-| GET | `/api/v1/certificates/{reportNumber}/download` | public |  | `downloadCertificate` | Download Certificate PDF |
+| GET | `/api/v1/certificates/{reportNumber}/download` | public |  | `downloadCertificate` | Download the registered certificate's PDF as stored, or a one-page summary of the record when no PDF is stored |
 
 #### [CustomInquiryController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/CustomInquiryController.java)
 
@@ -357,6 +376,13 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 | POST | `/api/v1/gift-cards/purchase` | public |  | `purchase` | Start a gift card purchase: creates a PENDING_PAYMENT card and a Razorpay order |
 | POST | `/api/v1/gift-cards/{giftCardId}/confirm` | public |  | `confirm` | Confirm the Razorpay payment and activate the gift card (idempotent) |
 | GET | `/api/v1/gift-cards/{code}/balance` | public |  | `balance` | Check a gift card's balance by code (code is returned masked) |
+
+#### [JournalController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/JournalController.java)
+
+| Method | Path | Access | Auto | Handler | Summary |
+|---|---|---|---|---|---|
+| GET | `/api/v1/journal` | public |  | `list` | List the published guides, newest first (no body) |
+| GET | `/api/v1/journal/{slug}` | public |  | `get` | One published guide with its body (404 when there is none or it is a draft) |
 
 #### [LoyaltyController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/LoyaltyController.java)
 
@@ -534,7 +560,7 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 | POST | `/api/v1/users/wishlist` | signed in |  | `addToWishlist` | Add item to wishlist |
 | DELETE | `/api/v1/users/wishlist/{productId}` | signed in |  | `removeFromWishlist` | Remove item from wishlist |
 
-Totals: 251 endpoints in 43 controllers. 48 public, 60 signed in, 142 with a staff permission key, 1 with another expression. 47 are open to the automation role.
+Totals: 262 endpoints in 46 controllers. 50 public, 60 signed in, 151 with a staff permission key, 1 with another expression. 47 are open to the automation role.
 
 ### Endpoints that branch on the caller
 
@@ -553,6 +579,9 @@ The table shows the declared rule. These methods apply a further rule in code:
 | `GET /api/v1/treasure/accounts/{id}/redeemable` | Owner, or `treasure.write` |
 | `POST /api/v1/reviews` | The caller needs a `DELIVERED` order that holds the product, and no earlier review of it in any status |
 | `GET /api/v1/reviews/product/{productId}` | Returns approved reviews only; a review with no status counts as approved |
+| `GET /api/v1/certificates/{reportNumber}` and `.../download` | The certificate register first; when no certificate is registered under the number, the product whose lab report number matches. 404 only when both miss |
+| `GET /api/v1/journal`, `GET /api/v1/journal/{slug}` | Published guides only; a draft answers 404, the same as a slug that does not exist |
+| `PATCH /api/v1/inquiries/{id}/status` | The status must be `PENDING`, `REVIEWED`, `CONTACTED` or `CLOSED`; anything else is a 400 |
 | `POST /api/v1/email/unsubscribe` | Own address, or `emails.write` |
 | `POST /api/v1/payments/webhook` | No JWT; the `X-Razorpay-Signature` HMAC is verified with `RAZORPAY_WEBHOOK_SECRET` |
 | Guest endpoints for repairs, exchange tracking and appointments | The job, request or booking number plus the phone number it was placed with |
@@ -575,7 +604,14 @@ as they do for a web order.
   `{productId, quantity, unitPrice}` (the product's price when `unitPrice` is absent); optional `storeId`,
   the shop the pieces are taken from (absent means the main stock; an id that is not a store is refused);
   `discount` in rupees off the whole bill before tax; `paymentMode` (`CASH`, `UPI`, `CARD` or
-  `BANK_TRANSFER`) and `paymentReference`.
+  `BANK_TRANSFER`) and `paymentReference`; optional `inquiryId`, the custom-design enquiry the sale settles.
+- A line without a `productId` is a custom piece: something made for this customer that is not in the
+  catalogue. It needs a `description` (printed on the invoice; cut to 250 characters) and a `unitPrice` above
+  zero, and may carry `makingDays` (0 to 180; absent or 0 means the piece is handed over now). A line with a
+  `productId` ignores both fields.
+- A custom piece has no product, so `ProductRulesService.taxClass` puts it in the `OTHER` class: it is taxed
+  at `taxRateDefault` and the invoice line carries HSN 7113. Its order line has no SKU, no ERP material code
+  and no unit cost.
 - `POST /admin/counter-sales/quote` reads only the lines and the discount. It returns `subtotal`, `discount`,
   `tax`, `total`, `panRequired` and `cashAllowed`, and saves nothing.
 - Tax is worked out as in the cart: the discount is spread over the lines by value and each line is taxed at
@@ -590,9 +626,12 @@ as they do for a web order.
   `product_stocks` row through `StockService.sellFromStore`, under a row lock. `Product.stock` is left alone.
   A shop that holds fewer pieces, or has no row for the product, refuses the sale and nothing is saved. The
   quote endpoint does not look at stock, so this refusal comes only on saving.
-- A made-to-order line takes no stock from either place.
-- The status is `DELIVERED`, with `deliveredAt` set. When a line is made to order the status is `PAID` and
-  `dispatchBy` is today plus the longest making time.
+- A made-to-order line and a custom piece take no stock from either place.
+- The status is `DELIVERED`, with `deliveredAt` set. When a line is made to order, or a custom piece carries
+  making days, the status is `PAID` and `dispatchBy` is today plus the longest making time.
+- With an `inquiryId`, `CounterSaleService.closeInquiry` sets that enquiry's status to `CLOSED` in the same
+  transaction. An id that matches no enquiry is ignored and the sale stands. The order keeps no reference to
+  the enquiry; only a log line names both.
 - After the commit the tax invoice is issued in the same number series as web orders
   (`InvoiceService.issueAfterCommit`), which queues the ERP `SALE`. Loyalty points are earned when the order
   has a user. An audit log row of type `COUNTER_SALE` is written.
@@ -625,11 +664,18 @@ as they do for a web order.
   kept in `moderationNote` and never shown to customers. Delete removes the row.
 - Each of the three writes an audit log row (`REVIEW_APPROVE`, `REVIEW_REJECT`, `REVIEW_DELETE`) that names
   the review, its rating and the product, not the customer.
+- Approve and reject e-mail the customer (`ReviewService.tellCustomer`), but only when the call changes the
+  status: approving a review that is already approved sends nothing. The message is built in code
+  (`decisionHtml`, notification type `REVIEW_DECISION`), not from a stored template, and goes by e-mail only.
+  It names the product and links to its page; the staff note is never included. A customer who switched
+  e-mail off (`User.notifyEmail` is false) gets none, and a failure to send is logged and does not undo the
+  decision. Deleting a review sends nothing.
 
 ### Made-to-order tracking
 
 - `OrderItem.makingDays` is the product's making time when the piece was made to order at the time of
   purchase, otherwise null. `OrderService` (checkout), `ManualOrderService` and `CounterSaleService` set it.
+  For a custom piece sold at the counter it is the `makingDays` staff typed on the line.
 - `Order.dispatchBy` is the day the order should leave the workshop: the order date plus the longest making
   time of its lines, null when every line is a stocked piece. `OrderService`, `CounterSaleService` and
   `ManualOrderService` (an order made from an accepted quote, or the replacement for a return) set it.
@@ -658,11 +704,96 @@ as they do for a web order.
 ### Gift cards and the ERP
 
 - When a card bought on the storefront is paid, `GiftCardService` calls `ErpSyncService.enqueueGiftCardSale`
-  in the same transaction. It queues an `ADVANCE` event with reference `GC-<card code>`. Cards issued by
-  staff, for old gold or for a return are not queued.
-- An order paid with a gift card no longer reports a "Gift card" payment to the ERP. The sale payload carries
-  `gift_card_applied` for a bought card or return store credit and `exchange_credit` for an old-gold card.
-  The table in [architecture.md](architecture.md), section 4, lists each block and its posting.
+  in the same transaction. It queues an `ADVANCE` event with reference `GC-<card code>`.
+- `POST /admin/gift-cards`
+  ([AdminIssueGiftCardRequest.java](../../projects/store-api/src/main/java/com/jewelry/backend/dto/AdminIssueGiftCardRequest.java))
+  takes `paymentMode` (`CASH`, `UPI`, `CARD`, `BANK_TRANSFER`, or `FREE` for a card the shop gives away) and
+  `paymentReference` (at most 100 characters). Both are stored on the card and `GiftCardDTO` returns
+  `paymentMode`. Any other mode is a 400. The Admin form always sends a mode; the API itself accepts a
+  request without one and stores none.
+- A staff-issued card with one of the four money modes is queued as an `ADVANCE` when it is issued, like a
+  bought card. The payload's mode is `Cash`, `UPI`, `Card` or `Bank transfer`, with the reference, and its
+  customer is the person the card was made out to (`recipientName`, `recipientEmail`): the issue form takes
+  no other detail of who paid. A `FREE` card, a staff-issued card with no mode, and cards for old gold or
+  for a return are not queued (`ErpSyncService.giftCardWasPaidFor`).
+- An order paid with a gift card reports no "Gift card" payment to the ERP. The sale payload carries one of
+  three blocks: `gift_card_applied` for a card that was paid for (bought online, or issued by staff against
+  a counter payment) or for return store credit; `gift_card_given` (`amount`, `reference`) for a staff-issued
+  `FREE` card; `exchange_credit` for an old-gold card. A staff-issued card with no payment mode, which is
+  every such card issued before the form asked, sends no block. The table in
+  [architecture.md](architecture.md), section 4, lists each block and its posting.
+
+### Certificate register
+
+[CertificateService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/CertificateService.java)
+keeps the `certificates` table and answers the public lookup behind the storefront's verify page.
+
+- The admin endpoints read and write
+  [CertificateDTO.java](../../projects/store-api/src/main/java/com/jewelry/backend/dto/CertificateDTO.java).
+  The lab and the report number are required, each at most 100 characters. The report number may not
+  contain `/`, `\`, `?`, `#` or `%`, because it becomes part of the lookup address. A number that is already
+  registered, ignoring case, is refused with 409.
+- `dateIssued` must be an ISO date (`2024-03-31`), `carat` above zero, and the other text fields at most 255
+  characters. `PUT` replaces every editable field: a value the request leaves out is cleared.
+- A certificate may be linked to a product by `productSku` (it wins; an unknown SKU is a 400) or by
+  `productId`. `Certificate.productId` is a plain id, not a relation, so deleting the product does not fail
+  and a link whose product is gone is ignored.
+- There is no upload endpoint for certificates. The Admin sends the file to `POST /products/upload-image`
+  (the same permission) and passes the returned address as `fileUrl`, which must be an `http` or `https`
+  address ending in `.pdf`, `.jpg`, `.jpeg`, `.png` or `.webp`. The server sets `imageUrl` itself: the same
+  address when the file is a picture, nothing when it is a PDF.
+- Create, update and delete each write an audit log row (`CERTIFICATE_CREATE`, `CERTIFICATE_UPDATE`,
+  `CERTIFICATE_DELETE`) that names the lab and the report number.
+- `GET /admin/certificates` is paged (`page`, `size` up to 200), newest first; `search` matches any part of
+  the report number, ignoring case.
+- `GET /certificates/{reportNumber}` trims the number and looks in the register first, ignoring case. When no
+  certificate is registered it falls back to the product whose `labReportNumber` matches and builds the
+  answer from that product (`CertificateService.fromProduct`). A registered certificate carries `productId`,
+  which the verify page uses for "View product", only when its linked product still exists and is not a
+  draft.
+- `GET /certificates/{reportNumber}/download` serves the stored file when the certificate is registered, its
+  `fileUrl` ends in `.pdf` and lies under the file store's public address (`R2_PUBLIC_URL`), and the file
+  read back is a PDF of at most 20 MB. In every other case (a picture was uploaded, nothing was uploaded,
+  the file cannot be read, or only a product carries the number) it returns a one-page PDF that lists the
+  details on record and says that it is the shop's own record, not the laboratory's document.
+
+### Journal guides
+
+The storefront's buying guides are rows of `journal_articles`
+([JournalArticle.java](../../projects/store-api/src/main/java/com/jewelry/backend/entity/JournalArticle.java)),
+served and edited through
+[JournalService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/JournalService.java).
+
+- Fields: `slug` (unique; lower-case letters and digits in groups joined by single hyphens; at most 120
+  characters), `title` (required, at most 200), `summary` (at most 500), `topic` (at most 60),
+  `readingMinutes` (1 to 120; when left empty it is estimated from the body at 200 words a minute), `body`
+  (required) and `published`.
+- Body format: plain text. A line that starts with `## ` is a section heading. A blank line ends a
+  paragraph; lines that follow each other without a blank line are one paragraph. Nothing else is
+  interpreted: HTML and Markdown are shown as typed. The server stores the body trimmed, with Unix line
+  endings.
+- `GET /journal` lists the published guides, newest first, without their bodies. `GET /journal/{slug}`
+  returns one published guide. Both are public (`SecurityConfig` permits `GET /api/v1/journal` and
+  `/api/v1/journal/**`).
+- The admin endpoints use `AdminJournalArticleDTO` (in
+  [JournalDtos.java](../../projects/store-api/src/main/java/com/jewelry/backend/dto/JournalDtos.java)). A slug
+  that is not valid or is already taken, a missing title and an empty body are each a 400. A new guide is a
+  draft unless `published` is true; an update that leaves `published` out keeps the current value. Delete
+  removes the row. None of these writes an audit log row.
+- [JournalSeeder.java](../../projects/store-api/src/main/java/com/jewelry/backend/config/JournalSeeder.java)
+  runs at every start, called from `DataInitializer`. When the table is empty it inserts the six guides that
+  used to be typed into the storefront's code, as published rows. When the table holds any guide it does
+  nothing, so an edited or deleted guide is not put back while at least one guide remains. A failure is
+  logged, any rows already inserted are removed, and start-up continues.
+
+### Custom-design enquiries
+
+- `PATCH /inquiries/{id}/status` takes `{status}`. The id is the UUID every entity inherits from
+  `BaseEntity`. `CustomInquiryRepository` used to be declared with a `Long` id, so this call never found its
+  row; it is declared with a `UUID` now.
+- The status is upper-cased and must be `PENDING`, `REVIEWED`, `CONTACTED` or `CLOSED`
+  (`CustomInquiryService.STATUSES`); anything else is a 400, and an unknown id is a 404.
+- A counter sale that names an enquiry in `inquiryId` closes it (see Counter sales).
 
 ## 3. Pricing engine
 
@@ -754,10 +885,10 @@ the feeds on each request from the live catalogue; there is no export step.
 
 The sitemap lists a fixed set of storefront pages and then the product pages. The fixed set is the home
 page, `/products`, `/about`, `/contact`, `/login`, the service pages (`/builder`, `/custom-design`,
-`/gold-rate`, `/gift-card`, `/treasure`, `/exchange`, `/repairs`, `/appointments`, `/stores`), `/journal`
-and the six journal guides. The journal slugs are typed into `SitemapController` and repeat the storefront's
-[journal-articles.ts](../../projects/storefront/src/app/core/journal-articles.ts); a guide added there must be
-added here too.
+`/gold-rate`, `/gift-card`, `/treasure`, `/exchange`, `/repairs`, `/appointments`, `/stores`) and
+`/journal`. After the fixed set comes one `/journal/<slug>` entry for each published guide, read from
+`journal_articles` (`JournalArticleRepository.findByPublishedTrueOrderByCreatedAtDesc`), so a guide appears in
+the sitemap when it is published and leaves it when it is unpublished or deleted.
 
 A product is in the feeds when `FeedService.exclusionReason()` returns null: it is published, not flagged
 `excludeFromFeeds`, and has a name, a SKU, a price above zero and at least one `https` photo. Product links
@@ -812,14 +943,21 @@ There is no migration tool for the store database.
   `Review.status` follows it: `null` counts as approved, because those reviews were already public.
 - A rename, a type change other than varchar to text, or a new constraint on existing data needs manual SQL
   on the database.
-- Reference data is seeded at start-up by `DataInitializer` (admin user, category tree) and
-  `EmailTemplateSeeder` (e-mail templates), create-if-missing.
+- Reference data is seeded at start-up by `DataInitializer` (admin user, category tree),
+  `EmailTemplateSeeder` (e-mail templates), both create-if-missing, and `JournalSeeder` (the six journal
+  guides, only into an empty table).
+- A stored e-mail template belongs to the shop, so a change to the seed text does not reach a database that
+  already holds the template. `EmailTemplateSeeder.correctStoredWording` is the exception: at each start it
+  replaces the sentences listed in `WORDING_CORRECTIONS` in a stored template that still contains one
+  exactly, and leaves a template that staff have rewritten alone. Two are listed: `order-delivered` no
+  longer says that every piece comes with a certificate (it says "We can arrange any lab certification you
+  need."), and `return-approved` asks for "any certificate that came with it".
 
 [docs/BACKEND_CONSOLIDATION.md](../BACKEND_CONSOLIDATION.md) proposes freezing this schema under Alembic.
 
 ## 7. Tests
 
-- Tests are in `src/test/java/com/jewelry/backend`, 39 classes: unit tests for pricing, rules, services and
+- Tests are in `src/test/java/com/jewelry/backend`, 42 classes: unit tests for pricing, rules, services and
   utilities, a `@WebMvcTest` for admin authorisation, and two `@SpringBootTest` classes.
 - They need no database and no network. The `test` profile
   ([application-test.yml](../../projects/store-api/src/test/resources/application-test.yml)) uses in-memory
@@ -836,18 +974,42 @@ There is no migration tool for the store database.
 - No migration tool; see section 6.
 - The permission key `labels.print` is defined in `StaffPermissions` but no endpoint checks it. It is used
   only by the admin route guard.
-- Nothing tells a customer that a review was approved or rejected. A rejected review that the customer
-  writes again is deleted, with its moderation note; the audit log keeps the `REVIEW_REJECT` line.
+- A rejected review that the customer writes again is deleted, with its moderation note; the audit log
+  keeps the `REVIEW_REJECT` line.
+- The review decision e-mail is fixed text in `ReviewService.decisionHtml`. It is not one of the stored
+  e-mail templates and does not go through `NotificationService`, so staff cannot reword it and it is never
+  sent by WhatsApp or SMS.
 - Refunding a counter sale records the amount and sends it to the ERP; it moves no money. Staff hand it back
   over the counter.
 - Stock sold from a shop's count, or put back on it, by a counter sale writes no audit log row of its own;
   the `COUNTER_SALE` row does not name the shop, so only the order's `counterStoreId` says where the pieces
   came from.
 - Closing a Treasure plan records the money paid back; it does not pay it.
-- A gift card issued by staff sends no set-off to the ERP, so the part of the invoice it paid stays open
-  there. A card that was spent, restored by a cancelled order and then spent by a different customer needs a
-  manual transfer between the parties in the ERP.
-- The journal slugs in `SitemapController` are a hand-kept copy of the storefront's list.
+- A gift card that staff issued with no payment mode (every such card issued before the form asked, and any
+  issued through the API without one) sends no block to the ERP, so the part of the invoice it paid stays
+  open there. A card that was spent, restored by a cancelled order and then spent by a different customer
+  needs a manual transfer between the parties in the ERP.
+- The advance for a staff-issued gift card is booked in the name the card was made out to, because the issue
+  form does not ask who paid. Issuing a card writes no audit log row.
+- A custom piece on a counter sale always falls in the `OTHER` tax class (`taxRateDefault`, HSN 7113). Staff
+  cannot give it another rate or HSN code, and it has no cost price, so analytics counts it as unknown cost.
+- A counter sale closes the enquiry named in `inquiryId` but the order stores no link to it.
+- Certificate files go through `POST /products/upload-image`, which checks neither the file's type nor its
+  size; only the multipart limit (50 MB) applies. The 10 MB limit and the list of types are checked by the
+  Admin screen alone. A JPEG or PNG is converted to WebP with the product-photo settings (auto-level and
+  enhance), which can change how a scanned report looks; a PDF is stored untouched, so PDF is the better
+  upload.
+- Report numbers are unique ignoring case only in `CertificateService`. The unique constraint on
+  `certificates.report_number` compares exact text, so two requests at the same moment, or a row written
+  outside the API, could leave two numbers that differ only in capitals; the lookup then answers the first
+  it finds.
+- A stored certificate PDF larger than 20 MB, or one whose address is not under `R2_PUBLIC_URL`, is not
+  served; the download answers with the summary page instead and says nothing about the stored file.
+- Deleting every journal guide brings the six seeded guides back at the next start, because `JournalSeeder`
+  fills an empty table. Journal edits write no audit log row.
+- The certificate register and the journal admin endpoints ask for `products.write` and refuse the automation
+  role by name (`@access.currentRole() != 'AUTOMATION'`), as the lead delete does: certificates and published
+  guides are changed by people only.
 - `TreasurePlanService.sendMaturedEmail` has a `TODO(notifications)`: the plan-matured message goes out by
   e-mail only, not through `NotificationService`.
 - `POST /api/v1/admin/backup` records an audit log entry (`SYSTEM_BACKUP`) and returns a message saying that

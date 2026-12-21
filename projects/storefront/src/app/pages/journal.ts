@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { JOURNAL_ARTICLES } from '../core/journal-articles';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { JournalService, JournalSummary } from '../services/journal.service';
 import { SeoService } from '../services/seo.service';
 
 @Component({
@@ -27,18 +28,25 @@ import { SeoService } from '../services/seo.service';
 
       <!-- Article list -->
       <section class="max-w-[1100px] mx-auto px-4 sm:px-6 md:px-12 py-12 md:py-16" aria-label="Guides">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
+        <p *ngIf="status() === 'loading'" class="text-sm text-[#6e6e73] text-center py-8">Loading the guides...</p>
+        <p *ngIf="status() === 'failed'" class="text-sm text-[#6e6e73] text-center py-8" role="status">
+          The guides could not be loaded just now. Please try again in a moment.
+        </p>
+        <p *ngIf="status() === 'ready' && articles().length === 0" class="text-sm text-[#6e6e73] text-center py-8">
+          No guides have been published yet.
+        </p>
+        <div *ngIf="articles().length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
           <a
-            *ngFor="let article of articles"
+            *ngFor="let article of articles()"
             [routerLink]="['/journal', article.slug]"
             class="store-utility-card active-press group !p-6 sm:!p-8"
           >
             <div>
-              <p class="text-xs uppercase tracking-[0.15em] font-semibold text-[#D4AF37] mb-3">{{ article.topic }}</p>
+              <p *ngIf="article.topic" class="text-xs uppercase tracking-[0.15em] font-semibold text-[#D4AF37] mb-3">{{ article.topic }}</p>
               <h2 class="font-display font-semibold text-xl sm:text-2xl text-[#1d1d1f] tracking-tight leading-snug mb-3 group-hover:text-[#D4AF37] transition-colors">
                 {{ article.title }}
               </h2>
-              <p class="text-sm text-[#6e6e73] leading-relaxed">{{ article.summary }}</p>
+              <p *ngIf="article.summary" class="text-sm text-[#6e6e73] leading-relaxed">{{ article.summary }}</p>
             </div>
             <div class="flex items-center justify-between mt-6 pt-4 border-t border-[#f0f0f0] text-xs">
               <span class="text-[#7a7a7a]">{{ article.readingMinutes }} min read</span>
@@ -68,22 +76,47 @@ import { SeoService } from '../services/seo.service';
 })
 export class JournalComponent implements OnInit {
   private seo = inject(SeoService);
+  private journal = inject(JournalService);
 
-  readonly articles = JOURNAL_ARTICLES;
+  /** The published guides, as the store API lists them (newest first). */
+  readonly articles = signal<JournalSummary[]>([]);
+  readonly status = signal<'loading' | 'ready' | 'failed'>('loading');
+
+  constructor() {
+    this.journal
+      .listArticles()
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (articles) => {
+          this.articles.set(articles);
+          this.status.set('ready');
+          this.describeList(articles);
+        },
+        error: () => {
+          this.articles.set([]);
+          this.status.set('failed');
+        },
+      });
+  }
 
   ngOnInit(): void {
-    const origin = this.seo.siteOrigin();
     this.seo.updateTags({
       title: 'Gemstone Buying Guides | The Caratloop Journal',
       description:
-        'Guides for buying gemstones in India: carat and ratti, judging an emerald, ruby and sapphire treatments, choosing a yellow sapphire, lab reports and jewellery care.',
-      url: `${origin}/journal`,
+        'Guides for buying gemstones in India: weight, colour, treatments, laboratory reports and jewellery care.',
+      url: `${this.seo.siteOrigin()}/journal`,
     });
+  }
+
+  /** Structured data for the list; written once the guides are known. */
+  private describeList(articles: JournalSummary[]): void {
+    if (articles.length === 0) return;
+    const origin = this.seo.siteOrigin();
     this.seo.setJsonLd({
       '@context': 'https://schema.org',
       '@type': 'ItemList',
       name: 'The Caratloop Journal',
-      itemListElement: this.articles.map((article, index) => ({
+      itemListElement: articles.map((article, index) => ({
         '@type': 'ListItem',
         position: index + 1,
         name: article.title,

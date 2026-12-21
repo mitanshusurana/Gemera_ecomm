@@ -51,6 +51,9 @@ public class GiftCardService {
     private static final String DEFAULT_THEME = "classic";
     private static final Set<String> THEMES = Set.of("classic", "gold", "ruby");
     private static final int VALIDITY_MONTHS = 12;
+    /** How a staff-issued card may be paid for; FREE is a card the shop gives away. */
+    public static final String PAYMENT_FREE = "FREE";
+    static final Set<String> ISSUE_PAYMENT_MODES = Set.of("CASH", "UPI", "CARD", "BANK_TRANSFER", PAYMENT_FREE);
     private static final DateTimeFormatter EXPIRY_FORMAT = DateTimeFormatter.ofPattern("d MMMM yyyy");
 
     private final SecureRandom random = new SecureRandom();
@@ -345,9 +348,21 @@ public class GiftCardService {
         card.setIssuedBy(adminEmail);
         card.setStatus(GiftCard.STATUS_PENDING_PAYMENT);
         card.setSource(GiftCard.SOURCE_ADMIN);
+        String mode = request.getPaymentMode() == null ? "" : request.getPaymentMode().trim().toUpperCase();
+        if (!mode.isEmpty() && !ISSUE_PAYMENT_MODES.contains(mode)) {
+            throw new IllegalArgumentException("Say how the card was paid for: CASH, UPI, CARD, BANK_TRANSFER or FREE.");
+        }
+        card.setPaymentMode(mode.isEmpty() ? null : mode);
+        card.setPaymentReference(optionalText(request.getPaymentReference(), 100));
 
         activate(card);
         GiftCard saved = giftCardRepository.save(card);
+
+        // Money taken at the counter for the card is an advance, as for a card
+        // bought online. A free card is booked only when it is spent.
+        if (erpSyncService != null) {
+            erpSyncService.enqueueGiftCardSale(saved);
+        }
 
         sendRecipientEmail(saved);
         return saved;
@@ -440,6 +455,7 @@ public class GiftCardService {
         dto.setStatus(card.getStatus());
         dto.setExpiresAt(card.getExpiresAt());
         dto.setCreatedAt(card.getCreatedAt());
+        dto.setPaymentMode(card.getPaymentMode());
         return dto;
     }
 
