@@ -130,7 +130,7 @@ import { CurrencyConvertPipe } from "../pipes/currency-convert.pipe";
                       {{ estimatedDelivery() }}
                     </p>
                     <p class="text-sm text-[#6e6e73] mt-2">
-                      Free insured shipping worldwide
+                      Free shipping
                     </p>
                   </div>
                 </div>
@@ -324,7 +324,7 @@ import { CurrencyConvertPipe } from "../pipes/currency-convert.pipe";
               <div class="space-y-3 mb-6">
                 <div class="flex items-start gap-3">
                   <span class="text-green-600 font-bold mt-0.5">✓</span>
-                  <p class="text-sm text-[#6e6e73]">Free insured shipping</p>
+                  <p class="text-sm text-[#6e6e73]">Free shipping</p>
                 </div>
                 <div class="flex items-start gap-3">
                   <span class="text-green-600 font-bold mt-0.5">✓</span>

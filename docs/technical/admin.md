@@ -85,7 +85,7 @@ Sources: [app.routes.ts](../../projects/admin/src/app/app.routes.ts) and
 | `/exchange` | `pages/exchange/exchange-list.component.ts` | `exchange.write` | Old gold exchange desk: receive, assay, credit, reject |
 | `/coupons` | `pages/coupons/coupon-list.component.ts` | `coupons.write` | Coupons |
 | `/journal` | `pages/journal/journal-list.component.ts` | `products.write` | Journal guides: list with drafts, write and edit a guide (title, slug, topic, reading time, summary, body), publish or unpublish, delete |
-| `/settings` | `pages/settings/settings.component.ts` | `settings.read` | Global settings: company, tax, currency, home page, messaging, review of automated social posts and others |
+| `/settings` | `pages/settings/settings.component.ts` | `settings.read` | Global settings: company, tax, currency, home page, messaging, the public policy texts and grievance officer, review of automated social posts and others |
 | `/logs` | `pages/audit-logs/audit-log.component.ts` | `logs.read` | Audit log |
 | `/notifications` | `pages/notifications/notification-list.component.ts` | `logs.read` | Messaging log, channel status and a test-send form |
 | `/system-maintenance` | `pages/system-maintenance/system-maintenance.component.ts` | `maintenance.write` | System health figures (CPU, memory, uptime) and a statement of how backups are taken; it starts nothing |

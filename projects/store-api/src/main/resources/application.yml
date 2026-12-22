@@ -19,6 +19,9 @@ app:
 razorpay:
   key_id: ${RAZORPAY_KEY_ID:}
   key_secret: ${RAZORPAY_KEY_SECRET:}
+  # Test-mode keys (rzp_test_) are refused unless this is true. Only for a developer's
+  # machine: with it on, a test card marks a real order as paid.
+  allow_test_mode: ${RAZORPAY_ALLOW_TEST_MODE:false}
   # Secret configured on the Razorpay dashboard for the webhook pointing at
   # POST /api/v1/payments/webhook. Empty => every webhook call answers 401.
   webhook_secret: ${RAZORPAY_WEBHOOK_SECRET:}

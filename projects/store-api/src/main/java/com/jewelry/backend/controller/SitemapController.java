@@ -49,6 +49,11 @@ public class SitemapController {
         for (JournalArticle guide : journalArticleRepository.findByPublishedTrueOrderByCreatedAtDesc()) {
             routes.add("/journal/" + guide.getSlug());
         }
+        // One page per category that has something to show (/products?category=<slug>).
+        for (String category : productService.getFacets().getCategories()) {
+            routes.add("/products?category="
+                    + java.net.URLEncoder.encode(category, java.nio.charset.StandardCharsets.UTF_8));
+        }
         for (String route : routes) {
             xml.append("  <url>\n");
             xml.append("    <loc>").append(baseUrl).append(route).append("</loc>\n");

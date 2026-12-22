@@ -115,6 +115,16 @@ export class SettingsComponent implements OnInit {
     appointmentMaxPerSlot: ['2', [Validators.required, Validators.min(1), Validators.pattern(/^\d{1,3}$/)]],
     appointmentLeadHours: ['4', [Validators.required, Validators.min(0), Validators.pattern(/^\d{1,3}$/)]],
     returnWindowDays: ['7', [Validators.required, Validators.min(0), Validators.pattern(/^\d{1,3}$/)]],
+    // Policy pages on the storefront (/returns, /shipping, /cancellation, /privacy).
+    // Empty means the page says the terms are not published yet.
+    returnPolicyText: [''],
+    shippingPolicyText: [''],
+    cancellationPolicyText: [''],
+    warrantyPolicyText: [''],
+    warrantyLabel: ['', [Validators.maxLength(60)]],
+    grievanceOfficerName: [''],
+    grievanceOfficerEmail: ['', [Validators.email]],
+    grievanceOfficerPhone: [''],
     // Social queue (SocialPostService.autoPublish): stored as the text "true" or
     // "false"; anything but "true" is off. A checkbox here, so the load and the
     // save convert it (see ngOnInit and onSubmit).
@@ -131,6 +141,14 @@ export class SettingsComponent implements OnInit {
     { control: 'repairPriceEngraving', label: 'Engraving' },
     { control: 'repairPriceCleaning', label: 'Professional cleaning' },
     { control: 'repairPriceOther', label: 'Something else' },
+  ];
+
+  /** Long policy texts, in the order the storefront shows them. */
+  readonly policyFields: Array<{ control: string; label: string; hint: string }> = [
+    { control: 'returnPolicyText', label: 'Returns and refunds', hint: 'What can be returned, in what condition, who pays the courier, and how and when the money goes back.' },
+    { control: 'shippingPolicyText', label: 'Shipping', hint: 'Where you deliver, how long it takes, what it costs, and whether parcels are insured.' },
+    { control: 'cancellationPolicyText', label: 'Cancellations', hint: 'Until when an order can be cancelled, and that a made-to-order piece cannot be.' },
+    { control: 'warrantyPolicyText', label: 'Warranty (optional)', hint: 'Leave empty if you give none; the page then has no warranty section.' },
   ];
 
   readonly gstStateCodes = GST_STATE_CODES;
@@ -332,6 +350,18 @@ export class SettingsComponent implements OnInit {
     return out;
   }
 
+  /**
+   * The storefront shows "N-day returns" from returnPolicyDays. It is written here from the
+   * return window the shop really applies, and only once a returns policy is published, so the
+   * promise and the rule cannot differ.
+   */
+  private toPolicyMap(): Record<string, string> {
+    const v = this.settingsForm.getRawValue();
+    const published = !!String(v.returnPolicyText ?? '').trim();
+    const days = Number(v.returnWindowDays);
+    return { returnPolicyDays: published && days > 0 ? String(days) : '' };
+  }
+
   onHeroFileChange(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -381,6 +411,7 @@ export class SettingsComponent implements OnInit {
     const payload = {
       ...this.settingsForm.value,
       socialAutoPublish: this.settingsForm.value.socialAutoPublish === true ? 'true' : 'false',
+      ...this.toPolicyMap(),
       ...this.toHomeMap(),
       ...this.toMessagingMap(),
     };

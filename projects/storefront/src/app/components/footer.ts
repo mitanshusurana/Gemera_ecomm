@@ -1,5 +1,6 @@
 import { Component, inject, ChangeDetectionStrategy, ChangeDetectorRef, OnInit } from "@angular/core";
 import { SettingService } from '../services/setting.service';
+import { ShopMenuService } from '../services/shop-menu.service';
 import { CommonModule, NgOptimizedImage } from "@angular/common";
 import { RouterLink } from "@angular/router";
 import { FormsModule, ReactiveFormsModule, FormControl, Validators } from "@angular/forms";
@@ -51,7 +52,7 @@ import { environment } from "../../environments/environment";
           <div class="col-span-2 md:col-span-4 lg:col-span-1">
             <img ngSrc="/logo-with-name.png" alt="Caratloop" class="h-8 w-auto object-contain mb-4" width="65" height="32" />
             <p class="text-xs text-[#7a7a7a] leading-relaxed max-w-xs">
-              Reverent craftsmanship meets modern luxury. Natural gemstones, diamonds and 18K solid gold.
+              Natural gemstones from Jaipur, and jewellery made to order around them.
             </p>
           </div>
 
@@ -59,11 +60,8 @@ import { environment } from "../../environments/environment";
           <div>
             <h4 class="font-semibold text-xs text-[#1d1d1f] uppercase tracking-wider mb-4">Collections</h4>
             <ul class="space-y-1 text-sm text-[#333333] leading-[2.2]">
-              <li><a routerLink="/products" [queryParams]="{category: 'rings'}" class="hover:text-[#D4AF37] transition-colors">Fine Rings</a></li>
-              <li><a routerLink="/products" [queryParams]="{category: 'necklaces'}" class="hover:text-[#D4AF37] transition-colors">Necklaces</a></li>
-              <li><a routerLink="/products" [queryParams]="{category: 'earrings'}" class="hover:text-[#D4AF37] transition-colors">Earrings</a></li>
-              <li><a routerLink="/products" [queryParams]="{category: 'bracelets'}" class="hover:text-[#D4AF37] transition-colors">Bracelets</a></li>
-              <li><a routerLink="/products" [queryParams]="{category: 'diamonds'}" class="hover:text-[#D4AF37] transition-colors">Diamonds</a></li>
+              <li><a routerLink="/products" class="hover:text-[#D4AF37] transition-colors">Everything in stock</a></li>
+              <li *ngFor="let link of menu.links()"><a routerLink="/products" [queryParams]="{category: link.slug}" class="hover:text-[#D4AF37] transition-colors">{{ link.label }}</a></li>
             </ul>
           </div>
 
@@ -73,7 +71,7 @@ import { environment } from "../../environments/environment";
             <ul class="space-y-1 text-sm text-[#333333] leading-[2.2]">
               <li><a routerLink="/builder" class="text-[#D4AF37] font-medium hover:underline">Custom Ring Studio</a></li>
               <li><a routerLink="/rfq" class="hover:text-[#D4AF37] transition-colors">Request Quote</a></li>
-              <li><a routerLink="/treasure" class="hover:text-[#D4AF37] transition-colors">Treasure Investment Plan</a></li>
+              <li><a routerLink="/treasure" class="hover:text-[#D4AF37] transition-colors">Treasure Savings Plan</a></li>
               <li><a routerLink="/custom-design" class="hover:text-[#D4AF37] transition-colors">Bespoke Design Service</a></li>
               <li><a routerLink="/repairs" class="hover:text-[#D4AF37] transition-colors">Repairs &amp; Services</a></li>
               <li><a routerLink="/exchange" class="hover:text-[#D4AF37] transition-colors">Old Gold Exchange</a></li>
@@ -137,6 +135,7 @@ export class FooterComponent implements OnInit {
   private toastService = inject(ToastService);
   private cdr = inject(ChangeDetectorRef);
   private settingService = inject(SettingService);
+  readonly menu = inject(ShopMenuService);
 
   ngOnInit() {
     this.settingService.getSettings().subscribe({

@@ -58,11 +58,11 @@ Source: [app.routes.ts](../../projects/storefront/src/app/app.routes.ts). Every 
 
 | Path | Page file | Purpose | Guard |
 |---|---|---|---|
-| `/` | `home.ts` | Home: hero, featured products, price simulator and newsletter sign-up, driven by the `home.*` settings |  |
+| `/` | `home.ts` | Home: hero with links to each stone in stock, featured products, how a piece is made, price simulator and newsletter sign-up, driven by the `home.*` settings |  |
 | `/login` | `login.ts` | Sign in and register |  |
 | `/forgot-password` | `forgot-password.ts` | Request a password reset e-mail |  |
 | `/reset-password` | `reset-password.ts` | Set a new password from the e-mailed token |  |
-| `/products` | `products.ts` | Catalogue listing with filters, search, compare and wishlist actions |  |
+| `/products` | `products.ts` | Catalogue listing with filters, search, compare and wishlist actions. `?category=<slug>` and `?search=<text>` decide what is shown; each category sets its own heading, title, description and canonical address |  |
 | `/products/:id` | `product-detail.ts` | Product detail: gallery, price, approved reviews and the review form, appointment and WhatsApp enquiry, back-in-stock request |  |
 | `/p/:sku` | `sku-redirect.ts` | Target of the QR code on printed labels; looks the SKU up and redirects to `/products/:id` |  |
 | `/builder` | `builder.ts` | Jewellery builder in four steps (type, stone from stock, design choices, review); ends in a quote request or a WhatsApp chat, not in the cart |  |
@@ -156,9 +156,10 @@ Services with no HTTP calls of their own:
 | `compare.service.ts` | In-memory compare list |
 | `history.service.ts` | Recently viewed products in `localStorage` (browser only) |
 | `razorpay-checkout.service.ts` | Loads the Razorpay checkout script and opens the payment modal |
-| `seo.service.ts` | Title, meta, Open Graph and JSON-LD tags; clears page-scoped tags on navigation |
+| `seo.service.ts` | Title, meta, Open Graph and JSON-LD tags; clears page-scoped tags on navigation. `PAGE_TAGS` holds the title and description of pages that do not set their own |
+| `shop-menu.service.ts` | The stone links in the header, footer, home page and help bubble, built from the categories that have something on sale |
 | `toast.service.ts` | Toast queue |
-| `whatsapp-enquiry.service.ts` | Builds `wa.me` links with the current product or order as context; a product context can carry extra `notes` lines, which the builder uses for the design choices |
+| `whatsapp-enquiry.service.ts` | Builds `wa.me` links with the current product or order as context; a product context can carry extra `notes` lines, which the builder uses for the design choices. `questionLink()` sends a typed question, and the `bag` context sends the cart when checkout cannot take the payment |
 
 `cart.service.ts` keeps a guest cart in `localStorage` (key `guest_cart`) and only calls the API for a
 signed-in customer. `currency.service.ts` converts displayed prices with the `usdRate`, `eurRate` and
@@ -310,13 +311,13 @@ These come from [AGENTS.md](../../AGENTS.md); that file is the authority.
   `#1c1c1e`) or the named tokens in the Tailwind config.
 - HTTP goes through the services and interceptors. The base URL comes from `environment.apiUrl`.
 - No `window` or `document` access without a platform check.
+- Rules for bare elements (`h1`, `p`, `a`) belong inside `@layer base` in `styles.css`. Outside a layer they beat
+  every Tailwind utility, so a heading's own size or colour is ignored.
 - Checks before finishing: `npx tsc --noEmit -p projects/storefront/tsconfig.app.json` and
   `npx ng build storefront --configuration production`.
 
 ## Known gaps
 
-- [chat-widget.ts](../../projects/storefront/src/app/components/chat-widget.ts) has no backend. It answers
-  from canned options and a fixed reply after a timer.
 - The builder's option lists
   ([builder.service.ts](../../projects/storefront/src/app/services/builder.service.ts)) are written in the
   source, not read from the API.

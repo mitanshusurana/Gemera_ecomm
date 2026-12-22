@@ -12,7 +12,7 @@ import { SeoService } from './seo.service';
  * an `order` one; everything else falls back to the current page.
  */
 export interface WhatsappContext {
-  kind: 'product' | 'order' | 'page';
+  kind: 'product' | 'order' | 'page' | 'bag';
   /** Product name, or a page title for the generic case. */
   title?: string;
   sku?: string;
@@ -21,7 +21,7 @@ export interface WhatsappContext {
   /** Absolute URL of the thing being asked about. */
   url?: string;
   orderNumber?: string;
-  /** Extra lines after a product, e.g. the design choices made in the jewellery builder. */
+  /** Extra lines: design choices from the jewellery builder, or the pieces in the bag. */
   notes?: string[];
 }
 
@@ -159,6 +159,10 @@ export class WhatsappEnquiryService {
     } else if (c.kind === 'order') {
       lines.push(`Hi Caratloop! I have a question about my order ${c.orderNumber || ''}`.trim() + '.');
       if (c.url) lines.push(c.url);
+    } else if (c.kind === 'bag') {
+      lines.push("Hi Caratloop! I'd like to order:");
+      lines.push(...(c.notes ?? []));
+      if (c.price) lines.push(`Total ${c.price}`);
     } else {
       lines.push("Hi Caratloop! I'd like to enquire about your products.");
       const url = c.url || this.currentUrl();
@@ -169,10 +173,26 @@ export class WhatsappEnquiryService {
     return lines.join('\n');
   }
 
+  /** wa.me link carrying the shopper's own words, plus the piece or page they were looking at. */
+  questionLink(question: string): string {
+    const ctx = this.pageContext();
+    const about = ctx?.kind === 'product' ? [ctx.title, ctx.sku && `SKU ${ctx.sku}`].filter(Boolean).join(', ') : '';
+    const from = this.arrivalLabel();
+    return this.toLink(
+      [question.trim(), about && `About: ${about}`, ctx?.url || this.currentUrl(), from ? `— via website · ${from}` : '— via website']
+        .filter(Boolean)
+        .join('\n'),
+    );
+  }
+
   /** wa.me link to the business number carrying the contextual message. */
   link(ctx?: WhatsappContext | null): string {
+    return this.toLink(this.message(ctx));
+  }
+
+  private toLink(message: string): string {
     const num = this.number();
-    const text = encodeURIComponent(this.message(ctx));
+    const text = encodeURIComponent(message);
     return num ? `https://wa.me/${num}?text=${text}` : `https://wa.me/?text=${text}`;
   }
 

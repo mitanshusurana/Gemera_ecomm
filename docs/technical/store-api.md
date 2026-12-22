@@ -509,7 +509,7 @@ under `/api/v1/admin/**` additionally require a staff role or the automation rol
 
 | Method | Path | Access | Auto | Handler | Summary |
 |---|---|---|---|---|---|
-| GET | `/api/v1/settings` | public |  | `getPublicSettings` | Get public settings (contact details, currency rates, home.* content) |
+| GET | `/api/v1/settings` | public |  | `getPublicSettings` | Get public settings (contact details, currency rates, home.* content, policy texts, grievance officer) and `onlinePayments`: `"true"` when live gateway keys are set, otherwise `"false"` |
 
 #### [SitemapController](../../projects/store-api/src/main/java/com/jewelry/backend/controller/SitemapController.java)
 
@@ -886,7 +886,8 @@ the feeds on each request from the live catalogue; there is no export step.
 The sitemap lists a fixed set of storefront pages and then the product pages. The fixed set is the home
 page, `/products`, `/about`, `/contact`, `/login`, the service pages (`/builder`, `/custom-design`,
 `/gold-rate`, `/gift-card`, `/treasure`, `/exchange`, `/repairs`, `/appointments`, `/stores`) and
-`/journal`. After the fixed set comes one `/journal/<slug>` entry for each published guide, read from
+`/journal`. After the fixed set comes one `/products?category=<slug>` entry for each category with a published
+product, then one `/journal/<slug>` entry for each published guide, read from
 `journal_articles` (`JournalArticleRepository.findByPublishedTrueOrderByCreatedAtDesc`), so a guide appears in
 the sitemap when it is published and leaves it when it is unpublished or deleted.
 

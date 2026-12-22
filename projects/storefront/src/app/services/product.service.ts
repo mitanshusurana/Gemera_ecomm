@@ -82,8 +82,12 @@ export class ProductService {
 
   /** Distinct filter values across the catalogue; drives the storefront filter lists. */
   getFacets(): Observable<ProductFacets> {
-    return this.http.get<ProductFacets>(`${this.baseUrl}/facets`);
+    // Shared by the menu and the filters, so one page view asks once.
+    this.facetsCache$ ??= this.http.get<ProductFacets>(`${this.baseUrl}/facets`).pipe(shareReplay(1));
+    return this.facetsCache$;
   }
+
+  private facetsCache$?: Observable<ProductFacets>;
 
   getProductById(productId: string): Observable<ProductDetail> {
     return this.http.get<ProductDetail>(`${this.baseUrl}/${productId}`);

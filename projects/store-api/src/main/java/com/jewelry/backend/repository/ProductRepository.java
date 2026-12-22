@@ -62,45 +62,49 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
             + "FROM Product p WHERE p.stock IS NOT NULL AND p.stock > 0")
     List<Object[]> summarizeWarehouseStock();
 
-    @Query("SELECT DISTINCT p.category FROM Product p")
+    /** What a shopper can see: published, or saved before drafts existed. */
+    String ON_SALE = "(p.published IS NULL OR p.published = true)";
+
+    @Query("SELECT DISTINCT p.category FROM Product p WHERE " + ON_SALE)
     List<String> findAllCategories();
 
     // ----- Facet sources for GET /api/v1/products/facets -----
+    // Drafts are left out: their values used to fill the filter lists with options that found nothing.
 
-    @Query("SELECT DISTINCT p.subCategory FROM Product p WHERE p.subCategory IS NOT NULL AND TRIM(p.subCategory) <> ''")
+    @Query("SELECT DISTINCT p.subCategory FROM Product p WHERE p.subCategory IS NOT NULL AND TRIM(p.subCategory) <> '' AND " + ON_SALE)
     List<String> findDistinctSubCategories();
 
-    @Query("SELECT DISTINCT m.metalType FROM Product p JOIN p.metalDetails m WHERE m.metalType IS NOT NULL AND TRIM(m.metalType) <> ''")
+    @Query("SELECT DISTINCT m.metalType FROM Product p JOIN p.metalDetails m WHERE m.metalType IS NOT NULL AND TRIM(m.metalType) <> '' AND " + ON_SALE)
     List<String> findDistinctMetalTypes();
 
-    @Query("SELECT DISTINCT s.stoneType FROM Product p JOIN p.stoneDetails s WHERE s.stoneType IS NOT NULL AND TRIM(s.stoneType) <> ''")
+    @Query("SELECT DISTINCT s.stoneType FROM Product p JOIN p.stoneDetails s WHERE s.stoneType IS NOT NULL AND TRIM(s.stoneType) <> '' AND " + ON_SALE)
     List<String> findDistinctStoneTypes();
 
-    @Query("SELECT DISTINCT p.species FROM Product p WHERE p.species IS NOT NULL AND TRIM(p.species) <> ''")
+    @Query("SELECT DISTINCT p.species FROM Product p WHERE p.species IS NOT NULL AND TRIM(p.species) <> '' AND " + ON_SALE)
     List<String> findDistinctSpecies();
 
-    @Query("SELECT DISTINCT p.designStyle FROM Product p WHERE p.designStyle IS NOT NULL AND TRIM(p.designStyle) <> ''")
+    @Query("SELECT DISTINCT p.designStyle FROM Product p WHERE p.designStyle IS NOT NULL AND TRIM(p.designStyle) <> '' AND " + ON_SALE)
     List<String> findDistinctDesignStyles();
 
-    @Query("SELECT DISTINCT o FROM Product p JOIN p.occasions o WHERE o IS NOT NULL AND TRIM(o) <> ''")
+    @Query("SELECT DISTINCT o FROM Product p JOIN p.occasions o WHERE o IS NOT NULL AND TRIM(o) <> '' AND " + ON_SALE)
     List<String> findDistinctOccasions();
 
-    @Query("SELECT DISTINCT s FROM Product p JOIN p.styles s WHERE s IS NOT NULL AND TRIM(s) <> ''")
+    @Query("SELECT DISTINCT s FROM Product p JOIN p.styles s WHERE s IS NOT NULL AND TRIM(s) <> '' AND " + ON_SALE)
     List<String> findDistinctStyles();
 
-    @Query("SELECT DISTINCT p.gemGrade FROM Product p WHERE p.gemGrade IS NOT NULL AND TRIM(p.gemGrade) <> ''")
+    @Query("SELECT DISTINCT p.gemGrade FROM Product p WHERE p.gemGrade IS NOT NULL AND TRIM(p.gemGrade) <> '' AND " + ON_SALE)
     List<String> findDistinctGemGrades();
 
-    @Query("SELECT DISTINCT p.craft FROM Product p WHERE p.craft IS NOT NULL AND TRIM(p.craft) <> ''")
+    @Query("SELECT DISTINCT p.craft FROM Product p WHERE p.craft IS NOT NULL AND TRIM(p.craft) <> '' AND " + ON_SALE)
     List<String> findDistinctCrafts();
 
-    @Query("SELECT DISTINCT p.saleMode FROM Product p WHERE p.saleMode IS NOT NULL AND TRIM(p.saleMode) <> ''")
+    @Query("SELECT DISTINCT p.saleMode FROM Product p WHERE p.saleMode IS NOT NULL AND TRIM(p.saleMode) <> '' AND " + ON_SALE)
     List<String> findDistinctSaleModes();
 
-    @Query("SELECT MIN(p.price) FROM Product p")
+    @Query("SELECT MIN(p.price) FROM Product p WHERE " + ON_SALE)
     BigDecimal findMinPrice();
 
-    @Query("SELECT MAX(p.price) FROM Product p")
+    @Query("SELECT MAX(p.price) FROM Product p WHERE " + ON_SALE)
     BigDecimal findMaxPrice();
 
     @Query("SELECT p FROM Product p WHERE p.category = :category AND p.id != :excludeId AND p.price BETWEEN :minPrice AND :maxPrice "

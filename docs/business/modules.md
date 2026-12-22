@@ -58,12 +58,14 @@ The cart totals the pieces, applies a coupon, adds GST and shipping, and takes a
 ### Payments
 Online payment goes through Razorpay (the payment gateway) for orders, gift cards, savings-plan instalments, repair jobs and accepted quotes. The gateway also calls the API directly (a webhook), so a payment completes even if the customer closes the page. Refunds go back through the same gateway. Money taken in the shop (cash, UPI, card or bank transfer) does not pass through Razorpay; staff record it on the counter sale with its reference, and hand a refund of such a sale back over the counter (see Counter sale).
 
+The gateway counts as ready only with live keys. While the keys are missing, or are Razorpay test keys (`rzp_test_`), the checkout shows online payment as "Not available yet", offers cash on delivery where the order allows it, and otherwise sends the bag to the shop's WhatsApp. A test key takes no real money, and before 22 December 2026 a test card could mark a real order as paid. A developer's own copy can switch test keys on with `RAZORPAY_ALLOW_TEST_MODE=true`; never set that on the live server.
+
 | Row | Detail |
 |---|---|
 | Customer sees | The Razorpay window, opened from `/checkout`, `/gift-card`, `/treasure`, `/repairs/track`, `/rfq` and `/account` |
 | Staff use | None. Refunds are made from Admin `/orders/:id` and `/returns` |
 | Runs on | [PaymentController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/PaymentController.java), [PaymentService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/PaymentService.java), [PaymentWebhookService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/PaymentWebhookService.java) |
-| Needs before it works | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` on the API; `RAZORPAY_KEY` on the storefront; the webhook address entered on the Razorpay dashboard. |
+| Needs before it works | Live keys: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` on the API; `RAZORPAY_KEY` on the storefront; the webhook address entered on the Razorpay dashboard. |
 
 ### Orders and invoices
 An order moves through fixed steps: pending payment, paid (or confirmed for cash on delivery), processing, shipped, delivered, completed, and cancelled, returned or refunded. A sale made in the shop is entered on the counter sale screen and becomes an order like any other. The Admin order list marks a counter sale "Counter" and an order with a made-to-order piece still to be made "To make, due" with the date. A GST tax invoice with HSN codes (the tax classification of goods) and CGST/SGST or IGST by the buyer's state is issued once, at payment or at dispatch for cash on delivery, and is never edited.
@@ -101,7 +103,7 @@ A customer asks to return pieces from a delivered order within the return window
 | Customer sees | `/returns/new/:orderId` ([return-new.ts](../../projects/storefront/src/app/pages/return-new.ts)), `/returns/mine` ([returns-mine.ts](../../projects/storefront/src/app/pages/returns-mine.ts)), policy page `/returns` ([policies.ts](../../projects/storefront/src/app/pages/policies.ts)) |
 | Staff use | Admin `/returns` ([return-list.component.ts](../../projects/admin/src/app/pages/returns/return-list.component.ts)) |
 | Runs on | [ReturnController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/ReturnController.java), [ReturnService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/ReturnService.java) |
-| Needs before it works | `returnWindowDays` (7 if blank); the "returnable" tick on each product; Razorpay keys for refunds. |
+| Needs before it works | `returnWindowDays` (7 if blank); the "returnable" tick on each product; Razorpay keys for refunds. The wording of the public policy pages (returns, shipping, cancellation, warranty) and the grievance officer are typed in Admin, Settings, Policies; until then each page asks the customer to contact the shop. |
 
 Not finished: a returned piece is valued at its invoice price, not at today's metal rate. Settling a return needs both `orders.write` and `orders.refund`, which only `ADMIN` and `MANAGER` hold together.
 
@@ -312,7 +314,7 @@ Leads is a list of possible buyers with a stage from New to Won or Lost; staff s
 Not finished: WhatsApp status posts are copied and posted by hand.
 
 ### Product feeds and sitemap
-Feeds are live lists of published products that Google Merchant Center and the Meta catalogue (Instagram and Facebook shops, WhatsApp catalogue) fetch on their own. The sitemap lists the storefront's pages for search engines: the home page, the catalogue, the service pages (builder, custom design, gold rate, gift card, savings plan, old-gold exchange, repairs, appointments, stores), the journal and each published guide, and the published products. A product is in the feeds when it is published and has a price, photo, name and SKU, and is not marked as excluded.
+Feeds are live lists of published products that Google Merchant Center and the Meta catalogue (Instagram and Facebook shops, WhatsApp catalogue) fetch on their own. The sitemap lists the storefront's pages for search engines: the home page, the catalogue, the service pages (builder, custom design, gold rate, gift card, savings plan, old-gold exchange, repairs, appointments, stores), the journal and each published guide, one catalogue page for each kind of stone or jewellery on sale, and the published products. A product is in the feeds when it is published and has a price, photo, name and SKU, and is not marked as excluded.
 
 | Row | Detail |
 |---|---|

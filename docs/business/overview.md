@@ -42,9 +42,10 @@ system).
 | Shopping feeds | Google Merchant Center feed, Meta catalogue feed (Instagram, Facebook, WhatsApp catalogue), a plain CSV, and a sitemap | [FeedController.java](../../projects/store-api/src/main/java/com/jewelry/backend/controller/FeedController.java) |
 | Social posts | A queue of Instagram, Facebook and WhatsApp status posts; approved Instagram and Facebook posts are published by the API | [SocialPostService.java](../../projects/store-api/src/main/java/com/jewelry/backend/service/social/SocialPostService.java) |
 
-Not finished: the chat bubble on the storefront
-([chat-widget.ts](../../projects/storefront/src/app/components/chat-widget.ts)) offers fixed quick replies and
-a WhatsApp link; it is not a live chat with staff.
+The help bubble on the storefront
+([chat-widget.ts](../../projects/storefront/src/app/components/chat-widget.ts)) is a short form that opens the
+customer's question in WhatsApp, with links to the main stones, custom design and order tracking. It is not a live
+chat inside the website.
 
 ## 3. The five parts
 

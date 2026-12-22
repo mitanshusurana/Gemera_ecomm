@@ -319,6 +319,43 @@
                 </div>
               </div>
 
+              <!-- Policy pages: /returns, /shipping, /cancellation and /privacy on the storefront -->
+              <div class="border-t border-ink dark:border-ink pt-6 mt-6">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="material-symbols-outlined text-primary text-[20px]">policy</span>
+                  <h3 class="text-md font-bold text-ink dark:text-ink">Policies</h3>
+                </div>
+                <p class="text-xs text-ink/70 mb-4">Shown to customers on the storefront's returns, shipping and cancellation pages. Payment gateways usually ask to see these pages before they approve a shop. Once a returns policy is written here, the storefront also shows "{{ settingsForm.get('returnWindowDays')?.value || '0' }}-day returns", from the return window set above.</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div *ngFor="let f of policyFields" class="space-y-2">
+                    <label [attr.for]="f.control" class="text-sm font-medium text-ink dark:text-ink">{{ f.label }}</label>
+                    <textarea [id]="f.control" [formControlName]="f.control" rows="6" class="w-full px-4 py-3 rounded-lg border border-ink dark:border-ink bg-surface dark:bg-slate-950 text-ink dark:text-ink focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"></textarea>
+                    <p class="text-xs text-ink/60">{{ f.hint }}</p>
+                  </div>
+                  <div class="space-y-2 md:col-span-2">
+                    <label for="warrantyLabel" class="text-sm font-medium text-ink dark:text-ink">Warranty in a few words (optional)</label>
+                    <input id="warrantyLabel" formControlName="warrantyLabel" maxlength="60" type="text" class="w-full h-11 px-4 rounded-lg border border-ink dark:border-ink bg-surface dark:bg-slate-950 text-ink dark:text-ink focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" />
+                    <p class="text-xs text-ink/60">Shown at checkout. Only what the warranty text above says.</p>
+                  </div>
+                </div>
+                <p class="text-xs text-ink/70 mt-6 mb-3">Grievance officer: the person customers can complain to. Indian e-commerce rules ask every online shop to name one.</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div class="space-y-2">
+                    <label for="grievanceOfficerName" class="text-sm font-medium text-ink dark:text-ink">Name</label>
+                    <input id="grievanceOfficerName" formControlName="grievanceOfficerName" type="text" class="w-full h-11 px-4 rounded-lg border border-ink dark:border-ink bg-surface dark:bg-slate-950 text-ink dark:text-ink focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" />
+                  </div>
+                  <div class="space-y-2">
+                    <label for="grievanceOfficerEmail" class="text-sm font-medium text-ink dark:text-ink">E-mail</label>
+                    <input id="grievanceOfficerEmail" formControlName="grievanceOfficerEmail" type="email" class="w-full h-11 px-4 rounded-lg border border-ink dark:border-ink bg-surface dark:bg-slate-950 text-ink dark:text-ink focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" />
+                    <p *ngIf="fieldInvalid('grievanceOfficerEmail')" class="text-xs text-red-600">Enter a valid e-mail address.</p>
+                  </div>
+                  <div class="space-y-2">
+                    <label for="grievanceOfficerPhone" class="text-sm font-medium text-ink dark:text-ink">Phone</label>
+                    <input id="grievanceOfficerPhone" formControlName="grievanceOfficerPhone" type="tel" class="w-full h-11 px-4 rounded-lg border border-ink dark:border-ink bg-surface dark:bg-slate-950 text-ink dark:text-ink focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" />
+                  </div>
+                </div>
+              </div>
+
               <!-- Social posts: review of the posts the automated marketing tasks add (SocialPostService) -->
               <div class="border-t border-ink dark:border-ink pt-6 mt-6">
                 <div class="flex items-center gap-2 mb-1">

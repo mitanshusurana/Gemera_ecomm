@@ -11,6 +11,27 @@ export const DEFAULT_SITE_ORIGIN = 'https://www.caratloop.com';
 /** Meta tags that only make sense on a product page; removed on every navigation. */
 const PRODUCT_META_PROPERTIES = ['product:price:amount', 'product:price:currency'];
 
+/**
+ * Title and description by path, applied as a navigation starts. A page that knows more (a stone, a
+ * category, a guide) replaces them with updateTags(). Without this, a page that sets nothing kept the
+ * title of the page visited before it.
+ */
+const PAGE_TAGS: Record<string, { title: string; description: string }> = {
+  '/': { title: 'Caratloop | Natural Gemstones from Jaipur', description: 'Natural yellow sapphire, emerald, ruby and blue sapphire from Jaipur, with photos, weight in carat and ratti, price and treatment. Jewellery made to order.' },
+  '/custom-design': { title: 'Custom Jewellery Made to Order in Jaipur | Caratloop', description: 'Send us a photo, a drawing or an idea. We design the ring, pendant or earrings around your stone and make it in Jaipur.' },
+  '/gift-card': { title: 'Jewellery Gift Card | Caratloop', description: 'A Caratloop gift card, sent by e-mail and used at checkout on gemstones and jewellery.' },
+  '/treasure': { title: 'Treasure Savings Plan for Jewellery | Caratloop', description: 'Save for jewellery with a monthly instalment and use the balance on a piece from Caratloop.' },
+  '/stores': { title: 'Our Shops | Caratloop, Jaipur', description: 'Where to visit Caratloop, opening hours and directions.' },
+  '/contact': { title: 'Contact Caratloop, Jaipur | WhatsApp, Phone, E-mail', description: 'Ask about a stone, a custom piece or an order. Message us on WhatsApp, call or write.' },
+  '/repairs': { title: 'Jewellery Repair, Resizing and Polishing | Caratloop, Jaipur', description: 'Request a repair, resizing, resetting or polishing, get an estimate and follow the job online.' },
+  '/rfq': { title: 'Trade Enquiry: Gemstones and Jewellery | Caratloop, Jaipur', description: 'For jewellers, designers and resellers: tell us the stones, sizes and quantities you need and get a quote.' },
+  '/verify-certificate': { title: 'Look Up a Certificate | Caratloop', description: 'Enter the report number of a certificate that came with a Caratloop piece to see its record.' },
+  '/track-order': { title: 'Track Your Order | Caratloop', description: 'See where your Caratloop order is.' },
+  '/login': { title: 'Sign In | Caratloop', description: 'Sign in to your Caratloop account.' },
+  '/cart': { title: 'Your Bag | Caratloop', description: 'The pieces in your bag.' },
+  '/checkout': { title: 'Checkout | Caratloop', description: 'Complete your order.' },
+};
+
 @Injectable({
   providedIn: 'root'
 })
@@ -34,7 +55,10 @@ export class SeoService {
     this.router.events
       .pipe(filter((e): e is NavigationStart => e instanceof NavigationStart))
       .subscribe((e) => {
-        if (pathOf(e.url) !== pathOf(this.router.url)) this.clearPageScopedTags();
+        const path = pathOf(e.url);
+        if (path !== pathOf(this.router.url)) this.clearPageScopedTags();
+        const tags = PAGE_TAGS[path];
+        if (tags) this.updateTags({ ...tags, url: this.absoluteUrl(path) });
       });
   }
 

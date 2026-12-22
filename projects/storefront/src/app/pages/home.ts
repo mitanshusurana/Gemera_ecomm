@@ -11,10 +11,11 @@ import { Product } from "../core/models";
 import { SeoService } from "../services/seo.service";
 import { ToastService } from "../services/toast.service";
 import { CurrencyConvertPipe } from "../pipes/currency-convert.pipe";
-import { unitLabel, unitRate, totalSuffix, soldOut } from "../core/product-display";
+import { unitLabel, unitRate, totalSuffix, soldOut, isLooseStone, rattiLine } from "../core/product-display";
 import { VirtualTryOnComponent } from "../components/virtual-try-on";
 import { EmailNotificationService } from "../services/email-notification.service";
 import { CategoryLabelService } from "../services/category-label.service";
+import { ShopMenuService } from "../services/shop-menu.service";
 
 interface SimulatorMetal {
   id: string;
@@ -45,7 +46,7 @@ interface SimulatorShape {
     <div class="w-full overflow-hidden font-sans bg-white text-[#1d1d1f]">
 
       <!-- HERO TILE: PURE LIGHT LUXURY SHOWCASE (content from home.* settings) -->
-      <section class="relative min-h-[90vh] flex flex-col justify-between py-16 md:py-24 border-b border-[#e0e0e0] bg-[#fafafc]">
+      <section class="relative flex flex-col justify-between py-14 md:py-24 border-b border-[#e0e0e0] bg-[#fafafc]">
         <div class="max-w-[1080px] mx-auto text-center px-4 z-10">
 
           <!-- Floating Gold Hallmark Pill -->
@@ -54,7 +55,7 @@ interface SimulatorShape {
             <span class="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">{{ home().heroEyebrow }}</span>
           </div>
 
-          <h1 class="font-display font-semibold text-4xl sm:text-6xl md:text-7xl text-[#1d1d1f] tracking-tight leading-[1.05] mb-5">
+          <h1 class="font-display font-semibold text-4xl sm:text-5xl lg:text-6xl text-[#1d1d1f] tracking-tight leading-[1.05] mb-5 max-w-[900px] mx-auto">
             {{ home().heroTitle }}
           </h1>
           <p class="font-sans text-lg sm:text-xl md:text-2xl text-[#6e6e73] font-normal tracking-tight mb-8 max-w-2xl mx-auto leading-relaxed">
@@ -70,6 +71,12 @@ interface SimulatorShape {
               <span>✦</span> {{ home().heroSecondaryCtaLabel }}
             </a>
           </div>
+
+          <!-- Shop by stone: only kinds that are in stock -->
+          <nav *ngIf="menu.links().length" aria-label="Shop by stone" class="flex flex-wrap justify-center gap-2 mb-10">
+            <a *ngFor="let link of menu.links()" routerLink="/products" [queryParams]="{ category: link.slug }"
+               class="px-4 py-2 rounded-full bg-white border border-[#e0e0e0] text-sm text-[#1d1d1f] hover:border-[#D4AF37] transition-colors active-press">{{ link.label }}</a>
+          </nav>
 
           <!-- Trust Badges Strip -->
           <div class="flex flex-wrap justify-center items-center gap-6 sm:gap-10 text-[11px] font-medium text-[#7a7a7a] uppercase tracking-wider">
@@ -97,6 +104,139 @@ interface SimulatorShape {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- FEATURED HIGH JEWELRY CREATIONS -->
+      <section class="py-16 md:py-24 max-w-[1440px] mx-auto px-4 md:px-12">
+        <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
+          <div>
+            <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] mb-2 block">{{ home().featuredEyebrow }}</span>
+            <h2 class="font-display font-semibold text-3xl md:text-4xl text-[#1d1d1f] tracking-tight">{{ home().featuredTitle }}</h2>
+          </div>
+          <a routerLink="/products" class="text-xs font-semibold text-[#D4AF37] hover:underline uppercase tracking-wider mt-4 md:mt-0">
+            See everything in stock &rarr;
+          </a>
+        </div>
+
+        <!-- Products Grid (Cards with Add to Bag + Quick AR Try On) -->
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
+
+          <article *ngFor="let item of featuredProducts()" class="store-utility-card !p-3 sm:!p-6 cursor-pointer group flex flex-col justify-between">
+            <div [routerLink]="['/products', item.id]">
+              <div class="w-full aspect-square bg-[#f5f5f7] rounded-[16px] overflow-hidden relative mb-3 sm:mb-6">
+                <img *ngIf="item.imageUrl || item.images?.[0]"
+                     [ngSrc]="item.imageUrl || item.images?.[0] || ''"
+                     fill
+                     sizes="(max-width: 1024px) 50vw, 33vw"
+                     class="object-cover group-hover:scale-105 transition-transform duration-700"
+                     [alt]="item.name">
+
+                <div *ngIf="!item.imageUrl && !item.images?.[0]" class="w-full h-full flex items-center justify-center text-[#D4AF37] p-8">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-16 h-16"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22a8 8 0 100-16 8 8 0 000 16zm0-16V2m-3 2h6M9 6l3-4 3 4" /></svg>
+                </div>
+
+                <!-- Sold out badge -->
+                <span *ngIf="soldOut(item)" class="absolute top-3 left-3 bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full">Sold out</span>
+
+                <!-- Instant Try On Button on Card -->
+                <button *ngIf="!isLooseStone(item)" (click)="openQuickTryOn($event, item)"
+                        class="absolute bottom-3 right-3 btn-apple-pill text-[11px] !py-1.5 !px-3 !bg-white/90 !text-[#1d1d1f] hover:!bg-white border border-[#e0e0e0] backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity">
+                  ✨ Try On
+                </button>
+              </div>
+
+              <span class="text-[11px] text-[#7a7a7a] uppercase font-mono tracking-wider block mb-1">{{ categoryLabels.label(item.category) }}</span>
+              <h3 class="font-sans font-semibold text-sm sm:text-lg text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-1 line-clamp-2">{{ item.name }}</h3>
+              <p *ngIf="rattiLine(item) as ratti" class="text-xs text-[#6e6e73] mb-2">{{ ratti }}</p>
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-2 pt-3 sm:pt-4 border-t border-[#f0f0f0]">
+              <div class="font-sans font-semibold text-base text-[#1d1d1f]">
+                {{ item.price | currencyConvert }}<span *ngIf="totalSuffix(item)" class="text-xs font-normal text-[#7a7a7a] ml-1">{{ totalSuffix(item) }}</span>
+                <span *ngIf="unitRate(item) as rate" class="block text-xs font-normal text-[#7a7a7a]">{{ rate | currencyConvert }} {{ unitLabel(item) }}</span>
+              </div>
+              <button
+                (click)="handleAddToCart($event, item)"
+                [disabled]="soldOut(item)"
+                [attr.aria-disabled]="soldOut(item) ? 'true' : null"
+                class="btn-apple-pill text-xs !py-1.5 !px-4"
+              >
+                {{ soldOut(item) ? 'Sold out' : 'Add to Bag' }}
+              </button>
+            </div>
+          </article>
+
+          <!-- Fallback Cards if API has few products -->
+          <article *ngIf="featuredProducts().length < 3" routerLink="/builder" class="store-utility-card cursor-pointer group flex flex-col justify-between">
+            <div>
+              <div class="w-full aspect-square bg-[#f5f5f7] rounded-[16px] flex items-center justify-center text-[#D4AF37] p-8 mb-6 group-hover:scale-105 transition-transform duration-700">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-20 h-20"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22a8 8 0 100-16 8 8 0 000 16zm0-16V2m-3 2h6M9 6l3-4 3 4" /></svg>
+              </div>
+              <span class="text-[11px] text-[#7a7a7a] uppercase font-mono tracking-wider block mb-1">Bespoke Studio</span>
+              <h3 class="font-sans font-semibold text-lg text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2">Build Your Dream Solitaire</h3>
+              <p class="text-xs text-[#7a7a7a]">Handpick natural diamonds and 18K solid gold settings.</p>
+            </div>
+            <div class="flex justify-between items-center pt-4 border-t border-[#f0f0f0]">
+              <span class="text-xs font-semibold text-[#D4AF37]">Custom Atelier</span>
+              <span class="btn-apple-pill text-xs !py-1.5 !px-4">Start Studio</span>
+            </div>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- THE BESPOKE 3-STEP JOURNEY -->
+      <section class="py-24 bg-[#1c1c1e] text-white">
+        <div class="max-w-[1280px] mx-auto px-6 md:px-12">
+
+          <div class="text-center max-w-2xl mx-auto mb-16">
+            <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-2">Made to order</span>
+            <h2 class="font-display font-semibold text-3xl sm:text-4xl text-white tracking-tight mb-4">
+              How a piece is made.
+            </h2>
+            <p class="text-sm text-[#a1a1a6]">
+              Choose a stone and a setting. We make the piece after you order and ship it in about 15 days.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+
+            <!-- Step 1 -->
+            <div class="bg-[#2c2c2e] p-8 rounded-[20px] border border-white/10 relative">
+              <span class="font-mono text-3xl text-[#D4AF37] font-semibold block mb-4">01</span>
+              <h3 class="font-display font-semibold text-xl text-white mb-2">18K Precious Setting</h3>
+              <p class="text-xs text-[#a1a1a6] leading-relaxed">
+                Choose 18K yellow gold, 18K rose gold or platinum 950, in your size.
+              </p>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="bg-[#2c2c2e] p-8 rounded-[20px] border border-white/10 relative">
+              <span class="font-mono text-3xl text-[#D4AF37] font-semibold block mb-4">02</span>
+              <h3 class="font-display font-semibold text-xl text-white mb-2">Your Gemstone</h3>
+              <p class="text-xs text-[#a1a1a6] leading-relaxed">
+                Pick a natural gemstone from our stock. We can arrange any lab certification you need.
+              </p>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="bg-[#2c2c2e] p-8 rounded-[20px] border border-white/10 relative">
+              <span class="font-mono text-3xl text-[#D4AF37] font-semibold block mb-4">03</span>
+              <h3 class="font-display font-semibold text-xl text-white mb-2">Set and polished</h3>
+              <p class="text-xs text-[#a1a1a6] leading-relaxed">
+                Our goldsmiths set your stone by hand, then polish and check the piece before it ships.
+              </p>
+            </div>
+
+          </div>
+
+          <div class="mt-12 text-center">
+            <a routerLink="/builder" class="btn-apple-pill text-xs !py-3 !px-8">
+              Design Your Creation &rarr;
+            </a>
+          </div>
+
         </div>
       </section>
 
@@ -141,7 +281,7 @@ interface SimulatorShape {
               </div>
 
               <!-- Quick Try On CTA -->
-              <button *ngIf="featuredProducts().length > 0"
+              <button *ngIf="wearable()"
                       (click)="openSpotlightTryOn()"
                       class="absolute bottom-4 right-4 btn-apple-pill text-xs !py-2 !px-4 !bg-white/95 !text-[#1d1d1f] hover:!bg-white border border-[#e0e0e0] shadow-md flex items-center gap-1.5">
                 <span>✨</span> AR Try-On
@@ -208,145 +348,13 @@ interface SimulatorShape {
         </div>
       </section>
 
-      <!-- FEATURED HIGH JEWELRY CREATIONS -->
-      <section class="py-24 max-w-[1440px] mx-auto px-6 md:px-12">
-        <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
-          <div>
-            <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] mb-2 block">{{ home().featuredEyebrow }}</span>
-            <h2 class="font-display font-semibold text-3xl md:text-4xl text-[#1d1d1f] tracking-tight">{{ home().featuredTitle }}</h2>
-          </div>
-          <a routerLink="/products" class="text-xs font-semibold text-[#D4AF37] hover:underline uppercase tracking-wider mt-4 md:mt-0">
-            View All Collections &rarr;
-          </a>
-        </div>
-
-        <!-- Products Grid (Cards with Add to Bag + Quick AR Try On) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-
-          <article *ngFor="let item of featuredProducts()" class="store-utility-card cursor-pointer group flex flex-col justify-between">
-            <div [routerLink]="['/products', item.id]">
-              <div class="w-full aspect-square bg-[#f5f5f7] rounded-[16px] overflow-hidden relative mb-6">
-                <img *ngIf="item.imageUrl || item.images?.[0]"
-                     [ngSrc]="item.imageUrl || item.images?.[0] || ''"
-                     fill
-                     sizes="(max-width: 768px) 100vw, 33vw"
-                     class="object-cover group-hover:scale-105 transition-transform duration-700"
-                     [alt]="item.name">
-
-                <div *ngIf="!item.imageUrl && !item.images?.[0]" class="w-full h-full flex items-center justify-center text-[#D4AF37] p-8">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-16 h-16"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22a8 8 0 100-16 8 8 0 000 16zm0-16V2m-3 2h6M9 6l3-4 3 4" /></svg>
-                </div>
-
-                <!-- Sold out badge -->
-                <span *ngIf="soldOut(item)" class="absolute top-3 left-3 bg-[#1d1d1f] text-white text-[11px] font-semibold px-3 py-1 rounded-full">Sold out</span>
-
-                <!-- Instant Try On Button on Card -->
-                <button (click)="openQuickTryOn($event, item)"
-                        class="absolute bottom-3 right-3 btn-apple-pill text-[11px] !py-1.5 !px-3 !bg-white/90 !text-[#1d1d1f] hover:!bg-white border border-[#e0e0e0] backdrop-blur-md opacity-0 group-hover:opacity-100 transition-opacity">
-                  ✨ Try On
-                </button>
-              </div>
-
-              <span class="text-[11px] text-[#7a7a7a] uppercase font-mono tracking-wider block mb-1">{{ categoryLabels.label(item.category) }}</span>
-              <h3 class="font-sans font-semibold text-lg text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2 line-clamp-1">{{ item.name }}</h3>
-            </div>
-
-            <div class="flex justify-between items-center pt-4 border-t border-[#f0f0f0]">
-              <div class="font-sans font-semibold text-base text-[#1d1d1f]">
-                {{ item.price | currencyConvert }}<span *ngIf="totalSuffix(item)" class="text-xs font-normal text-[#7a7a7a] ml-1">{{ totalSuffix(item) }}</span>
-                <span *ngIf="unitRate(item) as rate" class="block text-xs font-normal text-[#7a7a7a]">{{ rate | currencyConvert }} {{ unitLabel(item) }}</span>
-              </div>
-              <button
-                (click)="handleAddToCart($event, item)"
-                [disabled]="soldOut(item)"
-                [attr.aria-disabled]="soldOut(item) ? 'true' : null"
-                class="btn-apple-pill text-xs !py-1.5 !px-4"
-              >
-                {{ soldOut(item) ? 'Sold out' : 'Add to Bag' }}
-              </button>
-            </div>
-          </article>
-
-          <!-- Fallback Cards if API has few products -->
-          <article *ngIf="featuredProducts().length < 3" routerLink="/builder" class="store-utility-card cursor-pointer group flex flex-col justify-between">
-            <div>
-              <div class="w-full aspect-square bg-[#f5f5f7] rounded-[16px] flex items-center justify-center text-[#D4AF37] p-8 mb-6 group-hover:scale-105 transition-transform duration-700">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-20 h-20"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22a8 8 0 100-16 8 8 0 000 16zm0-16V2m-3 2h6M9 6l3-4 3 4" /></svg>
-              </div>
-              <span class="text-[11px] text-[#7a7a7a] uppercase font-mono tracking-wider block mb-1">Bespoke Studio</span>
-              <h3 class="font-sans font-semibold text-lg text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2">Build Your Dream Solitaire</h3>
-              <p class="text-xs text-[#7a7a7a]">Handpick natural diamonds and 18K solid gold settings.</p>
-            </div>
-            <div class="flex justify-between items-center pt-4 border-t border-[#f0f0f0]">
-              <span class="text-xs font-semibold text-[#D4AF37]">Custom Atelier</span>
-              <span class="btn-apple-pill text-xs !py-1.5 !px-4">Start Studio</span>
-            </div>
-          </article>
-
-        </div>
-      </section>
-
-      <!-- THE BESPOKE 3-STEP JOURNEY -->
-      <section class="py-24 bg-[#1c1c1e] text-white">
-        <div class="max-w-[1280px] mx-auto px-6 md:px-12">
-
-          <div class="text-center max-w-2xl mx-auto mb-16">
-            <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-2">The Atelier Method</span>
-            <h2 class="font-display font-semibold text-3xl sm:text-4xl text-white tracking-tight mb-4">
-              How Your Jewelry Is Born.
-            </h2>
-            <p class="text-sm text-[#a1a1a6]">
-              From conflict-free mine to master goldsmith bench — crafted without unnecessary retail markups.
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-
-            <!-- Step 1 -->
-            <div class="bg-[#2c2c2e] p-8 rounded-[20px] border border-white/10 relative">
-              <span class="font-mono text-3xl text-[#D4AF37] font-semibold block mb-4">01</span>
-              <h3 class="font-display font-semibold text-xl text-white mb-2">18K Precious Setting</h3>
-              <p class="text-xs text-[#a1a1a6] leading-relaxed">
-                Choose from solid 18K Yellow Gold, Rose Gold, or Platinum 950 alloys with BIS government hallmarking.
-              </p>
-            </div>
-
-            <!-- Step 2 -->
-            <div class="bg-[#2c2c2e] p-8 rounded-[20px] border border-white/10 relative">
-              <span class="font-mono text-3xl text-[#D4AF37] font-semibold block mb-4">02</span>
-              <h3 class="font-display font-semibold text-xl text-white mb-2">Your Gemstone</h3>
-              <p class="text-xs text-[#a1a1a6] leading-relaxed">
-                Hand-select a diamond or natural gemstone. We can arrange any lab certification you need.
-              </p>
-            </div>
-
-            <!-- Step 3 -->
-            <div class="bg-[#2c2c2e] p-8 rounded-[20px] border border-white/10 relative">
-              <span class="font-mono text-3xl text-[#D4AF37] font-semibold block mb-4">03</span>
-              <h3 class="font-display font-semibold text-xl text-white mb-2">Handset & Polished</h3>
-              <p class="text-xs text-[#a1a1a6] leading-relaxed">
-                Master goldsmiths hand-set every stone with microscope precision and deliver in insured luxury packaging.
-              </p>
-            </div>
-
-          </div>
-
-          <div class="mt-12 text-center">
-            <a routerLink="/builder" class="btn-apple-pill text-xs !py-3 !px-8">
-              Design Your Creation &rarr;
-            </a>
-          </div>
-
-        </div>
-      </section>
-
       <!-- VIP CONCIERGE & INVITATION -->
       <section class="py-24 bg-[#fafafc] border-t border-[#e0e0e0]">
         <div class="max-w-[700px] mx-auto text-center px-6">
-          <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-2">Private Access</span>
-          <h2 class="font-display font-semibold text-3xl text-[#1d1d1f] mb-4">Join The Caratloop Circle.</h2>
+          <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-2">Newsletter</span>
+          <h2 class="font-display font-semibold text-3xl text-[#1d1d1f] mb-4">New stones, by e-mail.</h2>
           <p class="text-xs text-[#7a7a7a] mb-8 leading-relaxed">
-            Receive private invitations to limited collection drops, bespoke gemstone releases, and VIP concierge fittings.
+            We write when new stones are listed. You can stop at any time.
           </p>
 
           <form (submit)="handleSubscribe($event)" class="flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
@@ -388,7 +396,11 @@ export class HomeComponent implements OnInit {
   /** Hero, simulator and featured-section copy from the `home.*` settings, defaults applied. */
   home = this.settingService.homeContent;
 
+  readonly menu = inject(ShopMenuService);
+
   featuredProducts = signal<Product[]>([]);
+  /** The first featured piece that can be worn; try-on makes no sense for a loose stone. */
+  wearable = computed(() => this.featuredProducts().find(p => !isLooseStone(p)));
   tryOnOpen = signal(false);
   tryOnProduct = signal<Product | null>(null);
 
@@ -397,6 +409,8 @@ export class HomeComponent implements OnInit {
   // Sale-mode display helpers (core/product-display) for the product card price line.
   readonly unitLabel = unitLabel;
   readonly soldOut = soldOut;
+  readonly isLooseStone = isLooseStone;
+  readonly rattiLine = rattiLine;
   readonly unitRate = unitRate;
   readonly totalSuffix = totalSuffix;
 
@@ -458,7 +472,7 @@ export class HomeComponent implements OnInit {
   }
 
   openSpotlightTryOn() {
-    this.tryOnProduct.set(this.featuredProducts()[0] ?? null);
+    this.tryOnProduct.set(this.wearable() ?? null);
     this.tryOnOpen.set(true);
   }
 

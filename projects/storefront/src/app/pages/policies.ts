@@ -102,17 +102,15 @@ import { SeoService } from '../services/seo.service';
         </section>
 
         <section class="border-t border-[#e0e0e0] pt-8">
-          <h2 class="font-display font-semibold text-2xl text-[#1d1d1f] tracking-tight mb-3">Grievance officer</h2>
+          <h2 class="font-display font-semibold text-2xl text-[#1d1d1f] tracking-tight mb-3">Complaints</h2>
           <p class="text-sm text-[#1d1d1f]" *ngIf="grievanceOfficer(); else noOfficer">
             {{ grievanceOfficer() }}
             <span *ngIf="grievanceEmail()"> &middot; {{ grievanceEmail() }}</span>
           </p>
           <ng-template #noOfficer>
             <p class="text-sm text-[#6e6e73]">
-              A grievance officer must be named here under the IT Rules 2021 and
-              the Consumer Protection (E-Commerce) Rules 2020. Set
-              <code>grievanceOfficerName</code> and
-              <code>grievanceOfficerEmail</code> in admin settings.
+              Send a complaint through our
+              <a routerLink="/contact" class="text-[#D4AF37] font-semibold hover:underline">contact page</a>.
             </p>
           </ng-template>
         </section>
