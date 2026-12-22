@@ -23,7 +23,7 @@ These need a person with the business's accounts, money or stock. No code is wai
 | Open a Google Merchant Center account once the domain and payments are live | The Google feed is ready and has nowhere to go |
 | Set `BACKUP_PASSPHRASE` on both servers | Off-site backups stay switched off without it ([deploy/README.md](../deploy/README.md)) |
 | Rotate the automation key together with the developer | It is due for a change, and the server and the scheduled agents must switch at the same moment |
-| Check the trust badges on the home page ("100% BIS Hallmarked", "Insured Delivery") and the founding year on the About page | They are claims only the owner can confirm; edit them in Admin, Settings |
+| Confirm the founding year on the About page; add "100% BIS Hallmarked" or "Insured Delivery" back to the home page (Admin, Settings, trust badges) only once they are true | Claims only the owner can confirm. Since 22 Dec 2026 the home page defaults show only what the gemstone listings back up |
 | Add the shops in Admin, Stores | The store list is empty. Until a shop exists, the store locator shows nothing, appointments have no store to book, and a counter sale cannot be taken from a shop's own stock |
 
 ## 2. To check after the last release
