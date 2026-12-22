@@ -493,6 +493,10 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                       <span class="text-[#7a7a7a]">Carat Weight</span>
                       <span class="font-semibold text-[#1d1d1f]">{{ product()?.caratWeight }} ct</span>
                     </div>
+                    <div class="flex justify-between py-2 border-b border-[#f0f0f0]" *ngIf="product()?.caratWeight">
+                      <span class="text-[#7a7a7a]">Weight in Ratti</span>
+                      <span class="font-semibold text-[#1d1d1f]">{{ (+product()!.caratWeight! * 1.0989) | number:'1.2-2' }} ratti</span>
+                    </div>
                     <div class="flex justify-between py-2 border-b border-[#f0f0f0]" *ngIf="product()?.clarity">
                       <span class="text-[#7a7a7a]">Clarity Grade</span>
                       <span class="font-semibold text-[#1d1d1f]">{{ product()?.clarity }}</span>

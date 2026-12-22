@@ -432,8 +432,8 @@ export class HomeComponent implements OnInit {
 
   ngOnInit() {
     this.seoService.updateTags({
-      title: 'Caratloop | Fine Jewelry & Solitaire Atelier',
-      description: 'Handcrafted fine jewelry, natural gemstones, solitaires, and 18K solid gold creations. Explore curated collections.',
+      title: 'Caratloop | Natural Gemstones from Jaipur: Pukhraj, Panna, Manik',
+      description: 'Natural yellow sapphire (pukhraj), emerald (panna) and ruby (manik) from Jaipur, with weight in carat and ratti, price and treatment on every stone. Lab certification arranged on request.',
       url: this.seoService.siteOrigin()
     });
 

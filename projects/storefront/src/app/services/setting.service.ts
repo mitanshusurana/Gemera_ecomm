@@ -29,22 +29,22 @@ export interface HomeContent {
 
 /** Storefront defaults used when a `home.*` key is missing or empty (API contract, section 1). */
 export const HOME_DEFAULTS: HomeContent = {
-  heroEyebrow: 'Fine Jewelry & Solitaire Atelier',
-  heroTitle: 'Jewels Forged for Eternity.',
-  heroSubtitle: 'Ethical natural diamonds, 18K solid gold, and handcrafted solitaires by master goldsmiths.',
+  heroEyebrow: 'Natural Gemstones from Jaipur',
+  heroTitle: 'Pukhraj, Panna and Manik, Cut in Jaipur.',
+  heroSubtitle: 'Yellow sapphires, emeralds and rubies, each photographed as it is, with weight in carat and ratti, price and treatment on every stone.',
   heroImageUrl: '',
-  heroImageAlt: 'Caratloop fine jewelry',
+  heroImageAlt: 'Caratloop natural gemstones',
   heroCaptionLabel: '',
   heroCaptionTitle: '',
-  heroPrimaryCtaLabel: 'Explore Collections',
+  heroPrimaryCtaLabel: 'Shop Gemstones',
   heroPrimaryCtaLink: '/products',
-  heroSecondaryCtaLabel: 'Custom Ring Studio',
+  heroSecondaryCtaLabel: 'Design a Ring',
   heroSecondaryCtaLink: '/builder',
-  trustBadges: ['100% BIS Hallmarked', 'Lab certification on request', 'Insured Delivery'],
+  trustBadges: ['Lab certification on request', 'Price and treatment on every stone', 'Cut in Jaipur'],
   simulatorEnabled: true,
   simulatorBasePrice: 145000,
-  featuredEyebrow: 'Haute Joaillerie',
-  featuredTitle: 'Curated Masterworks.',
+  featuredEyebrow: 'In Stock Now',
+  featuredTitle: 'Natural Gemstones.',
 };
 
 type Settings = { [key: string]: string | undefined };
