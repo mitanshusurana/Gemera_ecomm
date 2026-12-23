@@ -1,6 +1,6 @@
 # What is pending
 
-One list of everything that is not done, as of 22 December 2026. It has five parts: what only the owner can do,
+One list of everything that is not done, as of 23 December 2026. It has five parts: what only the owner can do,
 what to check after the last release, what the software still does not do, proposals waiting for a decision,
 and what each open item needs before work on it can start. The detail behind each line is in the document
 linked beside it. When an item is finished, remove it here and from that document in the same pull request.
@@ -19,7 +19,6 @@ These need a person with the business's accounts, money or stock. No code is wai
 | Send stones, photos and videos for the first made-to-order designs, and say which piece each should be | The made-to-order listing is built and waits for its first pieces |
 | Buy the shop's own domain and point it at the storefront | Google Merchant Center will not accept a shared address; canonical links and the sitemap follow the domain automatically |
 | Complete Razorpay KYC and set the live keys, on both servers | On 22 December 2026 the live site was found to be running on Razorpay test keys: a real card could not pay, and a test card could have marked an order as paid. The shop now shows online payment as not available until live keys are set. Gift cards, savings-plan instalments and repair payments wait for the same keys |
-| Fill in Admin, Settings, Policies: returns, shipping, cancellation, warranty and the grievance officer's name and contact | The public pages have no text of their own until then, and Razorpay normally asks to see them during KYC |
 | Switch the shop's phone to WhatsApp Business | Catalogue, quick replies and business hours in the chat customers already use |
 | Open a Google Merchant Center account once the domain and payments are live | The Google feed is ready and has nowhere to go |
 | Set `BACKUP_PASSPHRASE` on both servers | Off-site backups stay switched off without it ([deploy/README.md](../deploy/README.md)) |
@@ -34,7 +33,6 @@ Built and released, but only seen working in tests or a local run. Each needs on
 | Feature | What to do once |
 |---|---|
 | Checkout without online payment | Go to the payment step with one stone in the bag: online payment says "Not available yet" and cash on delivery is chosen. When the live keys are set, confirm it becomes available and take one small real payment |
-| Policies (Admin, Settings, Policies) | Save the returns text and confirm it on `/returns` |
 | Counter sale (Admin, Counter sale) | Record one small sale, download the invoice, and confirm it reaches the ERP under the right ledger |
 | Counter sale from a shop's stock | Record one sale with a shop chosen under "Pieces taken from"; confirm in Admin, Stock that the shop's count went down and the main stock did not |
 | Refund of a counter sale in the ERP | Refund one counter sale paid in cash and hand the money back; confirm the ERP shows the credit note and a payment out of the cash ledger (out of the bank account for UPI, card or bank transfer) |
