@@ -15,7 +15,8 @@ import {
   PLATFORM_ID,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { retry, throwError, timer } from 'rxjs';
 import { CommonModule, NgOptimizedImage, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { ProductService } from '../services/product.service';
@@ -162,8 +163,8 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
             <span>/</span>
             <span class="text-[#1d1d1f] font-medium truncate max-w-[240px]">{{ product()?.name }}</span>
           </div>
-          <span class="hidden sm:inline font-mono text-[11px] text-[#7a7a7a]">
-            SKU: {{ product()?.specifications?.productDetails?.sku || product()?.sku || 'GEM-SOL-01' }}
+          <span *ngIf="product()?.specifications?.productDetails?.sku || product()?.sku as sku" class="hidden sm:inline font-mono text-[11px] text-[#7a7a7a]">
+            SKU: {{ sku }}
           </span>
         </div>
       </nav>
@@ -193,9 +194,16 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
           <div class="w-16 h-16 mx-auto text-[#D4AF37] mb-4">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-full h-full"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22a8 8 0 100-16 8 8 0 000 16zm0-16V2m-3 2h6M9 6l3-4 3 4" /></svg>
           </div>
-          <h2 class="font-display font-semibold text-3xl text-[#1d1d1f] mb-3">Creation Not Found</h2>
-          <p class="text-sm text-[#7a7a7a] mb-8 max-w-md mx-auto">The requested fine jewelry creation is no longer available or the link is invalid.</p>
+          <h2 class="font-display font-semibold text-3xl text-[#1d1d1f] mb-3">We could not find this piece</h2>
+          <p class="text-sm text-[#7a7a7a] mb-8 max-w-md mx-auto">It is no longer listed, or the link is not complete.</p>
           <a routerLink="/products" class="btn-apple-pill">Explore Collections</a>
+        </div>
+
+        <!-- Could not load: a server or connection problem, not a missing product -->
+        <div *ngIf="!loading() && loadFailed()" class="text-center py-24" role="alert">
+          <h2 class="font-display font-semibold text-3xl text-[#1d1d1f] mb-3">This page did not load</h2>
+          <p class="text-sm text-[#6e6e73] mb-8 max-w-md mx-auto">Our server took too long to answer. Please try again in a moment.</p>
+          <button type="button" (click)="retryLoad()" class="btn-apple-pill">Try again</button>
         </div>
 
         <!-- Main Product Content -->
@@ -1527,6 +1535,8 @@ export class ProductDetailComponent
 
   loading = signal(true);
   productNotFound = signal(false);
+  /** The product could not be fetched, which says nothing about whether it exists. */
+  loadFailed = signal(false);
   submittingAppointment = signal(false);
   appointmentType = signal<'TRY_AT_HOME' | 'STORE_VISIT' | 'VIDEO_CONSULT'>('TRY_AT_HOME');
   tryOnOpen = signal(false);
@@ -2044,9 +2054,19 @@ export class ProductDetailComponent
     this.wa.pageContext.set(null);
   }
 
+  retryLoad(): void {
+    this.loadProduct(this.route.snapshot.params['id']);
+  }
+
   private loadProduct(id: string): void {
     this.loading.set(true);
-    this.productService.getProductById(id).subscribe({
+    this.productNotFound.set(false);
+    this.loadFailed.set(false);
+    const missing = (e: unknown) => e instanceof HttpErrorResponse && (e.status === 404 || e.status === 400);
+    this.productService.getProductById(id).pipe(
+      // A restarting or busy server answers a moment later; only a missing product is final.
+      retry({ count: isPlatformBrowser(this.platformId) ? 2 : 0, delay: (e, n) => (missing(e) ? throwError(() => e) : timer(n * 1500)) }),
+    ).subscribe({
       next: (data) => {
         this.product.set(data);
         this.historyService.add(data);
@@ -2162,9 +2182,9 @@ export class ProductDetailComponent
           'breadcrumb',
         );
       },
-      error: () => {
+      error: (e) => {
         this.loading.set(false);
-        this.productNotFound.set(true);
+        (missing(e) ? this.productNotFound : this.loadFailed).set(true);
       },
     });
   }
