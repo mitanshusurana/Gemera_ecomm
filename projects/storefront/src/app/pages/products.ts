@@ -213,7 +213,7 @@ const EMPTY_FACETS: ProductFacets = {
 
         <!-- Products 4-Column Grid -->
         <div *ngIf="!isLoading()" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 mb-12">
-          <article *ngFor="let product of products(); trackBy: trackByProductId" [routerLink]="['/products', product.id]" class="store-utility-card !p-3 sm:!p-6 cursor-pointer group flex flex-col justify-between">
+          <article *ngFor="let product of products(); trackBy: trackByProductId" [routerLink]="['/products', product.id]" tabindex="-1" class="store-utility-card !p-3 sm:!p-6 cursor-pointer group flex flex-col justify-between">
             <div>
               <!-- Image Viewport with Surface Product Shadow -->
               <div class="relative overflow-hidden aspect-square bg-[#f5f5f7] rounded-[12px] mb-4">
@@ -252,7 +252,7 @@ const EMPTY_FACETS: ProductFacets = {
               </div>
 
               <h3 class="font-sans font-semibold text-sm sm:text-base text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2 line-clamp-2">
-                {{ product.name }}
+                <a [routerLink]="['/products', product.id]" (click)="$event.stopPropagation()" class="text-inherit">{{ product.name }}</a>
               </h3>
 
               <!-- Price -->

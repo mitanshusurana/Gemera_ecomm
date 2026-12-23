@@ -46,7 +46,7 @@ A product has a fixed price, or is priced from the metal rate: rate per gram x n
 | Needs before it works | On the Metal rates screen: `metalRateProvider`, `metalRateDutyPct`, `metalRatePremiumPct`, `metalRateAutoLockHour`. `GOLDAPI_KEY` only when the provider is `GOLDAPI_IO`; the default feed needs no key. |
 
 ### Cart and checkout
-The cart totals the pieces, applies a coupon, adds GST and shipping, and takes a gift card, a matured savings plan and loyalty points. Checkout collects the address and, for Rs 2,00,000 or more, the buyer's PAN (tax ID); cash on delivery is refused at that value. The GST rate follows the product's item type: loose stones, lots and rough use `taxRateGemstones` (HSN 7103 on the invoice), jewellery and sets use `taxRateJewelry`, and everything else uses `taxRateDefault` (both HSN 7113 unless the product carries its own code).
+The cart totals the pieces, applies a coupon, adds GST and shipping, and takes a gift card, a matured savings plan and loyalty points. Checkout collects the address and, for Rs 2,00,000 or more, the buyer's PAN (tax ID); cash on delivery is refused at that value. For an address outside India the checkout takes no payment and sends the bag to the shop's WhatsApp, because there is no courier rate for other countries; the store API also refuses cash on delivery there. The GST rate follows the product's item type: loose stones, lots and rough use `taxRateGemstones` (HSN 7103 on the invoice), jewellery and sets use `taxRateJewelry`, and everything else uses `taxRateDefault` (both HSN 7113 unless the product carries its own code).
 
 | Row | Detail |
 |---|---|

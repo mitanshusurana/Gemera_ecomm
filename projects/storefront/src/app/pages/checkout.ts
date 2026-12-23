@@ -31,7 +31,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Address, Cart, CartItem, TreasureChestAccount, TreasureRedeemable } from '../core/models';
 import { DEFAULT_MAKING_DAYS } from '../core/product-display';
 import { CreateOrderRequest, GSTIN_PATTERN, PAN_PATTERN, PAN_REQUIRED_FROM_INR } from '../core/dtos';
-import { COUNTRIES } from '../core/countries';
+import { COUNTRIES, isIndia, postcodeValidator } from '../core/countries';
 
 @Component({
   selector: 'app-checkout',
@@ -336,7 +336,7 @@ import { COUNTRIES } from '../core/countries';
                     <label
                       for="checkout-zip"
                       class="block text-sm font-semibold text-[#1d1d1f] mb-2"
-                      >ZIP Code</label
+                      >{{ overseas() ? 'Postcode' : 'PIN Code' }}</label
                     >
                     <input
                       id="checkout-zip"
@@ -345,7 +345,7 @@ import { COUNTRIES } from '../core/countries';
                       class="input-field"
                       placeholder="10001"
                     />
-                    <div *ngIf="shippingForm.get('zipCode')?.invalid && shippingForm.get('zipCode')?.touched" class="text-red-600 text-xs mt-1">ZIP code is required</div>
+                    <div *ngIf="shippingForm.get('zipCode')?.invalid && shippingForm.get('zipCode')?.touched" class="text-red-600 text-xs mt-1">{{ overseas() ? 'Enter a valid postcode' : 'Enter the 6-digit PIN code' }}</div>
                   </div>
                 </div>
 
@@ -543,7 +543,7 @@ import { COUNTRIES } from '../core/countries';
                       <label
                         class="flex items-center gap-3 p-4 border rounded-[12px] cursor-pointer transition-colors"
                         [ngClass]="
-                          !onlinePayments()
+                          !onlineUsable()
                             ? 'border-[#e0e0e0] bg-[#f5f5f7] !cursor-not-allowed'
                             : selectedPaymentMethod === 'RAZORPAY'
                               ? 'border-[#D4AF37] bg-[#fbf8ef]'
@@ -554,7 +554,7 @@ import { COUNTRIES } from '../core/countries';
                           type="radio"
                           name="paymentMethod"
                           value="RAZORPAY"
-                          [disabled]="!onlinePayments()"
+                          [disabled]="!onlineUsable()"
                           [(ngModel)]="selectedPaymentMethod"
                           class="w-4 h-4 accent-[#D4AF37]"
                         />
@@ -563,7 +563,7 @@ import { COUNTRIES } from '../core/countries';
                             Pay Online (Cards, UPI, NetBanking)
                           </p>
                           <p class="text-sm text-[#6e6e73]">
-                            {{ onlinePayments() ? 'Secure payment via Razorpay' : 'Not available yet' }}
+                            {{ onlineUsable() ? 'Secure payment via Razorpay' : overseas() ? 'Not available for addresses outside India' : 'Not available yet' }}
                           </p>
                         </div>
                       </label>
@@ -598,10 +598,10 @@ import { COUNTRIES } from '../core/countries';
                           </p>
                         </div>
                       </label>
-                      <p *ngIf="!onlinePayments()" class="text-sm text-[#6e6e73]">
+                      <p *ngIf="!onlineUsable()" class="text-sm text-[#6e6e73]">
                         {{ codBlocked() ? 'To place this order' : 'To pay another way' }},
                         <a [href]="orderOnWhatsapp()" target="_blank" rel="noopener noreferrer" class="text-[#D4AF37] font-semibold hover:underline">send it to us on WhatsApp</a>
-                        and we will arrange the payment with you.
+                        and we will {{ overseas() ? 'confirm the courier, its cost and the payment with you' : 'arrange the payment with you' }}.
                       </p>
                     </div>
                   </div>
@@ -749,7 +749,7 @@ import { COUNTRIES } from '../core/countries';
                 <button
                   (click)="placeOrder()"
                   class="flex-1 btn-apple-pill"
-                  [disabled]="isProcessing() || (codBlocked() && !onlinePayments() && !isFullyCovered())"
+                  [disabled]="isProcessing() || overseas() || (codBlocked() && !onlineUsable() && !isFullyCovered())"
                 >
                   {{
                     isProcessing()
@@ -957,12 +957,18 @@ export class CheckoutComponent implements OnInit {
   /** A made-to-order piece is manufactured only once it is paid for, so it cannot go cash on delivery. */
   hasMadeToOrder = computed(() => this.cartItems().some((item) => item.product?.madeToOrder === true));
   /** Cash above 2,00,000 INR is barred by Section 269ST, so COD is blocked at the same level. */
-  codBlocked = computed(() => this.panRequired() || this.hasMadeToOrder());
+  codBlocked = computed(() => this.panRequired() || this.hasMadeToOrder() || this.overseas());
+  /** Country of the delivery address; kept in step with the form by the constructor. */
+  private country = signal('India');
+  /** No courier rate or cash collection exists outside India, so staff arrange those orders on WhatsApp. */
+  overseas = computed(() => !isIndia(this.country()));
   /** False while the shop has no live payment gateway; the API says so in the public settings. */
   onlinePayments = computed(() => this.settingService.settings()['onlinePayments'] !== 'false');
+  /** Online payment can be used for this order. */
+  onlineUsable = computed(() => this.onlinePayments() && !this.overseas());
   /** Never leave a choice selected that cannot be used. */
   private keepPaymentUsable = effect(() => {
-    if (!this.onlinePayments() && !this.codBlocked()) this.selectedPaymentMethod = 'COD';
+    if (!this.onlineUsable() && !this.codBlocked()) this.selectedPaymentMethod = 'COD';
   });
   /** The bag as a WhatsApp message, for an order that no payment option here can take. */
   orderOnWhatsapp = computed(() => this.wa.link({
@@ -979,7 +985,9 @@ export class CheckoutComponent implements OnInit {
   });
   /** Why cash on delivery is off, for the payment option and the place-order check. */
   codBlockedReason = computed(() =>
-    this.hasMadeToOrder()
+    this.overseas()
+      ? 'Cash on delivery is available only in India'
+    : this.hasMadeToOrder()
       ? 'Cash on delivery is not available for made-to-order pieces'
       : 'Cash on delivery is not available above ₹2,00,000 (Section 269ST)',
   );
@@ -1083,8 +1091,13 @@ export class CheckoutComponent implements OnInit {
       street: ['', Validators.required],
       city: ['', Validators.required],
       state: ['', Validators.required],
-      zipCode: ['', [Validators.required, Validators.pattern(/^\d{5,6}$/)]],
+      zipCode: ['', [Validators.required, postcodeValidator]],
       country: ['India', Validators.required]
+    });
+    this.shippingForm.get('country')!.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((country) => {
+      this.country.set(country || 'India');
+      // The postcode rule depends on the country.
+      this.shippingForm.get('zipCode')!.updateValueAndValidity();
     });
   }
 
@@ -1116,10 +1129,11 @@ export class CheckoutComponent implements OnInit {
         // Update basic info if new address form is active
         if (this.selectedAddressId() === 'new') {
           this.shippingForm.patchValue({
-            firstName: user.firstName || '',
-            lastName: user.lastName || '',
-            email: user.email || '',
-            phone: user.phone || ''
+            // An account without a detail must not blank what the buyer has typed.
+            firstName: user.firstName || this.shippingForm.value.firstName,
+            lastName: user.lastName || this.shippingForm.value.lastName,
+            email: user.email || this.shippingForm.value.email,
+            phone: user.phone || this.shippingForm.value.phone
           });
         }
 
@@ -1312,7 +1326,11 @@ export class CheckoutComponent implements OnInit {
       this.orderError.set(this.gstinError());
       return false;
     }
-    if (this.codBlocked() && !this.onlinePayments() && !this.isFullyCovered()) {
+    if (this.overseas()) {
+      this.orderError.set('For an address outside India, please send us the order on WhatsApp. We confirm the courier and its cost with you first.');
+      return false;
+    }
+    if (this.codBlocked() && !this.onlineUsable() && !this.isFullyCovered()) {
       this.orderError.set(`${this.codBlockedReason()}, and online payment is not available yet. Please send us the order on WhatsApp.`);
       return false;
     }
@@ -1500,7 +1518,7 @@ export class CheckoutComponent implements OnInit {
       error: () => {
         this.isProcessing.set(false);
         this.toastService.show(
-          'Failed to create account. Please try again or sign in.',
+          'We could not continue with this e-mail. If you have ordered or signed up before, please sign in; "Forgot password" on that page gives you a new password. You can also send us the order on WhatsApp.',
           'error',
         );
       },
