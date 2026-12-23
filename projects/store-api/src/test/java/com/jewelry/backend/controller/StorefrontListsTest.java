@@ -37,6 +37,7 @@ class StorefrontListsTest {
         p.setStyles(new java.util.ArrayList<>(List.of(style)));
         p.setPrice(new BigDecimal(price));
         p.setStock(1);
+        p.setFeatured(false);
         p.setPublished(published);
         productRepository.saveAndFlush(p);
     }
