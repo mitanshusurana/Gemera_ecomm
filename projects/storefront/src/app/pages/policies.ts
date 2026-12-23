@@ -106,6 +106,7 @@ import { SeoService } from '../services/seo.service';
           <p class="text-sm text-[#1d1d1f]" *ngIf="grievanceOfficer(); else noOfficer">
             {{ grievanceOfficer() }}
             <span *ngIf="grievanceEmail()"> &middot; {{ grievanceEmail() }}</span>
+            <span *ngIf="grievancePhone()"> &middot; {{ grievancePhone() }}</span>
           </p>
           <ng-template #noOfficer>
             <p class="text-sm text-[#6e6e73]">
@@ -137,6 +138,7 @@ export class PoliciesComponent implements OnInit {
   warrantyText = computed(() => this.settings()['warrantyPolicyText'] || '');
   grievanceOfficer = computed(() => this.settings()['grievanceOfficerName'] || '');
   grievanceEmail = computed(() => this.settings()['grievanceOfficerEmail'] || '');
+  grievancePhone = computed(() => this.settings()['grievanceOfficerPhone'] || '');
   lastUpdated = computed(() => this.settings()['policiesLastUpdated'] || '');
 
   ngOnInit(): void {
