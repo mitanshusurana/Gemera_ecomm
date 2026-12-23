@@ -132,6 +132,11 @@ public class OrderService {
             throw new IllegalArgumentException(
                     "Cash on delivery is not available for made-to-order pieces. Please pay online.");
         }
+        if (isCodMethod(request.getPaymentMethod()) && request.getShippingAddress() != null
+                && !isIndia(request.getShippingAddress().getCountry())) {
+            throw new IllegalArgumentException(
+                    "Cash on delivery is available only in India. Please send us the order on WhatsApp.");
+        }
 
         // Compliance before anything is written. The payable value is the
         // invoice value before the gift card: the statutory limits look at
@@ -345,6 +350,12 @@ public class OrderService {
         }
         String value = raw.trim().toUpperCase();
         return value.isEmpty() ? null : value;
+    }
+
+    /** Saved addresses may hold a code instead of the name; an empty country means the shop's own. */
+    static boolean isIndia(String country) {
+        return country == null || java.util.Set.of("", "INDIA", "IN", "IND")
+                .contains(country.trim().toUpperCase(java.util.Locale.ROOT));
     }
 
     private static boolean isCodMethod(String paymentMethod) {

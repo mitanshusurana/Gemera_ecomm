@@ -68,7 +68,7 @@ Source: [app.routes.ts](../../projects/storefront/src/app/app.routes.ts). Every 
 | `/builder` | `builder.ts` | Jewellery builder in four steps (type, stone from stock, design choices, review); ends in a quote request or a WhatsApp chat, not in the cart |  |
 | `/compare` | `compare.ts` | Side-by-side comparison of products in the compare list |  |
 | `/cart` | `cart.ts` | Shopping bag |  |
-| `/checkout` | `checkout.ts` | Address, payment (Razorpay or cash on delivery), coupons, gift card, loyalty points, Treasure plan |  |
+| `/checkout` | `checkout.ts` | Address, payment (Razorpay or cash on delivery; an address outside India goes to WhatsApp instead), coupons, gift card, loyalty points, Treasure plan |  |
 | `/track-order` | `track-order.ts` | Order tracking by order number or id | `authGuard` |
 | `/verify-certificate` | `verify-certificate.ts` | Lab report lookup by report number: "Report on record" with the details held, a link to the product when there is one, and "Download PDF" |  |
 | `/gift-card` | `gift-card.ts` | Buy a gift card and check a balance |  |

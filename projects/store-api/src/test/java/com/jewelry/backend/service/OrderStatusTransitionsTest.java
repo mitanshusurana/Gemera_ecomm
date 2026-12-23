@@ -62,6 +62,13 @@ class OrderStatusTransitionsTest {
     }
 
     @Test
+    void cashOnDeliveryRecognisesIndianAddressesOnly() {
+        assertThat(List.of("India", " india ", "IN", "")).allMatch(OrderService::isIndia);
+        assertThat(OrderService.isIndia(null)).isTrue();
+        assertThat(List.of("Indonesia", "United Kingdom", "US")).noneMatch(OrderService::isIndia);
+    }
+
+    @Test
     void shippedCannotBeCancelledOnlyDelivered() {
         assertThat(T.get("SHIPPED")).containsExactly("DELIVERED");
     }

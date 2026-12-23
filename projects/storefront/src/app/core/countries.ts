@@ -1,3 +1,5 @@
+import { AbstractControl, ValidationErrors } from '@angular/forms';
+
 export const COUNTRIES: string[] = [
   "Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria", "Azerbaijan",
   "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bhutan", "Bolivia", "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei", "Bulgaria", "Burkina Faso", "Burundi",
@@ -24,3 +26,16 @@ export const COUNTRIES: string[] = [
   "Yemen",
   "Zambia", "Zimbabwe"
 ];
+
+/** Saved addresses may hold a code instead of the name; an empty country means the shop's own. */
+export function isIndia(country: string | null | undefined): boolean {
+  return ['', 'INDIA', 'IN', 'IND'].includes((country ?? '').trim().toUpperCase());
+}
+
+/** Six digits for an Indian PIN code; letters, digits, spaces and hyphens elsewhere (SW1A 1AA, K1A 0B1). */
+export function postcodeValidator(control: AbstractControl): ValidationErrors | null {
+  const value = String(control.value ?? '').trim();
+  if (!value) return null;
+  const pattern = isIndia(control.parent?.get('country')?.value) ? /^[1-9]\d{5}$/ : /^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/;
+  return pattern.test(value) ? null : { postcode: true };
+}

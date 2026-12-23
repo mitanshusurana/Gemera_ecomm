@@ -123,7 +123,7 @@ interface SimulatorShape {
         <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-8">
 
           <article *ngFor="let item of featuredProducts()" class="store-utility-card !p-3 sm:!p-6 cursor-pointer group flex flex-col justify-between">
-            <div [routerLink]="['/products', item.id]">
+            <div [routerLink]="['/products', item.id]" tabindex="-1">
               <div class="w-full aspect-square bg-[#f5f5f7] rounded-[16px] overflow-hidden relative mb-3 sm:mb-6">
                 <img *ngIf="item.imageUrl || item.images?.[0]"
                      [ngSrc]="item.imageUrl || item.images?.[0] || ''"
@@ -147,7 +147,7 @@ interface SimulatorShape {
               </div>
 
               <span class="text-[11px] text-[#7a7a7a] uppercase font-mono tracking-wider block mb-1">{{ categoryLabels.label(item.category) }}</span>
-              <h3 class="font-sans font-semibold text-sm sm:text-lg text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-1 line-clamp-2">{{ item.name }}</h3>
+              <h3 class="font-sans font-semibold text-sm sm:text-lg text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-1 line-clamp-2"><a [routerLink]="['/products', item.id]" (click)="$event.stopPropagation()" class="text-inherit">{{ item.name }}</a></h3>
               <p *ngIf="rattiLine(item) as ratti" class="text-xs text-[#6e6e73] mb-2">{{ ratti }}</p>
             </div>
 

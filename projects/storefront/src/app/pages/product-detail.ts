@@ -1314,13 +1314,13 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
           </div>
 
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-            <article *ngFor="let prod of similarProducts() | slice:0:4" [routerLink]="['/products', prod.id]" class="store-utility-card !p-3 sm:!p-6 cursor-pointer group flex flex-col justify-between">
+            <article *ngFor="let prod of similarProducts() | slice:0:4" [routerLink]="['/products', prod.id]" tabindex="-1" class="store-utility-card !p-3 sm:!p-6 cursor-pointer group flex flex-col justify-between">
               <div>
                 <div class="relative overflow-hidden aspect-square bg-[#f5f5f7] rounded-[12px] mb-4">
                   <img [ngSrc]="prod.images?.[0] || prod.imageUrl || ''" fill sizes="280px" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" [alt]="prod.name">
                 </div>
                 <span class="text-[11px] text-[#7a7a7a] uppercase font-mono tracking-wider block mb-1">{{ categoryLabels.label(prod.category) }}</span>
-                <h3 class="font-sans font-semibold text-base text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2 line-clamp-1">{{ prod.name }}</h3>
+                <h3 class="font-sans font-semibold text-base text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2 line-clamp-1"><a [routerLink]="['/products', prod.id]" (click)="$event.stopPropagation()" class="text-inherit">{{ prod.name }}</a></h3>
                 <span class="text-sm font-semibold text-[#1d1d1f]">{{ prod.price | currencyConvert }}</span>
               </div>
             </article>
