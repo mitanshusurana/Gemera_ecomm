@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, computed, inject, ChangeDetectionStrategy, DestroyRef, WritableSignal, PLATFORM_ID } from "@angular/core";
+import { Component, OnInit, signal, computed, effect, inject, ChangeDetectionStrategy, DestroyRef, WritableSignal, PLATFORM_ID } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { CommonModule, NgOptimizedImage, isPlatformBrowser } from "@angular/common";
 import { ActivatedRoute, RouterLink, Router } from "@angular/router";
@@ -12,8 +12,9 @@ import { Product, ProductFacets } from "../core/models";
 import { CompareService } from '../services/compare.service';
 import { ToastService } from '../services/toast.service';
 import { CategoryLabelService } from '../services/category-label.service';
+import { WhatsappEnquiryService } from '../services/whatsapp-enquiry.service';
 import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
-import { unitLabel, unitRate, totalSuffix, secondaryLine, gemGradeLabel, soldOut, makingLine } from '../core/product-display';
+import { unitLabel, unitRate, totalSuffix, secondaryLine, gemGradeLabel, soldOut, makingLine, rattiLine, scarcityLabel } from '../core/product-display';
 
 type ListFilter = 'subCategory' | 'metal' | 'stone' | 'designStyle' | 'occasion' | 'style' | 'gemGrade' | 'craft';
 
@@ -48,14 +49,14 @@ const EMPTY_FACETS: ProductFacets = {
     <div class="min-h-screen bg-white font-sans text-[#1d1d1f]">
 
       <!-- Top Parchment Header -->
-      <section class="bg-[#f5f5f7] border-b border-[#e0e0e0] py-12 px-6 text-center">
+      <section class="bg-[#f5f5f7] border-b border-[#e0e0e0] py-8 md:py-12 px-6 text-center">
         <div class="max-w-[980px] mx-auto">
-          <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] mb-2 block">Caratloop Fine Jewelry</span>
+          <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] mb-2 block">From Jaipur</span>
           <h1 class="font-display font-semibold text-3xl sm:text-4xl md:text-5xl text-[#1d1d1f] tracking-tight leading-tight mb-3">
-            Fine Jewels & Gemstones.
+            {{ heading() }}
           </h1>
           <p class="font-sans text-base md:text-lg text-[#7a7a7a] font-normal max-w-xl mx-auto">
-            Diamonds, 18K solid gold, and hand-selected natural gems.
+            Weight in carat and ratti, price and treatment on every stone. We can arrange any lab certification you need.
           </p>
         </div>
       </section>
@@ -76,7 +77,7 @@ const EMPTY_FACETS: ProductFacets = {
               [class.text-[#7a7a7a]]="selectedCategories().length > 0"
               class="px-4 py-2 rounded-full border border-[#e0e0e0] whitespace-nowrap active-press transition-all hover:text-[#1d1d1f]"
             >
-              All Collections
+              Everything
             </button>
 
             <button
@@ -95,7 +96,7 @@ const EMPTY_FACETS: ProductFacets = {
           </div>
 
           <!-- Quick Action: Ring Builder -->
-          <a routerLink="/builder" class="btn-apple-pill text-xs !py-1.5 !px-4 hidden sm:inline-flex whitespace-nowrap flex-shrink-0">
+          <a routerLink="/builder" class="btn-apple-pill text-xs !py-1.5 !px-4 !hidden sm:!inline-flex whitespace-nowrap flex-shrink-0">
             ✦ Custom Studio
           </a>
 
@@ -115,7 +116,7 @@ const EMPTY_FACETS: ProductFacets = {
                 type="text"
                 [(ngModel)]="searchQuery"
                 (keyup.enter)="onSearch()"
-                placeholder="Search gems, rings..."
+                placeholder="Search pukhraj, emerald..."
                 aria-label="Search products"
                 class="w-full bg-[#f5f5f7] border border-[#e0e0e0] rounded-full pl-9 pr-4 py-2 text-xs text-[#1d1d1f] focus:outline-none focus:border-[#D4AF37] transition-colors"
               />
@@ -196,12 +197,12 @@ const EMPTY_FACETS: ProductFacets = {
         <div class="flex justify-between items-center mb-6 text-xs text-[#7a7a7a]">
           <p>
             Showing <span class="font-semibold text-[#1d1d1f]">{{ paginationInfo().start }}-{{ paginationInfo().end }}</span> of
-            <span class="font-semibold text-[#1d1d1f]">{{ pagination().totalItems }}</span> luxury items
+            <span class="font-semibold text-[#1d1d1f]">{{ pagination().totalItems }}</span> pieces
           </p>
         </div>
 
         <!-- Skeleton Loader -->
-        <div *ngIf="isLoading()" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-12">
+        <div *ngIf="isLoading()" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 mb-12">
           <div *ngFor="let item of [1,2,3,4,5,6,7,8]" class="store-utility-card animate-pulse">
             <div class="w-full aspect-square bg-[#f5f5f7] rounded-[12px] mb-4"></div>
             <div class="h-4 bg-[#f5f5f7] rounded w-3/4 mb-2"></div>
@@ -211,12 +212,12 @@ const EMPTY_FACETS: ProductFacets = {
         </div>
 
         <!-- Products 4-Column Grid -->
-        <div *ngIf="!isLoading()" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-12">
-          <article *ngFor="let product of products(); trackBy: trackByProductId" [routerLink]="['/products', product.id]" class="store-utility-card cursor-pointer group flex flex-col justify-between">
+        <div *ngIf="!isLoading()" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 mb-12">
+          <article *ngFor="let product of products(); trackBy: trackByProductId" [routerLink]="['/products', product.id]" class="store-utility-card !p-3 sm:!p-6 cursor-pointer group flex flex-col justify-between">
             <div>
               <!-- Image Viewport with Surface Product Shadow -->
               <div class="relative overflow-hidden aspect-square bg-[#f5f5f7] rounded-[12px] mb-4">
-                <img *ngIf="product.imageUrl || product.images?.[0]" [ngSrc]="product.imageUrl || product.images?.[0] || ''" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" [alt]="product.name">
+                <img *ngIf="product.imageUrl || product.images?.[0]" [ngSrc]="product.imageUrl || product.images?.[0] || ''" fill sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" [alt]="product.name">
                 <div *ngIf="!product.imageUrl && !product.images?.[0]" class="w-full h-full flex items-center justify-center text-[#D4AF37] p-8">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-16 h-16"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22a8 8 0 100-16 8 8 0 000 16zm0-16V2m-3 2h6M9 6l3-4 3 4" /></svg>
                 </div>
@@ -250,7 +251,7 @@ const EMPTY_FACETS: ProductFacets = {
                 </span>
               </div>
 
-              <h3 class="font-sans font-semibold text-base text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2 line-clamp-2">
+              <h3 class="font-sans font-semibold text-sm sm:text-base text-[#1d1d1f] group-hover:text-[#D4AF37] transition-colors mb-2 line-clamp-2">
                 {{ product.name }}
               </h3>
 
@@ -262,14 +263,15 @@ const EMPTY_FACETS: ProductFacets = {
                 <span *ngIf="unitRate(product) as rate" class="block text-xs text-[#7a7a7a] mt-0.5">
                   {{ rate | currencyConvert }} {{ unitLabel(product) }}
                 </span>
+                <span *ngIf="rattiLine(product) as ratti" class="block text-xs text-[#6e6e73] mt-0.5">{{ ratti }}</span>
                 <span *ngIf="secondaryLine(product)" class="block text-xs text-[#7a7a7a] mt-0.5">
                   {{ secondaryLine(product) }}
                 </span>
               </div>
 
               <!-- Stock Alert -->
-              <div *ngIf="product.stock !== undefined && product.stock <= 5 && product.stock > 0" class="mb-2 text-xs text-amber-600 font-medium">
-                Only {{ product.stock }} left in stock
+              <div *ngIf="scarcityLabel(product) as scarcity" class="mb-2 text-xs text-[#6e6e73] font-medium">
+                {{ scarcity }}
               </div>
               <div *ngIf="makingLine(product) as making" class="mb-2 text-xs text-[#6e6e73] font-medium">
                 {{ making }}
@@ -292,7 +294,7 @@ const EMPTY_FACETS: ProductFacets = {
               <button
                 (click)="handleBuyNow($event, product)"
                 [disabled]="soldOut(product)"
-                class="btn-apple-pill-secondary text-xs !py-2 !px-3 disabled:opacity-50"
+                class="btn-apple-pill-secondary text-xs !py-2 !px-3 disabled:opacity-50 !hidden sm:!inline-flex"
               >
                 Buy
               </button>
@@ -303,9 +305,12 @@ const EMPTY_FACETS: ProductFacets = {
         <!-- Empty State -->
         <div *ngIf="!isLoading() && products().length === 0" class="text-center py-24 bg-[#f5f5f7] rounded-[18px] border border-[#e0e0e0]">
           <div class="text-6xl mb-4">💎</div>
-          <h3 class="text-2xl font-display font-semibold text-[#1d1d1f] mb-2">No matching artifacts found</h3>
-          <p class="text-sm text-[#7a7a7a] mb-6">Try selecting a different category or clearing active filters.</p>
-          <button (click)="clearFilters()" class="btn-apple-pill">Reset All Filters</button>
+          <h3 class="text-2xl font-display font-semibold text-[#1d1d1f] mb-2">Nothing here matches yet</h3>
+          <p class="text-sm text-[#7a7a7a] mb-6 max-w-md mx-auto px-6">Tell us what you are looking for. We can look for the stone, or make the piece to order.</p>
+          <div class="flex flex-wrap justify-center gap-3 px-6">
+            <button (click)="clearFilters()" class="btn-apple-pill">See everything in stock</button>
+            <a [href]="wa.currentLink()" target="_blank" rel="noopener noreferrer" class="btn-apple-pill-secondary">Ask on WhatsApp</a>
+          </div>
         </div>
 
         <!-- Pagination Controls -->
@@ -352,8 +357,8 @@ const EMPTY_FACETS: ProductFacets = {
             <div>
               <div class="flex items-center justify-between border-b border-[#e0e0e0] pb-4 mb-6">
                 <div>
-                  <h3 class="font-display font-semibold text-xl text-[#1d1d1f]">Refine Jewelry</h3>
-                  <p class="text-xs text-[#7a7a7a]">Filter by price, certifications, metals, and gemstones.</p>
+                  <h3 class="font-display font-semibold text-xl text-[#1d1d1f]">Filters</h3>
+                  <p class="text-xs text-[#7a7a7a]">Narrow the list by price, stone and more.</p>
                 </div>
                 <button (click)="isFilterOpen.set(false)" aria-label="Close filters" class="w-8 h-8 rounded-full bg-[#f5f5f7] flex items-center justify-center text-xs text-[#1d1d1f] hover:bg-[#e0e0e0]">
                   ✕
@@ -566,6 +571,24 @@ export class ProductsComponent implements OnInit {
   private platformId = inject(PLATFORM_ID);
   wishlistService = inject(WishlistService);
   categoryLabels = inject(CategoryLabelService);
+  readonly wa = inject(WhatsappEnquiryService);
+
+  /** The category being shown, by its display name; the whole shop otherwise. */
+  heading = computed(() => {
+    const category = this.selectedCategories()[0];
+    return category ? this.categoryLabels.label(category) : 'Natural Gemstones & Jewellery';
+  });
+
+  /** Each category is a page of its own for a search engine: own title, description and address. */
+  private describePage = effect(() => {
+    const category = this.selectedCategories()[0];
+    const name = this.heading();
+    const url = this.seoService.absoluteUrl('/products' + (category ? `?category=${encodeURIComponent(category)}` : ''));
+    const title = category ? `${name}: Price, Weight and Photos | Caratloop, Jaipur` : `${name} from Jaipur | Caratloop`;
+    const description = `${name} from Caratloop, Jaipur: photos of the exact piece, weight in carat and ratti, price and treatment. We can arrange any lab certification you need.`;
+    this.seoService.updateTags({ title, description, url });
+    this.seoService.setJsonLd({ '@context': 'https://schema.org', '@type': 'CollectionPage', name, description, url });
+  });
 
   /** Filter values the catalogue actually contains; groups with no values are hidden. */
   facets = signal<ProductFacets>(EMPTY_FACETS);
@@ -602,6 +625,8 @@ export class ProductsComponent implements OnInit {
   // Sale-mode / item-type display helpers (core/product-display) exposed to the template.
   readonly unitLabel = unitLabel;
   readonly soldOut = soldOut;
+  readonly rattiLine = rattiLine;
+  readonly scarcityLabel = scarcityLabel;
   readonly makingLine = makingLine;
   readonly unitRate = unitRate;
   readonly totalSuffix = totalSuffix;
@@ -622,7 +647,7 @@ export class ProductsComponent implements OnInit {
 
   pagination = signal({
     currentPage: 1,
-    pageSize: 12,
+    pageSize: 24,
     totalItems: 0,
     totalPages: 0,
   });
@@ -641,20 +666,6 @@ export class ProductsComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.seoService.updateTags({
-      title: 'Fine Jewellery Collections | Caratloop',
-      description: 'Browse our complete selection of fine jewellery, loose gemstones, and accessories.'
-    });
-
-    const schema = {
-      "@context": "https://schema.org",
-      "@type": "CollectionPage",
-      "name": "Fine Jewellery Collections",
-      "description": "Browse our complete selection of fine jewellery and gemstones"
-    };
-
-    this.seoService.setJsonLd(schema);
-
     this.productService.getFacets()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -670,9 +681,10 @@ export class ProductsComponent implements OnInit {
     this.activatedRoute.queryParams
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-      if (params["category"]) {
-        this.selectedCategories.set([this.canonicalCategory(params["category"])]);
-      }
+      // The address decides the category and the search, so links, Back and sharing all agree.
+      this.selectedCategories.set(params["category"] ? [this.canonicalCategory(params["category"])] : []);
+      if (params["search"] !== undefined) this.searchQuery.set(params["search"]);
+      this.pagination.update(p => ({ ...p, currentPage: 1 }));
       this.loadProducts();
     });
   }
@@ -767,18 +779,13 @@ export class ProductsComponent implements OnInit {
   }
 
   toggleCategory(category: string): void {
-    if (category === "all") {
-      this.selectedCategories.set([]);
-    } else {
-      const current = this.selectedCategories();
-      if (this.isCategorySelected(category)) {
-        this.selectedCategories.set(current.filter((c) => c.toLowerCase() !== category.toLowerCase()));
-      } else {
-        this.selectedCategories.set([...current, category]);
-      }
-    }
-    this.pagination.update(p => ({ ...p, currentPage: 1 }));
-    this.loadProducts();
+    // One at a time: the API filters by a single category, so a second chip looked chosen but did nothing.
+    const next = category === "all" || this.isCategorySelected(category) ? null : category;
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: { category: next },
+      queryParamsHandling: 'merge',
+    });
   }
 
   toggleFilter(type: ListFilter, value: string): void {
@@ -835,6 +842,12 @@ export class ProductsComponent implements OnInit {
     this.certifiedOnly.set(false);
     this.searchQuery.set('');
     this.sortBy = "newest";
+    const params = this.activatedRoute.snapshot.queryParams;
+    if (params['category'] || params['search']) {
+      // The address still names them; clearing it reloads the list.
+      this.router.navigate([], { relativeTo: this.activatedRoute, queryParams: { category: null, search: null }, queryParamsHandling: 'merge' });
+      return;
+    }
     this.pagination.update(p => ({ ...p, currentPage: 1 }));
     this.loadProducts();
   }

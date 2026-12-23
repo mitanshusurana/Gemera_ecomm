@@ -25,6 +25,14 @@ public class PaymentService {
     @Value("${razorpay.key_secret:}")
     private String razorpayKeySecret;
 
+    /**
+     * Test-mode keys (rzp_test_) take pretend money: real cards fail, and a test card
+     * produces a validly signed payment that would mark an order paid. They are refused
+     * unless this is switched on for a developer's machine.
+     */
+    @Value("${razorpay.allow_test_mode:false}")
+    private boolean allowTestMode;
+
     private RazorpayClient razorpayClient;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -45,7 +53,22 @@ public class PaymentService {
         }
     }
 
+    /** True when a customer can really pay online: both keys are set, and they are live ones. */
+    public boolean onlinePaymentsAvailable() {
+        return razorpayKeySecret != null && !razorpayKeySecret.isBlank()
+                && acceptsPayments(razorpayKeyId, allowTestMode);
+    }
+
+    static boolean acceptsPayments(String keyId, boolean allowTestMode) {
+        if (keyId == null || keyId.isBlank()) return false;
+        return allowTestMode || !keyId.trim().startsWith("rzp_test_");
+    }
+
     public RazorpayOrderResponse createRazorpayOrder(CreateRazorpayOrderRequest request) {
+        if (!onlinePaymentsAvailable()) {
+            throw new IllegalStateException(
+                    "Online payment is not available yet. Please message us on WhatsApp to complete your order.");
+        }
         if (razorpayClient != null) {
             try {
                 JSONObject orderRequest = new JSONObject();

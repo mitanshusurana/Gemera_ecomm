@@ -32,7 +32,7 @@ import { SeoService } from '../services/seo.service';
             <span class="text-xs text-[#D4AF37] uppercase tracking-[0.15em] font-semibold block mb-2">Our Origins</span>
             <h2 class="font-display font-semibold text-3xl md:text-4xl text-[#1d1d1f] mb-6">The House of Caratloop</h2>
             <p class="text-sm text-[#7a7a7a] leading-relaxed mb-4">
-              Founded in 1985, Caratloop was established with a singular directive: to acquire the world's most exceptional conflict-free gemstones and transform them into heirloom solitaires.
+              Founded in 1985, Caratloop was established with a singular directive: to find exceptional natural gemstones and set them in jewellery made to last.
             </p>
             <p class="text-sm text-[#7a7a7a] leading-relaxed">
               Every ring, pendant, and bracelet is crafted in solid 18K Gold or Platinum, and we can arrange any lab certification you need.
@@ -43,7 +43,7 @@ import { SeoService } from '../services/seo.service';
             <div class="w-20 h-20 text-[#D4AF37] mb-4">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-full h-full"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v4M12 14v4M16 14v4" /></svg>
             </div>
-            <span class="text-xs text-[#7a7a7a] uppercase font-mono tracking-widest">Geneva & Mumbai Atelier</span>
+            <span class="text-xs text-[#7a7a7a] uppercase font-mono tracking-widest">Jaipur, India</span>
           </div>
         </section>
 
@@ -83,8 +83,8 @@ import { SeoService } from '../services/seo.service';
             <div class="w-12 h-12 mx-auto text-[#D4AF37] mb-4">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-full h-full"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
             </div>
-            <h3 class="font-sans font-semibold text-lg text-[#1d1d1f] mb-2">Lifetime Authenticity</h3>
-            <p class="text-xs text-[#7a7a7a] leading-relaxed">Backed by our lifetime guarantee on metal purity, diamond grading, and setting structure.</p>
+            <h3 class="font-sans font-semibold text-lg text-[#1d1d1f] mb-2">What you see is what you get</h3>
+            <p class="text-xs text-[#7a7a7a] leading-relaxed">Each stone is photographed as it is, and its weight, price and treatment are on its page.</p>
           </article>
         </section>
 

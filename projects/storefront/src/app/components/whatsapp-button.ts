@@ -67,7 +67,7 @@ import { environment } from "../../environments/environment";
             Chat with us on WhatsApp
           </h3>
           <p class="text-sm text-[#6e6e73] mb-4">
-            Have questions? Get instant responses from our team available 24/7.
+            Have a question? Message us and a person at the shop will answer.
           </p>
           <a
             [href]="whatsappLink"

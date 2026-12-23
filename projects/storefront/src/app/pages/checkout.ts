@@ -3,6 +3,7 @@ import {
   signal,
   OnInit,
   computed,
+  effect,
   inject,
   DestroyRef,
   PLATFORM_ID,
@@ -21,6 +22,7 @@ import { SettingService } from '../services/setting.service';
 import { OrderService } from '../services/order.service';
 import { PaymentService } from '../services/payment.service';
 import { RazorpayCheckoutService } from '../services/razorpay-checkout.service';
+import { WhatsappEnquiryService } from '../services/whatsapp-enquiry.service';
 import { CurrencyService } from '../services/currency.service';
 import { EmailNotificationService } from '../services/email-notification.service';
 import { ToastService } from '../services/toast.service';
@@ -541,15 +543,18 @@ import { COUNTRIES } from '../core/countries';
                       <label
                         class="flex items-center gap-3 p-4 border rounded-[12px] cursor-pointer transition-colors"
                         [ngClass]="
-                          selectedPaymentMethod === 'RAZORPAY'
-                            ? 'border-[#D4AF37] bg-[#fbf8ef]'
-                            : 'border-[#e0e0e0] hover:border-[#1d1d1f]'
+                          !onlinePayments()
+                            ? 'border-[#e0e0e0] bg-[#f5f5f7] !cursor-not-allowed'
+                            : selectedPaymentMethod === 'RAZORPAY'
+                              ? 'border-[#D4AF37] bg-[#fbf8ef]'
+                              : 'border-[#e0e0e0] hover:border-[#1d1d1f]'
                         "
                       >
                         <input
                           type="radio"
                           name="paymentMethod"
                           value="RAZORPAY"
+                          [disabled]="!onlinePayments()"
                           [(ngModel)]="selectedPaymentMethod"
                           class="w-4 h-4 accent-[#D4AF37]"
                         />
@@ -558,7 +563,7 @@ import { COUNTRIES } from '../core/countries';
                             Pay Online (Cards, UPI, NetBanking)
                           </p>
                           <p class="text-sm text-[#6e6e73]">
-                            Secure payment via Razorpay
+                            {{ onlinePayments() ? 'Secure payment via Razorpay' : 'Not available yet' }}
                           </p>
                         </div>
                       </label>
@@ -593,6 +598,11 @@ import { COUNTRIES } from '../core/countries';
                           </p>
                         </div>
                       </label>
+                      <p *ngIf="!onlinePayments()" class="text-sm text-[#6e6e73]">
+                        {{ codBlocked() ? 'To place this order' : 'To pay another way' }},
+                        <a [href]="orderOnWhatsapp()" target="_blank" rel="noopener noreferrer" class="text-[#D4AF37] font-semibold hover:underline">send it to us on WhatsApp</a>
+                        and we will arrange the payment with you.
+                      </p>
                     </div>
                   </div>
 
@@ -739,7 +749,7 @@ import { COUNTRIES } from '../core/countries';
                 <button
                   (click)="placeOrder()"
                   class="flex-1 btn-apple-pill"
-                  [disabled]="isProcessing()"
+                  [disabled]="isProcessing() || (codBlocked() && !onlinePayments() && !isFullyCovered())"
                 >
                   {{
                     isProcessing()
@@ -856,8 +866,7 @@ import { COUNTRIES } from '../core/countries';
                 <div class="flex items-start gap-3 p-3 bg-[#f5f5f7] rounded-[12px]">
                   <span class="text-lg">🛡️</span>
                   <div>
-                    <p class="text-sm font-semibold text-[#1d1d1f]">Free Insured Shipping</p>
-                    <p class="text-xs text-[#6e6e73] mt-0.5">Your package is fully insured until delivery</p>
+                    <p class="text-sm font-semibold text-[#1d1d1f]">Free Shipping</p>
                   </div>
                 </div>
                 <div *ngIf="returnPolicyDays() as days" class="flex items-start gap-3 p-3 bg-[#f5f5f7] rounded-[12px]">
@@ -949,6 +958,18 @@ export class CheckoutComponent implements OnInit {
   hasMadeToOrder = computed(() => this.cartItems().some((item) => item.product?.madeToOrder === true));
   /** Cash above 2,00,000 INR is barred by Section 269ST, so COD is blocked at the same level. */
   codBlocked = computed(() => this.panRequired() || this.hasMadeToOrder());
+  /** False while the shop has no live payment gateway; the API says so in the public settings. */
+  onlinePayments = computed(() => this.settingService.settings()['onlinePayments'] !== 'false');
+  /** Never leave a choice selected that cannot be used. */
+  private keepPaymentUsable = effect(() => {
+    if (!this.onlinePayments() && !this.codBlocked()) this.selectedPaymentMethod = 'COD';
+  });
+  /** The bag as a WhatsApp message, for an order that no payment option here can take. */
+  orderOnWhatsapp = computed(() => this.wa.link({
+    kind: 'bag',
+    notes: this.cartItems().map((item) => `${item.product?.name ?? 'Item'}${item.product?.sku ? ` (SKU ${item.product.sku})` : ''} x ${item.quantity}`),
+    price: this.currencyService.format(this.payableTotal()),
+  }));
   /** "Ships in about N days" for the slowest made-to-order piece in the bag, else ''. */
   makingNote = computed(() => {
     const days = this.cartItems()
@@ -1038,6 +1059,7 @@ export class CheckoutComponent implements OnInit {
   selectedAddressId = signal<string>('new');
 
   private paymentService = inject(PaymentService);
+  private wa = inject(WhatsappEnquiryService);
   private razorpay = inject(RazorpayCheckoutService);
   private treasureService = inject(TreasureService);
   private currencyService = inject(CurrencyService);
@@ -1288,6 +1310,10 @@ export class CheckoutComponent implements OnInit {
     }
     if (this.gstinError()) {
       this.orderError.set(this.gstinError());
+      return false;
+    }
+    if (this.codBlocked() && !this.onlinePayments() && !this.isFullyCovered()) {
+      this.orderError.set(`${this.codBlockedReason()}, and online payment is not available yet. Please send us the order on WhatsApp.`);
       return false;
     }
     if (this.codBlocked() && this.selectedPaymentMethod === 'COD' && !this.isFullyCovered()) {

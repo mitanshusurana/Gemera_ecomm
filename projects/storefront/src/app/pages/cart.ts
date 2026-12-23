@@ -24,7 +24,7 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
           <h1 class="font-display font-semibold text-3xl sm:text-4xl text-[#1d1d1f] tracking-tight">
             Review Your Shopping Bag.
           </h1>
-          <p class="text-xs text-[#7a7a7a] mt-2">Fully insured delivery on all items. <a routerLink="/returns" class="underline">Returns policy</a>.</p>
+          <p class="text-xs text-[#7a7a7a] mt-2">See our <a routerLink="/returns" class="underline">shipping and returns policy</a>.</p>
         </div>
       </section>
 
@@ -121,7 +121,7 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-full h-full"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
               </div>
               <h2 class="font-display font-semibold text-2xl text-[#1d1d1f] mb-2">Your Shopping Bag is Empty</h2>
-              <p class="text-sm text-[#7a7a7a] mb-6">Discover our curated fine jewelry collections and solitaire ring studio.</p>
+              <p class="text-sm text-[#7a7a7a] mb-6">See the gemstones in stock, or design a ring around one.</p>
               <a routerLink="/products" class="btn-apple-pill">
                 Explore Collections
               </a>
@@ -140,7 +140,7 @@ import { CurrencyConvertPipe } from '../pipes/currency-convert.pipe';
                   <span class="font-semibold text-[#1d1d1f]">{{ subtotal() | currencyConvert }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span>Insured Express Shipping</span>
+                  <span>Shipping</span>
                   <span class="font-semibold text-[#1d1d1f]">{{ shipping() | currencyConvert }}</span>
                 </div>
                 <div class="flex justify-between">

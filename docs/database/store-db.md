@@ -1427,7 +1427,7 @@ Entity: [`GlobalSetting.java`](../../projects/store-api/src/main/java/com/jewelr
 | `created_at` | timestamp | Set when the row is created |
 | `updated_at` | timestamp | Set on every change |
 | `setting_key` | varchar(255) |  |
-| `setting_value` | varchar(255) |  |
+| `setting_value` | text | Free text: a published policy runs to several paragraphs. |
 
 ### `audit_logs`
 

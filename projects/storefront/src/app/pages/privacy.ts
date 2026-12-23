@@ -43,10 +43,7 @@ import { SeoService } from '../services/seo.service';
               personal data described here.
             </ng-container>
             <ng-template #noFiduciary>
-              <span class="text-amber-700">
-                The registered entity name has not been configured. Set
-                <code>legalEntityName</code> in admin settings.
-              </span>
+              <strong>Caratloop</strong> processes the personal data described here.
             </ng-template>
             <span *ngIf="address()"><br />{{ address() }}</span>
           </p>
@@ -138,13 +135,7 @@ import { SeoService } from '../services/seo.service';
             <span *ngIf="officerPhone()">{{ officerPhone() }}</span>
           </p>
           <ng-template #noOfficer>
-            <p class="text-amber-700">
-              A Grievance Officer must be named here. This is mandatory under
-              the DPDP Act 2023 and the IT Rules 2021. Set
-              <code>grievanceOfficerName</code>,
-              <code>grievanceOfficerEmail</code> and
-              <code>grievanceOfficerPhone</code> in admin settings.
-            </p>
+            <p>Send a complaint or a request about your data through our <a href="/contact">contact page</a>.</p>
           </ng-template>
         </div>
       </div>
@@ -158,7 +149,7 @@ export class PrivacyPolicyComponent implements OnInit {
 
   private settings = signal<Record<string, string>>({});
 
-  fiduciary = computed(() => this.settings()['legalEntityName'] || '');
+  fiduciary = computed(() => this.settings()['legalEntityName'] || this.settings()['companyLegalName'] || '');
   address = computed(() => this.settings()['companyAddress'] || '');
   officerName = computed(() => this.settings()['grievanceOfficerName'] || '');
   officerEmail = computed(() => this.settings()['grievanceOfficerEmail'] || '');

@@ -120,7 +120,6 @@ import { AppointmentSlotPickerComponent, SlotSelection } from '../components/app
               <ul class="space-y-3 text-sm text-[#6e6e73]">
                 <li class="flex gap-3"><span class="text-[#D4AF37] font-semibold">✓</span> A dedicated consultant for the hour</li>
                 <li class="flex gap-3"><span class="text-[#D4AF37] font-semibold">✓</span> Pieces from your wishlist laid out in advance</li>
-                <li class="flex gap-3"><span class="text-[#D4AF37] font-semibold">✓</span> Try-at-home visits come with an insured courier</li>
                 <li class="flex gap-3"><span class="text-[#D4AF37] font-semibold">✓</span> A reminder the day before</li>
               </ul>
             </div>

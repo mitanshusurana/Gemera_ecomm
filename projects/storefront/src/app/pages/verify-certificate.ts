@@ -48,7 +48,7 @@ import { CertificateDetail } from '../core/models';
           <!-- Error Alert -->
           <div *ngIf="error()" class="mt-6 p-4 bg-red-50 text-red-700 rounded-[12px] border border-red-200 text-xs">
             <p class="font-semibold mb-1">❌ Report Identifier Not Found</p>
-            <p>We could not locate a matching laboratory record for that report number. Please verify the digits or contact our concierge.</p>
+            <p>We could not locate a matching laboratory record for that report number. Please verify the digits or contact us.</p>
           </div>
         </div>
       </div>

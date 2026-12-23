@@ -54,6 +54,31 @@ export function soldOut(p: { stock?: number | null } | null | undefined): boolea
   return stock !== undefined && stock !== null && stock <= 0;
 }
 
+/** A gemstone sold on its own (or a lot of them), as opposed to a finished piece of jewellery. */
+export function isLooseStone(
+  p: Pick<Product, 'gemGrade' | 'species' | 'metal' | 'metalDetails' | 'plainOrStudded'> | null | undefined,
+): boolean {
+  if (!p || !(p.gemGrade || p.species)) return false;
+  return !(p.metal || p.metalDetails?.metalType || p.plainOrStudded);
+}
+
+/** One ratti is 0.91 carat, the measure most Indian buyers ask for. */
+export const RATTI_PER_CARAT = 1.0989;
+
+/** "6.59 ratti" for a loose stone with a known weight, else ''. */
+export function rattiLine(p: (Parameters<typeof isLooseStone>[0] & { caratWeight?: number | string | null }) | null | undefined): string {
+  const carats = Number(p?.caratWeight);
+  if (!isLooseStone(p) || !(carats > 0)) return '';
+  return `${(carats * RATTI_PER_CARAT).toFixed(2)} ratti`;
+}
+
+/** "One of a kind" for a single stone, "Only 3 left" for low stock, else ''. */
+export function scarcityLabel(p: (Parameters<typeof isLooseStone>[0] & { stock?: number | null }) | null | undefined): string {
+  const stock = p?.stock ?? 0;
+  if (stock < 1 || stock >= 5) return '';
+  return stock === 1 && isLooseStone(p) ? 'One of a kind' : `Only ${stock} left`;
+}
+
 /** Making time quoted when a made-to-order piece carries none (the API normally sends it). */
 export const DEFAULT_MAKING_DAYS = 15;
 

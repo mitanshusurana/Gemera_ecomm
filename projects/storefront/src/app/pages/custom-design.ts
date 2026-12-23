@@ -15,12 +15,12 @@ import { ToastService } from '../services/toast.service';
       <!-- Parchment Hero Header -->
       <section class="bg-[#f5f5f7] border-b border-[#e0e0e0] py-16 px-6 text-center">
         <div class="max-w-[800px] mx-auto">
-          <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] mb-3 block">Atelier Haute Joaillerie</span>
+          <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] mb-3 block">Made to order in Jaipur</span>
           <h1 class="font-display font-semibold text-4xl md:text-5xl text-[#1d1d1f] tracking-tight">
-            Design Your One-of-a-Kind Masterpiece.
+            Have a piece made around your stone.
           </h1>
           <p class="text-base text-[#7a7a7a] mt-4 max-w-xl mx-auto">
-            Collaborate directly with our master goldsmiths and gemologists to bring your vision to life.
+            Send a photo, a drawing or an idea. We work out the design and the price with you before anything is made.
           </p>
         </div>
       </section>
@@ -28,8 +28,8 @@ import { ToastService } from '../services/toast.service';
       <!-- Main Form Section -->
       <div class="max-w-[800px] mx-auto px-6 py-12">
         <div class="bg-white border border-[#e0e0e0] p-8 md:p-12 rounded-[18px]">
-          <h2 class="font-display font-semibold text-2xl text-[#1d1d1f] mb-2">Bespoke Inquiry</h2>
-          <p class="text-xs text-[#7a7a7a] mb-8">Fill in your preferences below. Our concierge will contact you within 24 hours.</p>
+          <h2 class="font-display font-semibold text-2xl text-[#1d1d1f] mb-2">Tell us about the piece</h2>
+          <p class="text-xs text-[#7a7a7a] mb-8">Fill in your preferences below. We will contact you about the design and the price.</p>
 
           <form [formGroup]="inquiryForm" (ngSubmit)="submitInquiry()" class="space-y-6">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">

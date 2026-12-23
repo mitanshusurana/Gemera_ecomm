@@ -47,6 +47,9 @@ import {
   plainOrStuddedLabel,
   soldOut,
   makingLine,
+  isLooseStone,
+  rattiLine,
+  scarcityLabel,
 } from '../core/product-display';
 import { environment } from '../../environments/environment';
 import { AppointmentService, AppointmentType } from '../services/appointment.service';
@@ -165,7 +168,7 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
         </div>
       </nav>
 
-      <div class="max-w-[1440px] mx-auto px-4 md:px-12 py-10">
+      <div class="max-w-[1440px] mx-auto px-4 md:px-12 py-5 md:py-10">
         
         <!-- Loading Skeleton -->
         <div *ngIf="loading()" class="animate-pulse lg:flex lg:gap-12 relative">
@@ -196,13 +199,14 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
         </div>
 
         <!-- Main Product Content -->
-        <div *ngIf="!loading() && product()" class="lg:flex lg:gap-12 relative items-start">
+        <div *ngIf="!loading() && product()" class="flex flex-col gap-8 lg:flex-row lg:gap-12 relative lg:items-start">
           
           <!-- LEFT COLUMN: Scrollable Media Gallery + Specifications -->
-          <div class="lg:w-[58%] flex flex-col gap-10">
+          <!-- On a phone the two columns dissolve: photo, then price and buttons, then the details. -->
+          <div class="contents lg:flex lg:flex-col lg:gap-10 lg:w-[58%]">
             
             <!-- Gallery Container -->
-            <div class="flex flex-col gap-4">
+            <div class="order-1 lg:order-none flex flex-col gap-4">
               <div class="flex flex-col md:flex-row gap-4">
                 
                 <!-- Thumbnails Strip -->
@@ -268,8 +272,8 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                 >
                   <!-- Stock & Badge Pill -->
                   <div class="absolute top-5 left-5 z-10 flex flex-col gap-2">
-                    <span *ngIf="(product()?.stock ?? 0) < 5 && (product()?.stock ?? 0) > 0" class="bg-amber-100 text-amber-800 text-[11px] font-semibold px-3 py-1 rounded-full border border-amber-300">
-                      Limited Edition ({{ product()?.stock }} left)
+                    <span *ngIf="scarcityLabel(product()) as scarcity" class="bg-white/90 text-[#1d1d1f] text-[11px] font-semibold px-3 py-1 rounded-full border border-[#e0e0e0]">
+                      {{ scarcity }}
                     </span>
                     <span *ngIf="product()?.madeToOrder" class="bg-white/90 backdrop-blur-md text-[#1d1d1f] text-[11px] font-semibold px-3 py-1 rounded-full border border-[#e0e0e0]">
                       Made to order
@@ -283,7 +287,7 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                   </div>
 
                   <!-- Try It On Button -->
-                  <div class="absolute bottom-5 right-5 z-10">
+                  <div *ngIf="!loose()" class="absolute bottom-5 right-5 z-10">
                     <button (click)="tryOnOpen.set(true)" class="btn-apple-pill text-xs !py-2 !px-4 !bg-white/90 !text-[#1d1d1f] hover:!bg-white border border-[#e0e0e0] shadow-lg backdrop-blur-md flex items-center gap-2">
                       <span>✨</span> Virtual Try-On
                     </button>
@@ -388,11 +392,11 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
             </div>
 
             <!-- COMPREHENSIVE PRODUCT SPECIFICATIONS -->
-            <div class="store-utility-card p-8 space-y-8">
+            <div class="order-3 lg:order-none store-utility-card !p-5 md:!p-8 space-y-8">
               
               <!-- Description -->
               <div *ngIf="product()?.description">
-                <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-1">Creation Narrative</span>
+                <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-1">Description</span>
                 <h3 class="font-display font-semibold text-2xl text-[#1d1d1f] mb-3">About {{ product()?.name }}</h3>
                 <p class="text-sm text-[#7a7a7a] leading-relaxed font-sans font-light">
                   {{ product()?.description }}
@@ -403,8 +407,8 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
               <div>
                 <div class="flex items-center justify-between border-b border-[#e0e0e0] pb-4 mb-6">
                   <div>
-                    <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-1">Authenticity & Hallmark</span>
-                    <h3 class="font-display font-semibold text-2xl text-[#1d1d1f]">Master Specifications</h3>
+                    <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-1">Details</span>
+                    <h3 class="font-display font-semibold text-2xl text-[#1d1d1f]">Specifications</h3>
                   </div>
                   <div class="flex items-center gap-2">
                     <span
@@ -470,7 +474,7 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                 <!-- Gemstone & Diamond 4Cs Specs -->
                 <div *ngIf="product()?.caratWeight || product()?.clarity || product()?.cut || product()?.species || product()?.originProvenance || product()?.gemGrade">
                   <h4 class="font-semibold text-sm text-[#1d1d1f] uppercase tracking-wider mb-4 pb-2 border-b border-[#e0e0e0]">
-                    Gemological Grading (4Cs & Provenance)
+                    The stone
                   </h4>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-3 text-xs mb-8">
                     <div class="flex justify-between py-2 border-b border-[#f0f0f0]" *ngIf="product()?.gemGrade">
@@ -495,7 +499,7 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                     </div>
                     <div class="flex justify-between py-2 border-b border-[#f0f0f0]" *ngIf="product()?.caratWeight">
                       <span class="text-[#7a7a7a]">Weight in Ratti</span>
-                      <span class="font-semibold text-[#1d1d1f]">{{ (+product()!.caratWeight! * 1.0989) | number:'1.2-2' }} ratti</span>
+                      <span class="font-semibold text-[#1d1d1f]">{{ rattiLine(product()) || '' }}</span>
                     </div>
                     <div class="flex justify-between py-2 border-b border-[#f0f0f0]" *ngIf="product()?.clarity">
                       <span class="text-[#7a7a7a]">Clarity Grade</span>
@@ -891,13 +895,13 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
           </div>
 
           <!-- RIGHT COLUMN: Sticky Buy & Configurator Box -->
-          <div class="lg:w-[42%] relative mt-8 lg:mt-0">
-            <div class="sticky top-[110px] bg-white p-8 rounded-[18px] border border-[#e0e0e0] space-y-6">
+          <div class="order-2 lg:order-none lg:w-[42%] relative">
+            <div class="lg:sticky lg:top-[110px] bg-white p-5 md:p-8 rounded-[18px] border border-[#e0e0e0] space-y-6">
               
               <!-- Title & Reviews -->
               <div>
                 <div class="flex items-center justify-between mb-2">
-                  <span class="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">Haute Joaillerie</span>
+                  <span class="text-xs font-semibold uppercase tracking-[0.2em] text-[#D4AF37]">{{ categoryLabels.label(product()?.category) }}</span>
                   <div
                     *ngIf="product()?.rating && (product()?.reviewCount ?? 0) > 0"
                     class="flex items-center gap-1 text-xs text-[#7a7a7a]"
@@ -944,6 +948,9 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                 </div>
                 <p *ngIf="unitRate(product()) as rate" class="text-sm text-[#7a7a7a] mt-1">
                   {{ rate | currencyConvert }} {{ unitLabel(product()) }}
+                </p>
+                <p *ngIf="rattiLine(product()) as ratti" class="text-sm text-[#1d1d1f] mt-2">
+                  {{ product()?.caratWeight }} ct &middot; {{ ratti }}<ng-container *ngIf="product()?.treatmentStatus"> &middot; Treatment: {{ product()?.treatmentStatus }}</ng-container>
                 </p>
                 <p class="text-xs text-[#7a7a7a] mt-1">We can arrange any lab certification you need.</p>
                 <p *ngIf="makingLine(product()) as making" class="text-sm text-[#1d1d1f] mt-3">
@@ -1133,14 +1140,15 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
 
                 <!-- Pincode Delivery -->
                 <div>
-                  <span class="text-xs font-semibold text-[#1d1d1f] uppercase tracking-wider block mb-2">Insured Delivery Verification</span>
+                  <span class="text-xs font-semibold text-[#1d1d1f] uppercase tracking-wider block mb-2">Check delivery to your pincode</span>
                   <div class="flex gap-2">
                     <input
                       type="text"
                       [ngModel]="pincode()"
                       (ngModelChange)="pincode.set($event)"
-                      placeholder="Enter postal code"
-                      aria-label="Postal code"
+                      placeholder="Pincode"
+                      inputmode="numeric"
+                      aria-label="Pincode"
                       class="flex-1 bg-[#f5f5f7] border border-[#e0e0e0] rounded-full px-5 py-2 text-xs text-[#1d1d1f] focus:outline-none focus:border-[#D4AF37]"
                     />
                     <button (click)="checkDelivery()" class="btn-apple-pill-secondary text-xs !py-2 !px-4">Check</button>
@@ -1166,7 +1174,7 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                   (click)="handleBuyNow()"
                   class="btn-apple-pill-secondary w-full !py-3 text-sm"
                 >
-                  Instant 1-Click Checkout
+                  Buy now
                 </button>
                 <!-- Opens the shop's WhatsApp with this piece named (name, SKU, price, link),
                      so the team knows what is being asked about and where the shopper came from. -->
@@ -1177,7 +1185,17 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                   class="btn-outline w-full !py-3 text-sm flex items-center justify-center gap-2"
                 >
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.6c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg>
-                  Enquire on WhatsApp
+                  {{ loose() ? 'Ask for a video on WhatsApp' : 'Enquire on WhatsApp' }}
+                </a>
+                <!-- Most of these stones are bought to be worn: ask for the ring in the same message. -->
+                <a
+                  *ngIf="loose() && !isSoldOut()"
+                  [href]="settingLink()"
+                  target="_blank"
+                  rel="noopener"
+                  class="block text-center text-sm font-medium text-[#D4AF37] hover:underline py-1"
+                >
+                  Want it set in a ring or pendant? Ask us for a price
                 </a>
                 <button
                   *ngIf="isSoldOut()"
@@ -1221,32 +1239,24 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
                 </form>
 
                 <!-- Concierge Appointment Strip -->
-                <div class="grid grid-cols-3 gap-2 pt-2">
-                  <button (click)="openStoreVisit()" class="btn-apple-pill-secondary text-xs !py-2 !px-3">
+                <div class="grid gap-2 pt-2" [class.grid-cols-3]="!loose()">
+                  <button *ngIf="!loose()" (click)="openStoreVisit()" class="btn-apple-pill-secondary text-xs !py-2 !px-3">
                     💎 In store
                   </button>
-                  <button (click)="openTryAtHome()" class="btn-apple-pill-secondary text-xs !py-2 !px-3">
+                  <button *ngIf="!loose()" (click)="openTryAtHome()" class="btn-apple-pill-secondary text-xs !py-2 !px-3">
                     🏡 Try at Home
                   </button>
                   <button (click)="openVideoConsult()" class="btn-apple-pill-secondary text-xs !py-2 !px-3">
-                    📹 Video Consult
+                    📹 {{ loose() ? 'See it on a video call' : 'Video Consult' }}
                   </button>
                 </div>
               </div>
 
               <!-- Trust Guarantee Strip -->
               <div class="grid grid-cols-2 gap-2 text-[11px] text-[#7a7a7a] pt-4 border-t border-[#f0f0f0]">
-                <div class="flex items-center gap-1.5">
-                  <span>🔒</span>
-                  <span>Insured Express Shipping</span>
-                </div>
                 <div *ngIf="hasCertification('GIA')" class="flex items-center gap-1.5">
                   <span>💎</span>
                   <span>GIA Lab Certificate</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <span>🛡️</span>
-                  <span>Lifetime Authenticity</span>
                 </div>
                 <div *ngIf="returnPolicyDays() as days" class="flex items-center gap-1.5">
                   <span>🔄</span>
@@ -1263,8 +1273,8 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
         <section *ngIf="!loading() && product()" class="mt-20 border-t border-[#e0e0e0] pt-16">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
-              <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-1">Client Testimonials</span>
-              <h2 class="font-display font-semibold text-3xl text-[#1d1d1f]">Patron Reviews & Ratings.</h2>
+              <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-1">Reviews</span>
+              <h2 class="font-display font-semibold text-3xl text-[#1d1d1f]">What customers say</h2>
             </div>
             <button *ngIf="isAuthenticated()" (click)="showReviewModal.set(true)" class="btn-apple-pill text-xs !py-2.5 !px-5 self-start sm:self-auto">
               Write a Review
@@ -1274,13 +1284,13 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
           <div *ngIf="reviews().length === 0" class="store-utility-card p-12 text-center">
             <span class="text-3xl mb-2 block">✦</span>
             <h3 class="font-display font-semibold text-lg text-[#1d1d1f] mb-1">Be the First to Review</h3>
-            <p class="text-xs text-[#7a7a7a]">Share your experience with this bespoke creation.</p>
+            <p class="text-xs text-[#7a7a7a]">Bought this piece? Tell others how it looks in the hand.</p>
           </div>
 
           <div *ngIf="reviews().length > 0" class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <article *ngFor="let review of reviews()" class="store-utility-card p-6">
               <div class="flex items-center justify-between mb-3">
-                <span class="font-semibold text-sm text-[#1d1d1f]">{{ review.userName || 'Verified Patron' }}</span>
+                <span class="font-semibold text-sm text-[#1d1d1f]">{{ review.userName || 'Customer' }}</span>
                 <div class="text-amber-500 text-xs">
                   {{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}
                 </div>
@@ -1295,16 +1305,16 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
         <section *ngIf="!loading() && similarProducts().length > 0" class="mt-20 border-t border-[#e0e0e0] pt-16">
           <div class="flex items-center justify-between mb-8">
             <div>
-              <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-1">Curated Pairings</span>
-              <h2 class="font-display font-semibold text-3xl text-[#1d1d1f]">You May Also Adore.</h2>
+              <span class="text-xs uppercase tracking-[0.2em] font-semibold text-[#D4AF37] block mb-1">More like this</span>
+              <h2 class="font-display font-semibold text-3xl text-[#1d1d1f]">Similar pieces</h2>
             </div>
             <a routerLink="/products" class="text-xs font-semibold text-[#D4AF37] hover:underline uppercase tracking-wider">
-              View All Collections &rarr;
+              See all &rarr;
             </a>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <article *ngFor="let prod of similarProducts() | slice:0:4" [routerLink]="['/products', prod.id]" class="store-utility-card cursor-pointer group flex flex-col justify-between">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+            <article *ngFor="let prod of similarProducts() | slice:0:4" [routerLink]="['/products', prod.id]" class="store-utility-card !p-3 sm:!p-6 cursor-pointer group flex flex-col justify-between">
               <div>
                 <div class="relative overflow-hidden aspect-square bg-[#f5f5f7] rounded-[12px] mb-4">
                   <img [ngSrc]="prod.images?.[0] || prod.imageUrl || ''" fill sizes="280px" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" [alt]="prod.name">
@@ -1320,13 +1330,14 @@ const COMPONENT_KEYS = ['componentType', 'material', 'purity', 'pieceCount', 'qu
       </div>
 
       <!-- Floating Sticky Bar (Mobile / Scroll) -->
-      <div *ngIf="product()" class="fixed bottom-0 left-0 w-full bg-[#f5f5f7]/90 backdrop-blur-xl border-t border-[#e0e0e0] py-3.5 px-6 md:px-12 z-40 shadow-2xl flex items-center justify-between">
-        <div class="truncate max-w-[200px] sm:max-w-md">
+      <div *ngIf="product()" class="lg:hidden fixed bottom-0 left-0 w-full bg-[#f5f5f7]/90 backdrop-blur-xl border-t border-[#e0e0e0] py-3 px-4 md:px-12 z-40 flex items-center justify-between gap-3">
+        <div class="min-w-0 sm:max-w-md">
           <span class="font-sans font-semibold text-sm text-[#1d1d1f] truncate block">{{ product()?.name }}</span>
           <span class="text-xs font-semibold text-[#D4AF37]">{{ currentPriceBreakup()?.total || currentPrice() | currencyConvert }}</span>
         </div>
-        <div class="flex items-center gap-3">
-          <button *ngIf="!isSoldOut()" (click)="handleAddToCart()" class="btn-apple-pill text-xs !py-2 !px-5">
+        <div class="flex items-center gap-2 shrink-0">
+          <a [href]="enquiryLink()" target="_blank" rel="noopener" aria-label="Ask about this piece on WhatsApp" class="btn-apple-pill-secondary text-xs !py-2 !px-4">WhatsApp</a>
+          <button *ngIf="!isSoldOut()" (click)="handleAddToCart()" class="btn-apple-pill text-xs !py-2 !px-4">
             Add to Bag
           </button>
           <button *ngIf="isSoldOut()" type="button" disabled aria-disabled="true" class="btn-apple-pill text-xs !py-2 !px-5">
@@ -1665,6 +1676,17 @@ export class ProductDetailComponent
     const sku = p.sku || p.specifications?.productDetails?.sku || undefined;
     const price = this.currencyService.format(this.currentPriceBreakup()?.total || this.currentPrice());
     return { kind: 'product' as const, title: p.name, sku, price, url: this.shareUrl() };
+  });
+
+  /** A stone on its own: no try-on, no store fitting; offer a video and a setting instead. */
+  readonly loose = computed(() => isLooseStone(this.product()));
+  readonly rattiLine = rattiLine;
+  readonly scarcityLabel = scarcityLabel;
+
+  /** The same enquiry, asking for the stone to be set. */
+  settingLink = computed(() => {
+    const ctx = this.enquiryContext();
+    return this.wa.link(ctx && { ...ctx, notes: ['I would like it set in a ring or pendant. Please tell me the price.'] });
   });
 
   /** wa.me link to the business number naming this piece; see WhatsappEnquiryService. */

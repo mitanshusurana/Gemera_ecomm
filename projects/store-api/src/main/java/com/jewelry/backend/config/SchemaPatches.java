@@ -37,7 +37,8 @@ public class SchemaPatches implements ApplicationRunner {
             new String[] {"products", "historical_context"},
             new String[] {"products", "wastage_log"},
             new String[] {"products", "vendor_information"},
-            new String[] {"custom_inquiries", "concept"});
+            new String[] {"custom_inquiries", "concept"},
+            new String[] {"global_settings", "setting_value"});
 
     private final JdbcTemplate jdbc;
 

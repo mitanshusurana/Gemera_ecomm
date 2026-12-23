@@ -33,7 +33,16 @@ export class CategoryLabelService {
   label(slugOrName: string | undefined | null): string {
     if (!slugOrName) return '';
     const key = slugOrName.trim().toLowerCase();
-    return this.labels().get(key) ?? this.prettify(slugOrName);
+    if (key === 'precious') return 'More Precious Stones';
+    return this.shorten(this.labels().get(key) ?? this.prettify(slugOrName));
+  }
+
+  /**
+   * "Precious Yellow Sapphire (Pukhraj)" -> "Yellow Sapphire (Pukhraj)". The grade is part of
+   * how staff file a stone, not of its name. "Precious Lots" keeps it: there it is the name.
+   */
+  private shorten(label: string): string {
+    return label.replace(/^(semi[\s-]*)?precious\s+(?!lots?\b|stones?\b|gem)/i, '');
   }
 
   private flatten(categories: Category[]): Map<string, string> {

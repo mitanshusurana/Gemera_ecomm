@@ -2,6 +2,7 @@ package com.jewelry.backend.controller;
 
 import com.jewelry.backend.entity.GlobalSetting;
 import com.jewelry.backend.repository.GlobalSettingRepository;
+import com.jewelry.backend.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -34,20 +35,40 @@ public class SettingController {
             "whatsappNumber",
             "companyInstagram",
             "companyFacebook",
+            // Policy pages (/returns, /shipping, /cancellation, /privacy). Left out of this
+            // list, they could be saved but never reached the page meant to show them.
+            "legalEntityName",
+            "returnPolicyDays",
+            "returnPolicyText",
+            "shippingPolicyText",
+            "cancellationPolicyText",
+            "warrantyLabel",
+            "warrantyPolicyText",
+            "policiesLastUpdated",
+            "privacyLastUpdated",
+            "grievanceOfficerName",
+            "grievanceOfficerEmail",
+            "grievanceOfficerPhone",
+            "site.baseUrl",
             "usdRate",
             "eurRate",
             "gbpRate");
 
     private static final String PUBLIC_PREFIX = "home.";
 
-    private final GlobalSettingRepository globalSettingRepository;
+    /** Not a stored setting: "true" when online payment works, so checkout offers only what does. */
+    static final String ONLINE_PAYMENTS = "onlinePayments";
 
-    public SettingController(GlobalSettingRepository globalSettingRepository) {
+    private final GlobalSettingRepository globalSettingRepository;
+    private final PaymentService paymentService;
+
+    public SettingController(GlobalSettingRepository globalSettingRepository, PaymentService paymentService) {
         this.globalSettingRepository = globalSettingRepository;
+        this.paymentService = paymentService;
     }
 
     @GetMapping
-    @Operation(summary = "Get public settings (contact details, currency rates, home.* content)")
+    @Operation(summary = "Get public settings (contact details, currency rates, policies, home.* content, whether online payment works)")
     public ResponseEntity<Map<String, String>> getPublicSettings() {
         Map<String, String> result = new TreeMap<>();
         for (GlobalSetting setting : globalSettingRepository.findAll()) {
@@ -56,6 +77,7 @@ public class SettingController {
                 result.put(key, setting.getSettingValue() == null ? "" : setting.getSettingValue());
             }
         }
+        result.put(ONLINE_PAYMENTS, String.valueOf(paymentService.onlinePaymentsAvailable()));
         return ResponseEntity.ok(result);
     }
 

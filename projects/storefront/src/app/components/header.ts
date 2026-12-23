@@ -9,6 +9,8 @@ import { CartService } from '../services/cart.service';
 import { ProductService } from '../services/product.service';
 import { Product, User } from '../core/models';
 import { FormsModule } from '@angular/forms';
+import { ShopMenuService } from '../services/shop-menu.service';
+import { CategoryLabelService } from '../services/category-label.service';
 import { GoldRateTickerComponent } from './gold-rate-ticker';
 
 @Component({
@@ -80,16 +82,15 @@ import { GoldRateTickerComponent } from './gold-rate-ticker';
           
           <!-- Category / Title -->
           <a routerLink="/products" class="font-display font-semibold text-lg tracking-tight hover:opacity-80 transition-opacity">
-            Caratloop Fine Jewelry
+            Gems &amp; Jewellery
           </a>
 
           <!-- Sub-Nav Links & Action Pill -->
           <div class="flex items-center space-x-6">
-            <div class="hidden md:flex items-center space-x-6 text-[13px] font-sans text-[#1d1d1f]">
-              <a routerLink="/products" [queryParams]="{category: 'rings'}" class="hover:text-[#D4AF37] transition-colors">Rings</a>
-              <a routerLink="/products" [queryParams]="{category: 'necklaces'}" class="hover:text-[#D4AF37] transition-colors">Necklaces</a>
-              <a routerLink="/products" [queryParams]="{category: 'earrings'}" class="hover:text-[#D4AF37] transition-colors">Earrings</a>
-              <a routerLink="/products" [queryParams]="{category: 'diamonds'}" class="hover:text-[#D4AF37] transition-colors">Diamonds</a>
+            <div class="hidden md:flex items-center space-x-6 text-[13px] font-sans text-[#1d1d1f] whitespace-nowrap">
+              <a *ngFor="let link of menu.links() | slice:0:6; let i = index" routerLink="/products" [queryParams]="{category: link.slug}" [title]="link.label"
+                 [class.hidden]="i > 3" [class.lg:inline]="i > 3"
+                 class="hover:text-[#D4AF37] transition-colors">{{ link.short }}</a>
             </div>
 
             <!-- Signature Gold Primary Action Pill -->
@@ -109,7 +110,9 @@ import { GoldRateTickerComponent } from './gold-rate-ticker';
               type="text"
               [(ngModel)]="searchQuery"
               (input)="onSearchInput()"
-              placeholder="Search fine jewelry, diamonds, custom rings..."
+              (keyup.enter)="showAllResults()"
+              aria-label="Search the shop"
+              placeholder="Search pukhraj, emerald, ruby..."
               class="w-full bg-white border border-[#e0e0e0] rounded-full px-6 py-3 text-base text-[#1d1d1f] focus:outline-none focus:border-[#D4AF37] shadow-sm transition-colors"
               autofocus
             >
@@ -123,7 +126,7 @@ import { GoldRateTickerComponent } from './gold-rate-ticker';
                </div>
                <div>
                  <h4 class="font-sans font-medium text-[#1d1d1f] text-sm group-hover:text-[#D4AF37] transition-colors">{{ result.name }}</h4>
-                 <p class="font-sans text-xs text-[#7a7a7a]">{{ result.category }}</p>
+                 <p class="font-sans text-xs text-[#7a7a7a]">{{ categoryLabels.label(result.category) }}</p>
                </div>
              </a>
           </div>
@@ -131,10 +134,11 @@ import { GoldRateTickerComponent } from './gold-rate-ticker';
       </div>
       
       <!-- Mobile Tray Menu -->
-      <div *ngIf="isMobileMenuOpen" class="lg:hidden bg-[#1c1c1e] text-white shadow-2xl border-t border-white/10 z-50 animate-fadeIn">
+      <div *ngIf="isMobileMenuOpen" class="lg:hidden max-h-[calc(100dvh-96px)] overflow-y-auto bg-[#1c1c1e] text-white shadow-2xl border-t border-white/10 z-50 animate-fadeIn">
         <div class="px-6 py-6 flex flex-col gap-4 font-sans text-sm">
           <a routerLink="/" (click)="toggleMobileMenu()" class="py-2 border-b border-white/10 text-white/90">Home</a>
-          <a routerLink="/products" (click)="toggleMobileMenu()" class="py-2 border-b border-white/10 text-white/90">Collections</a>
+          <a routerLink="/products" (click)="toggleMobileMenu()" class="py-2 border-b border-white/10 text-white/90">All gemstones and jewellery</a>
+          <a *ngFor="let link of menu.links()" routerLink="/products" [queryParams]="{category: link.slug}" (click)="toggleMobileMenu()" class="py-2 pl-4 border-b border-white/10 text-white/80">{{ link.label }}</a>
           <a routerLink="/custom-design" (click)="toggleMobileMenu()" class="py-2 border-b border-white/10 text-white/90">Custom Design</a>
           <a routerLink="/builder" (click)="toggleMobileMenu()" class="py-2 border-b border-white/10 text-[#D4AF37] font-semibold">Ring Builder</a>
           <a routerLink="/treasure" (click)="toggleMobileMenu()" class="py-2 border-b border-white/10 text-white/90">Treasure Plan</a>
@@ -157,6 +161,8 @@ export class HeaderComponent implements OnInit {
   private productService = inject(ProductService);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
+  readonly menu = inject(ShopMenuService);
+  readonly categoryLabels = inject(CategoryLabelService);
   private destroyRef = inject(DestroyRef);
 
   userSignal = signal<User | null>(null);
@@ -203,6 +209,14 @@ export class HeaderComponent implements OnInit {
   toggleMobileMenu() {
     this.isMobileMenuOpen = !this.isMobileMenuOpen;
     this.cdr.markForCheck();
+  }
+
+  /** Enter in the search box: every match on the listing page, not only the three suggestions. */
+  showAllResults() {
+    const search = this.searchQuery.trim();
+    if (!search) return;
+    this.isSearchFocused = false;
+    this.router.navigate(['/products'], { queryParams: { search } });
   }
 
   onSearchInput() {
